@@ -15,7 +15,6 @@ MODES = ['day', 'night']
 SAMPLES = int(os.environ.get('BAKE_SAMPLES', '128'))
 PREVIEW_SIZE = 128
 PREVIEW_SAMPLES = 8
-MARGIN_PER_1024 = 6
 
 
 def atlases_of(built):
@@ -59,7 +58,7 @@ def build_assets(out_dir, preview=False):
         for atlas in atlases:
             key = '{}-{}'.format(atlas['name'], mode)
             image = bake.new_image(key, atlas['size'])
-            bake.bake_irradiance(atlas['objects'], image, max(2, MARGIN_PER_1024 * atlas['size'] // 1024))
+            bake.bake_irradiance(atlas['objects'], image)
             means[key] = bake.image_mean(image)
             path = os.path.join(out_dir, key + '.exr')
             bake.denoise_to_exr(image, path)

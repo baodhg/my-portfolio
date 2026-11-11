@@ -9,6 +9,7 @@ BASE_UV = 'base'
 LIGHTMAP_UV = 'lightmap'
 POLAR_POWER = 0.42
 POLAR_FILL = 0.49
+MARGIN_PER_1024 = 6
 
 
 def select_objects(objects):
@@ -26,6 +27,14 @@ def ensure_uv_layers(ob):
     for layer in layers:
         layer.active_render = layer.name == LIGHTMAP_UV
     return layers[LIGHTMAP_UV]
+
+
+def bake_margin(size):
+    return max(2, MARGIN_PER_1024 * size // 1024)
+
+
+def tile_gap(size):
+    return 2.5 * bake_margin(size) / size
 
 
 def pack_tiles(areas, fill=0.86, minimum=0.08, gap=0.006, area_power=1.0):
@@ -50,7 +59,7 @@ def pack_tiles(areas, fill=0.86, minimum=0.08, gap=0.006, area_power=1.0):
 
 def unwrap_into_tiles(objects, size, gutter_pixels=6, minimum=0.08, area_power=1.0):
     areas = {ob.name: sum(polygon.area for polygon in ob.data.polygons) for ob in objects}
-    tiles = pack_tiles(areas, minimum=minimum, area_power=area_power)
+    tiles = pack_tiles(areas, minimum=minimum, gap=tile_gap(size), area_power=area_power)
     for ob in objects:
         x0, y0, side = tiles[ob.name]
         layer = ensure_uv_layers(ob)
@@ -116,10 +125,10 @@ def configure(scene, samples):
     settings.target = 'IMAGE_TEXTURES'
 
 
-def bake_irradiance(objects, image, margin):
+def bake_irradiance(objects, image):
     targets = attach_targets(objects, image)
     select_objects(objects)
-    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=margin, use_clear=True)
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=bake_margin(image.size[0]), use_clear=True)
     detach_targets(targets)
 
 

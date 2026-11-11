@@ -19,6 +19,17 @@ def check_tiles_never_overlap():
             assert x0 + s0 <= x1 or x1 + s1 <= x0 or y0 + s0 <= y1 or y1 + s1 <= y0
 
 
+def check_tiles_stay_two_bake_margins_apart():
+    areas = {'a': 4.0, 'b': 1.0, 'c': 0.3, 'd': 0.02, 'e': 2.5}
+    for size in (128, 1024, 2048):
+        clearance = 2 * bake.bake_margin(size) / size
+        boxes = list(bake.pack_tiles(areas, gap=bake.tile_gap(size)).values())
+        for i, (x0, y0, s0) in enumerate(boxes):
+            for x1, y1, s1 in boxes[i + 1:]:
+                apart = max(x1 - (x0 + s0), x0 - (x1 + s1), y1 - (y0 + s0), y0 - (y1 + s1))
+                assert apart >= clearance - 1e-9, (size, apart, clearance)
+
+
 def check_preview_bake_is_lit_and_exported():
     result = export.build_assets(OUT_DIR, preview=True)
     for ob in bpy.data.objects:
@@ -36,6 +47,6 @@ def check_preview_bake_is_lit_and_exported():
         assert os.path.exists(os.path.join(OUT_DIR, name)), name
 
 
-for check in (check_tiles_never_overlap, check_preview_bake_is_lit_and_exported):
+for check in (check_tiles_never_overlap, check_tiles_stay_two_bake_margins_apart, check_preview_bake_is_lit_and_exported):
     check()
     print('PASS', check.__name__)
