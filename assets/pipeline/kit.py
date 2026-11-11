@@ -73,6 +73,8 @@ class Part:
         self.name = name
         self.bm = bmesh.new()
         self.slot_layer = self.bm.faces.layers.int.new('slot')
+        self.uv_layer = self.bm.loops.layers.uv.new('base')
+        self.authored_uv = False
         self.slots = []
 
     def slot(self, material):
@@ -86,9 +88,13 @@ class Part:
             face[self.slot_layer] = index
             face.smooth = smooth
 
-    def poly(self, points, material, outward=None):
+    def poly(self, points, material, outward=None, uv=None):
         face = self.bm.faces.new([self.bm.verts.new(p) for p in points])
         self._tag([face], material, smooth=False)
+        if uv is not None:
+            self.authored_uv = True
+            for loop, coordinate in zip(face.loops, uv):
+                loop[self.uv_layer].uv = coordinate
         if outward is not None:
             face.normal_update()
             if face.normal.dot(Vector(outward)) < 0:
@@ -262,6 +268,7 @@ class Part:
         ob = bpy.data.objects.new(self.name, mesh)
         collection.objects.link(ob)
         weight_normals_by_face_area(ob)
+        ob.data['authored_uv'] = self.authored_uv
         return ob
 
 

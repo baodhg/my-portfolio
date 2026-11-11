@@ -136,13 +136,13 @@ def add_keyboard(part, top_z):
         x = -well_width / 2
         for units in widths:
             span = units * scale * KEY_PITCH
-            part.rounded_box((x + span / 2, y, top_z + 0.0008), (span - KEY_GAP, KEY_PITCH - KEY_GAP, 0.001), 'plastic_matte_black', radius=0.0004, segments=2)
+            part.rounded_box((x + span / 2, y, top_z + 0.0008), (span - KEY_GAP, KEY_PITCH - KEY_GAP, 0.001), 'key_black', radius=0.0004, segments=2)
             x += span
 
 
 def build_macbook(collection):
     laptop = Part('macbook')
-    aluminium = 'aluminium_silver'
+    aluminium = 'aluminium_anodised'
     laptop.slab(0, 0, LAPTOP_WIDTH / 2, LAPTOP_DEPTH / 2, LAPTOP_CORNER, [
         (0.0, 0.004, aluminium),
         (0.0012, 0.0012, aluminium),
@@ -163,16 +163,21 @@ def build_macbook(collection):
     inner = -0.0003
     bezel = 0.0035
     laptop.slab(0, -LAPTOP_DEPTH / 2, LAPTOP_WIDTH / 2 - 0.0012, LAPTOP_DEPTH / 2 - 0.0012, LAPTOP_CORNER - 0.001, [
-        (inner, 0.0, 'plastic_matte_black'),
-        (0.0002, 0.0, 'plastic_matte_black'),
+        (inner, 0.0, 'bezel_black'),
+        (0.0002, 0.0, 'bezel_black'),
     ], corner=10)
     half_w = LAPTOP_WIDTH / 2 - bezel - 0.0012
     near = -LAPTOP_DEPTH + bezel + 0.0012
     far = -0.011
     screen_z = inner - 0.0003
-    laptop.poly([(-half_w, near, screen_z), (half_w, near, screen_z), (half_w, far, screen_z), (-half_w, far, screen_z)], 'screen_off', outward=(0, 0, -1))
+    laptop.poly(
+        [(-half_w, near, screen_z), (half_w, near, screen_z), (half_w, far, screen_z), (-half_w, far, screen_z)],
+        'screen_code',
+        outward=(0, 0, -1),
+        uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)],
+    )
     notch_z = screen_z - 0.0002
-    laptop.poly([(-0.016, near, notch_z), (0.016, near, notch_z), (0.016, near + 0.006, notch_z), (-0.016, near + 0.006, notch_z)], 'plastic_matte_black', outward=(0, 0, -1))
+    laptop.poly([(-0.016, near, notch_z), (0.016, near, notch_z), (0.016, near + 0.006, notch_z), (-0.016, near + 0.006, notch_z)], 'bezel_black', outward=(0, 0, -1))
     laptop.transform_since(mark, Matrix.Translation(hinge) @ Matrix.Rotation(-LAPTOP_OPEN, 4, 'X'))
     laptop.tube([(-LAPTOP_WIDTH / 2 + 0.03, hinge.y, hinge.z - 0.001), (LAPTOP_WIDTH / 2 - 0.03, hinge.y, hinge.z - 0.001)], 0.0042, 'plastic_matte_black', sides=24)
     return [laptop.finish(collection)]

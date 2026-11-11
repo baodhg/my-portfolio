@@ -16,6 +16,7 @@ SCALE = int(os.environ.get('PREVIEW_SCALE', '100'))
 SHAPE_VIEWS = {'front': (0, -1, 0.35), 'back': (0, 1, 0.35), 'side': (1, 0.15, 0.3), 'iso': (0.9, -0.9, 0.55)}
 BEAUTY_VIEW = (0.75, -1.0, 0.5)
 FRAME_MARGIN = 1.08
+BEAUTY_FSTOP = 5.6
 KEY_WATTS_PER_M2 = 30.0
 FILL_WATTS_PER_M2 = 4.0
 RIM_WATTS_PER_M2 = 12.0
@@ -103,6 +104,9 @@ def main():
     scene.render.resolution_x = 1600
     scene.render.resolution_y = 1100
     aim(scene, camera, centre, BEAUTY_VIEW, sphere_radius)
+    camera_data.dof.use_dof = True
+    camera_data.dof.focus_distance = (camera.location - centre).length
+    camera_data.dof.aperture_fstop = BEAUTY_FSTOP
     render(scene, 'beauty')
 
 

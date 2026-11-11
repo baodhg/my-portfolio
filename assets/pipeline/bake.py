@@ -75,6 +75,8 @@ def unwrap_into_tiles(objects, size, gutter_pixels=6, minimum=0.08, area_power=1
 
 
 def mirror_into_base(ob):
+    if ob.data.get('authored_uv'):
+        return
     layers = ob.data.uv_layers
     for source, target in zip(layers[LIGHTMAP_UV].data, layers[BASE_UV].data):
         target.uv = source.uv
