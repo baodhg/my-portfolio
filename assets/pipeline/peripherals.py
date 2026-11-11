@@ -28,6 +28,7 @@ MOUSE_LENGTH = 0.125
 MOUSE_WIDTH = [(0.0, 0.03), (0.12, 0.054), (0.4, 0.064), (0.72, 0.06), (0.92, 0.05), (1.0, 0.036)]
 MOUSE_HEIGHT = [(0.0, 0.01), (0.18, 0.033), (0.42, 0.04), (0.7, 0.032), (0.9, 0.02), (1.0, 0.011)]
 MOUSE_STATIONS = 40
+MOUSE_LIFT = 0.0006
 MIC_RADIUS = 0.027
 
 
@@ -105,7 +106,7 @@ def mouse_ring(t):
     for step in range(13):
         angle = math.pi * step / 12
         c, s = math.cos(angle), math.sin(angle)
-        ring.append(Vector((half * math.copysign(abs(c) ** 0.8, c), y, 0.001 + height * abs(s) ** 0.62)))
+        ring.append(Vector((half * math.copysign(abs(c) ** 0.8, c), y, MOUSE_LIFT +height * abs(s) ** 0.62)))
     return ring
 
 
@@ -128,12 +129,12 @@ def build_mouse(collection):
     for step in range(10):
         t = 0.8 + 0.19 * step / 9
         y = -MOUSE_LENGTH / 2 + MOUSE_LENGTH * t
-        mouse.rounded_box((0.0, y, 0.001 + smooth_table(MOUSE_HEIGHT, t) - 0.0002), (0.0012, 0.0036, 0.0012), 'plastic_matte_black', radius=0.0003, segments=1)
+        mouse.rounded_box((0.0, y, MOUSE_LIFT +smooth_table(MOUSE_HEIGHT, t) - 0.0002), (0.0012, 0.0036, 0.0012), 'plastic_matte_black', radius=0.0003, segments=1)
     for index, t in enumerate((0.42, 0.58)):
         y = -MOUSE_LENGTH / 2 + MOUSE_LENGTH * t
         half = smooth_table(MOUSE_WIDTH, t) / 2
         mouse.rounded_box((-half + 0.0012, y, 0.019), (0.004, 0.017, 0.0065), 'keycap_grey', radius=0.0018, segments=3)
-    mouse.rounded_box((0.0, -MOUSE_LENGTH / 2 + MOUSE_LENGTH * 0.6, 0.001 + smooth_table(MOUSE_HEIGHT, 0.6) - 0.0004), (0.006, 0.01, 0.0016), 'plastic_matte_black', radius=0.0006, segments=2)
+    mouse.rounded_box((0.0, -MOUSE_LENGTH / 2 + MOUSE_LENGTH * 0.6, MOUSE_LIFT +smooth_table(MOUSE_HEIGHT, 0.6) - 0.0004), (0.006, 0.01, 0.0016), 'plastic_matte_black', radius=0.0006, segments=2)
     return [mouse.finish(collection)]
 
 
