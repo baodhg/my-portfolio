@@ -9,6 +9,7 @@ CAMERA_DIRECTION = Vector((0.62, -1.0, 0.6))
 CAMERA_DISTANCE = 7.6
 CAMERA_LENS = 50
 RESOLUTION = (1920, 1080)
+PLACEMENTS = []
 
 
 def build_scene(mode=None):
@@ -19,6 +20,10 @@ def build_scene(mode=None):
     collection = scene.collection
     backdrop = studio.build_backdrop(collection)
     furniture = desk.build_desk(collection)
+    for builder, location in PLACEMENTS:
+        for ob in builder(collection):
+            ob.location = location
+            furniture.append(ob)
     lights = studio.light_scene(scene, collection, mode) if mode else []
     camera_data = bpy.data.cameras.new('camera')
     camera_data.lens = CAMERA_LENS

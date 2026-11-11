@@ -1,0 +1,11 @@
+{
+  "items": [
+    { "id": "desk", "group": "furniture", "title": "Sit-stand desk", "module": "desk", "builder": "build_desk", "size": [1.6, 0.75, 0.73], "tolerance": 0.001 },
+    { "id": "pedestal", "group": "furniture", "title": "Mobile drawer pedestal", "module": "furniture", "builder": "build_pedestal", "size": [0.4, 0.5, 0.56], "tolerance": 0.001 },
+    { "id": "riser", "group": "furniture", "title": "Monitor riser shelf", "module": "furniture", "builder": "build_riser", "size": [1.0, 0.22, 0.09], "tolerance": 0.001 },
+    { "id": "cable_tray", "group": "furniture", "title": "Under-desk cable tray", "module": "furniture", "builder": "build_cable_tray", "size": [0.9, 0.12, 0.08], "tolerance": 0.001 },
+    { "id": "rug", "group": "decor", "title": "Chair rug", "module": "decor", "builder": "build_rug", "size": [1.4, 1.0, 0.008], "tolerance": 0.001 },
+    { "id": "floor_lamp", "group": "decor", "title": "LED floor lamp", "module": "decor", "builder": "build_floor_lamp", "size": [0.22, 0.22, 1.6], "tolerance": 0.001 },
+    { "id": "snake_plant", "group": "decor", "title": "Snake plant", "module": "decor", "builder": "build_snake_plant", "size": [0.3, 0.3, 0.9], "tolerance": 0.005 }
+  ]
+}

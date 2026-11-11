@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { runBlender } from './blender.mjs';
+import { galleryHtml, readCatalog } from './gallery.mjs';
 import { renderPreview } from './preview.mjs';
 
 const PIPELINE = join(dirname(fileURLToPath(import.meta.url)), '..', 'pipeline');
@@ -14,8 +15,23 @@ test('modelling kit builds closed, correctly sized parts with named materials', 
   assert.equal(runBlender(join(PIPELINE, 'test_kit.py')), 0);
 });
 
-test('studio scene has a real-size desk, a bright day backdrop and a dark night', () => {
+test('studio scene has a bright day backdrop that falls off and a dark night', () => {
   assert.equal(runBlender(join(PIPELINE, 'test_scene.py')), 0);
+});
+
+test('every catalogue item builds at its declared real-world size with library materials', () => {
+  assert.equal(runBlender(join(PIPELINE, 'test_catalog.py')), 0);
+});
+
+test('the review gallery shows every catalogue item with its size and five views', () => {
+  const items = readCatalog();
+  const html = galleryHtml(items);
+  for (const item of items) {
+    assert.ok(html.includes(`id="${item.id}"`), item.id);
+    assert.ok(html.includes(`${item.builder}-beauty.png`), item.id);
+    assert.ok(html.includes(`${item.size.map((metres) => Math.round(metres * 1000)).join(' × ')} mm`), item.id);
+  }
+  assert.equal(html.match(/<img /g).length, items.length * 5);
 });
 
 const FLOAT = 5126;

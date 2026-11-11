@@ -14,7 +14,8 @@
     "test": "node --experimental-strip-types --test \"assets/tools/**/*.test.mjs\" \"src/**/*.test.ts\"",
     "assets": "node assets/tools/build-assets.mjs",
     "assets:preview": "node assets/tools/build-assets.mjs --preview",
-    "test:unit": "node --experimental-strip-types --test \"assets/tools/blender.test.mjs\" \"src/**/*.test.ts\""
+    "test:unit": "node --experimental-strip-types --test \"assets/tools/blender.test.mjs\" \"src/**/*.test.ts\"",
+    "gallery": "node assets/tools/gallery.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

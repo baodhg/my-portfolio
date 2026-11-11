@@ -26,6 +26,14 @@ LIBRARY = {
     'glass_clear': {'color': '#ffffff', 'roughness': 0.02, 'transmission': 1.0, 'ior': 1.5},
     'glass_screen': {'color': '#050506', 'roughness': 0.08, 'coat': 1.0},
     'emitter_off': {'color': '#f2f2f4', 'roughness': 0.3},
+    'laminate_white': {'color': '#eeeeec', 'roughness': 0.36},
+    'felt_grey': {'color': '#55575b', 'roughness': 1.0, 'sheen': 0.6},
+    'ceramic_white': {'color': '#efeeea', 'roughness': 0.22, 'coat': 0.3},
+    'soil': {'color': '#2b221c', 'roughness': 1.0},
+    'leaf_green': {'color': '#35603a', 'roughness': 0.46},
+    'leaf_edge': {'color': '#b9b25a', 'roughness': 0.5},
+    'fabric_grey': {'color': '#8b8e94', 'roughness': 0.96, 'sheen': 0.5},
+    'lamp_diffuser': {'color': '#f4f4f1', 'roughness': 0.32},
 }
 
 

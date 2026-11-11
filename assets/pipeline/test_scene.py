@@ -1,11 +1,11 @@
 import os
+import shutil
 import sys
 import tempfile
 
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import desk
 import scene_setup
 
 FLOOR_POINTS = [(0.22, 0.3), (0.78, 0.3)]
@@ -25,21 +25,20 @@ def luminance_at(image, u, v, half=4):
     return total / count
 
 
-def check_desk_matches_real_dimensions():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    built = desk.build_desk(bpy.context.scene.collection)
-    bpy.context.view_layer.update()
-    size = built[0].dimensions
-    for axis, expected in enumerate((1.6, 0.75, 0.73)):
-        assert abs(size[axis] - expected) < 0.001, (axis, size[axis])
+def render_and_measure(mode, points):
+    folder = tempfile.mkdtemp()
+    try:
+        path = os.path.join(folder, mode + '.png')
+        scene_setup.render_scene(mode, path, samples=24, scale=25)
+        image = bpy.data.images.load(path)
+        return [luminance_at(image, u, v) for u, v in points]
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def check_day_backdrop_is_bright_near_the_desk_and_falls_off():
-    path = os.path.join(tempfile.mkdtemp(), 'day.png')
-    scene_setup.render_scene('day', path, samples=24, scale=25)
-    image = bpy.data.images.load(path)
-    floor = [luminance_at(image, u, v) for u, v in FLOOR_POINTS]
-    corners = [luminance_at(image, u, v) for u, v in CORNER_POINTS]
+    values = render_and_measure('day', FLOOR_POINTS + CORNER_POINTS)
+    floor, corners = values[:2], values[2:]
     print('FLOOR', [round(v, 3) for v in floor], 'CORNERS', [round(v, 3) for v in corners])
     for value in floor:
         assert 0.80 <= value <= 0.88, value
@@ -47,18 +46,11 @@ def check_day_backdrop_is_bright_near_the_desk_and_falls_off():
 
 
 def check_night_backdrop_is_dark():
-    path = os.path.join(tempfile.mkdtemp(), 'night.png')
-    scene_setup.render_scene('night', path, samples=24, scale=25)
-    image = bpy.data.images.load(path)
-    floor = [luminance_at(image, u, v) for u, v in FLOOR_POINTS]
+    floor = render_and_measure('night', FLOOR_POINTS)
     print('NIGHT FLOOR', [round(v, 3) for v in floor])
     assert max(floor) < 0.2, floor
 
 
-for check in (
-    check_desk_matches_real_dimensions,
-    check_day_backdrop_is_bright_near_the_desk_and_falls_off,
-    check_night_backdrop_is_dark,
-):
+for check in (check_day_backdrop_is_bright_near_the_desk_and_falls_off, check_night_backdrop_is_dark):
     check()
     print('PASS', check.__name__)
