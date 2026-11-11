@@ -5,3 +5,4 @@ __pycache__/
 assets/build/
 assets/previews/
 .DS_Store
+public/scene/

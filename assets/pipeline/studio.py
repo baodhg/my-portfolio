@@ -7,7 +7,8 @@ from kit import Part
 
 FLOOR_RADIUS = 9.0
 COVE_RADIUS = 7.0
-WALL_TOP = 22.0
+WALL_TOP = 14.0
+FLOOR_RINGS = [0.02, 0.2, 0.4, 0.6, 0.8, 1.0, 1.25, 1.5, 1.8, 2.2, 2.7, 3.3, 4.0, 5.0, 6.2, 7.5]
 COVE_STEPS = 24
 SEGMENTS = 96
 
@@ -31,7 +32,7 @@ MODES = {'day': DAY, 'night': NIGHT}
 
 def build_backdrop(collection):
     part = Part('backdrop')
-    profile = [(0.02, 0.0, 'backdrop'), (FLOOR_RADIUS, 0.0, 'backdrop')]
+    profile = [(radius, 0.0, 'backdrop') for radius in FLOOR_RINGS] + [(FLOOR_RADIUS, 0.0, 'backdrop')]
     for step in range(1, COVE_STEPS + 1):
         angle = math.radians(90 * step / COVE_STEPS)
         profile.append((FLOOR_RADIUS + COVE_RADIUS * math.sin(angle), COVE_RADIUS - COVE_RADIUS * math.cos(angle), 'backdrop'))
@@ -39,7 +40,7 @@ def build_backdrop(collection):
     part.revolve((0.0, 0.0, 0.0), 'z', profile, segments=SEGMENTS, cap=False)
     centre = [(0.02 * math.cos(2 * math.pi * i / SEGMENTS), 0.02 * math.sin(2 * math.pi * i / SEGMENTS), 0.0) for i in range(SEGMENTS)]
     part.poly(centre, 'backdrop', outward=(0, 0, 1))
-    return part.finish(collection)
+    return part.finish(collection, facing=(0.0, 0.0, 3.0))
 
 
 def add_light(collection, spec):
@@ -65,3 +66,10 @@ def light_scene(scene, collection, mode):
     background.inputs['Color'].default_value = (*rig['world_color'], 1.0)
     background.inputs['Strength'].default_value = rig['world_strength']
     return [add_light(collection, spec) for spec in rig['lights']]
+
+
+def clear_lights(lights):
+    for ob in lights:
+        data = ob.data
+        bpy.data.objects.remove(ob)
+        bpy.data.lights.remove(data)

@@ -223,11 +223,15 @@ class Part:
             v.co += Vector(center)
         self._tag(created, material)
 
-    def finish(self, collection):
+    def finish(self, collection, facing=None):
         for face in self.bm.faces:
             face.material_index = face[self.slot_layer]
         self.bm.faces.layers.int.remove(self.slot_layer)
         bmesh.ops.recalc_face_normals(self.bm, faces=list(self.bm.faces))
+        if facing is not None:
+            viewpoint = Vector(facing)
+            away = [face for face in self.bm.faces if face.normal.dot(viewpoint - face.calc_center_median()) < 0]
+            bmesh.ops.reverse_faces(self.bm, faces=away)
         mesh = bpy.data.meshes.new(self.name)
         self.bm.to_mesh(mesh)
         self.bm.free()
