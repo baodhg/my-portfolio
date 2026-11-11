@@ -163,7 +163,7 @@ class Part:
             rings.append([Vector((x, y, z)) for x, z in reversed(points)])
         self.loft(rings, lambda r, c: layers[r][2])
 
-    def revolve(self, center, axis, profile, segments=48):
+    def revolve(self, center, axis, profile, segments=48, cap=True):
         center = Vector(center)
         sign = -1 if axis == 'y' else 1
 
@@ -177,7 +177,7 @@ class Part:
             return center + Vector((along, c, s))
 
         rings = [[point(radius, along, i) for i in range(segments)] for radius, along, _ in profile]
-        self.loft(rings, lambda r, c: profile[r][2])
+        self.loft(rings, lambda r, c: profile[r][2], cap=cap)
 
     def tube(self, points, radius, material, sides=16, closed=False):
         points = [Vector(p) for p in points]

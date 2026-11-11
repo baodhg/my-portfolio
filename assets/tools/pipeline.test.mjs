@@ -14,6 +14,10 @@ test('modelling kit builds closed, correctly sized parts with named materials', 
   assert.equal(runBlender(join(PIPELINE, 'test_kit.py')), 0);
 });
 
+test('studio scene has a real-size desk, a bright day backdrop and a dark night', () => {
+  assert.equal(runBlender(join(PIPELINE, 'test_scene.py')), 0);
+});
+
 test('preview renders four shape views and one material view of a part', () => {
   const out = mkdtempSync(join(tmpdir(), 'preview-'));
   try {

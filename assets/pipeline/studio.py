@@ -1,0 +1,67 @@
+import math
+
+import bpy
+from mathutils import Vector
+
+from kit import Part
+
+FLOOR_RADIUS = 9.0
+COVE_RADIUS = 7.0
+WALL_TOP = 22.0
+COVE_STEPS = 24
+SEGMENTS = 96
+
+DAY = {
+    'world_color': (0.80, 0.82, 0.86),
+    'world_strength': 0.16,
+    'lights': [
+        {'name': 'key', 'location': (-3.0, -2.2, 7.6), 'target': (0.0, 0.0, 0.5), 'size': 3.6, 'watts_per_m2': 28.0, 'color': (1.0, 0.985, 0.96)},
+        {'name': 'top', 'location': (0.0, 0.5, 9.5), 'target': (0.0, 0.0, 0.0), 'size': 9.0, 'watts_per_m2': 6.0, 'color': (0.97, 0.98, 1.0)},
+    ],
+}
+NIGHT = {
+    'world_color': (0.10, 0.13, 0.22),
+    'world_strength': 0.035,
+    'lights': [
+        {'name': 'moon', 'location': (3.5, 4.0, 8.0), 'target': (0.0, 0.0, 0.5), 'size': 6.0, 'watts_per_m2': 0.35, 'color': (0.62, 0.72, 1.0)},
+    ],
+}
+MODES = {'day': DAY, 'night': NIGHT}
+
+
+def build_backdrop(collection):
+    part = Part('backdrop')
+    profile = [(0.02, 0.0, 'backdrop'), (FLOOR_RADIUS, 0.0, 'backdrop')]
+    for step in range(1, COVE_STEPS + 1):
+        angle = math.radians(90 * step / COVE_STEPS)
+        profile.append((FLOOR_RADIUS + COVE_RADIUS * math.sin(angle), COVE_RADIUS - COVE_RADIUS * math.cos(angle), 'backdrop'))
+    profile.append((FLOOR_RADIUS + COVE_RADIUS, WALL_TOP, 'backdrop'))
+    part.revolve((0.0, 0.0, 0.0), 'z', profile, segments=SEGMENTS, cap=False)
+    centre = [(0.02 * math.cos(2 * math.pi * i / SEGMENTS), 0.02 * math.sin(2 * math.pi * i / SEGMENTS), 0.0) for i in range(SEGMENTS)]
+    part.poly(centre, 'backdrop', outward=(0, 0, 1))
+    return part.finish(collection)
+
+
+def add_light(collection, spec):
+    data = bpy.data.lights.new(spec['name'], 'AREA')
+    data.shape = 'DISK'
+    data.size = spec['size']
+    data.color = spec['color']
+    location, target = Vector(spec['location']), Vector(spec['target'])
+    data.energy = spec['watts_per_m2'] * (target - location).length_squared
+    ob = bpy.data.objects.new(spec['name'], data)
+    ob.location = location
+    ob.rotation_euler = (target - location).to_track_quat('-Z', 'Y').to_euler()
+    collection.objects.link(ob)
+    return ob
+
+
+def light_scene(scene, collection, mode):
+    rig = MODES[mode]
+    world = scene.world or bpy.data.worlds.new('World')
+    world.use_nodes = True
+    scene.world = world
+    background = world.node_tree.nodes['Background']
+    background.inputs['Color'].default_value = (*rig['world_color'], 1.0)
+    background.inputs['Strength'].default_value = rig['world_strength']
+    return [add_light(collection, spec) for spec in rig['lights']]
