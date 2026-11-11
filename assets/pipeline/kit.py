@@ -52,6 +52,19 @@ def smooth_table(table, x):
     return table[-1][1]
 
 
+def smooth_path(points, steps=8):
+    points = [Vector(p) for p in points]
+    padded = [points[0]] + points + [points[-1]]
+    path = []
+    for i in range(1, len(padded) - 2):
+        p0, p1, p2, p3 = padded[i - 1], padded[i], padded[i + 1], padded[i + 2]
+        for step in range(steps):
+            t = step / steps
+            path.append(0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    path.append(points[-1])
+    return path
+
+
 def weight_normals_by_face_area(ob):
     modifier = ob.modifiers.new('weighted_normal', 'WEIGHTED_NORMAL')
     modifier.mode = 'FACE_AREA'
@@ -230,14 +243,18 @@ class Part:
         points = [Vector(p) for p in points]
         rings = []
         count = len(points)
+        side = None
         for i, point in enumerate(points):
             if closed:
                 tangent = points[(i + 1) % count] - points[i - 1]
             else:
                 tangent = points[min(i + 1, count - 1)] - points[max(i - 1, 0)]
             tangent.normalize()
-            helper = Vector((0, 0, 1)) if abs(tangent.z) < 0.9 else Vector((1, 0, 0))
-            side = tangent.cross(helper).normalized()
+            if side is None:
+                helper = Vector((0, 0, 1)) if abs(tangent.z) < 0.9 else Vector((1, 0, 0))
+                side = tangent.cross(helper).normalized()
+            else:
+                side = (side - tangent * side.dot(tangent)).normalized()
             up = side.cross(tangent).normalized()
             rings.append([
                 point + (side * math.cos(2 * math.pi * s / sides) + up * math.sin(2 * math.pi * s / sides)) * radius

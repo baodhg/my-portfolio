@@ -1,0 +1,83 @@
+import math
+
+from mathutils import Matrix
+
+from kit import Part, smooth_path
+
+BOOKS = [
+    {'size': (0.24, 0.17, 0.03), 'cover': 'cover_navy', 'turn': 0.0, 'shift': (0.0, 0.0)},
+    {'size': (0.215, 0.152, 0.024), 'cover': 'cover_rust', 'turn': math.radians(7), 'shift': (-0.004, 0.006)},
+    {'size': (0.19, 0.135, 0.018), 'cover': 'cover_sand', 'turn': math.radians(-5), 'shift': (0.006, -0.004)},
+]
+BOARD = 0.0022
+MUG_RADIUS = 0.041
+MUG_HEIGHT = 0.095
+MUG_WALL = 0.0042
+NOTEBOOK = (0.148, 0.21, 0.014)
+
+
+def add_book(part, book, low):
+    width, depth, height = book['size']
+    mark = part.mark()
+    for z in (BOARD / 2, height - BOARD / 2):
+        part.rounded_box((0.0, 0.0, z), (width, depth, BOARD), book['cover'], radius=0.001, segments=2)
+    part.rounded_box((-width / 2 + BOARD / 2, 0.0, height / 2), (BOARD, depth, height), book['cover'], radius=0.001, segments=2)
+    part.rounded_box((0.002, 0.0, height / 2), (width - 0.008, depth - 0.008, height - 2 * BOARD), 'paper', radius=0.0008, segments=1)
+    part.transform_since(mark, Matrix.Translation((book['shift'][0], book['shift'][1], low)) @ Matrix.Rotation(book['turn'], 4, 'Z'))
+
+
+def build_books(collection):
+    books = Part('books')
+    low = 0.0
+    for book in BOOKS:
+        add_book(books, book, low)
+        low += book['size'][2]
+    return [books.finish(collection)]
+
+
+def build_mug(collection):
+    mug = Part('mug')
+    inner = MUG_RADIUS - MUG_WALL
+    mug.revolve((0.0, 0.0, 0.0), 'z', [
+        (0.001, 0.0, 'ceramic_white'),
+        (MUG_RADIUS - 0.004, 0.0, 'ceramic_white'),
+        (MUG_RADIUS, 0.004, 'ceramic_white'),
+        (MUG_RADIUS, MUG_HEIGHT - 0.002, 'ceramic_white'),
+        (MUG_RADIUS - MUG_WALL / 2, MUG_HEIGHT, 'ceramic_white'),
+        (inner, MUG_HEIGHT - 0.002, 'ceramic_white'),
+        (inner, MUG_HEIGHT - 0.018, 'coffee'),
+        (0.001, MUG_HEIGHT - 0.018, 'coffee'),
+    ], segments=64)
+    handle = [
+        (MUG_RADIUS - 0.003, 0.0, 0.074),
+        (MUG_RADIUS + 0.018, 0.0, 0.077),
+        (MUG_RADIUS + 0.03, 0.0, 0.058),
+        (MUG_RADIUS + 0.027, 0.0, 0.034),
+        (MUG_RADIUS + 0.012, 0.0, 0.021),
+        (MUG_RADIUS - 0.003, 0.0, 0.024),
+    ]
+    mug.tube(smooth_path(handle, steps=6), 0.0058, 'ceramic_white', sides=14)
+    return [mug.finish(collection)]
+
+
+def build_notebook(collection):
+    notebook = Part('notebook')
+    width, depth, height = NOTEBOOK
+    notebook.slab(0, 0, width / 2, depth / 2, 0.006, [
+        (0.0, 0.001, 'leather_black'),
+        (0.001, 0.0, 'leather_black'),
+        (0.0024, 0.0, 'leather_black'),
+    ], corner=6)
+    notebook.rounded_box((0.0015, 0.0, height / 2), (width - 0.006, depth - 0.006, height - 0.0048), 'paper', radius=0.0008, segments=1)
+    notebook.slab(0, 0, width / 2, depth / 2, 0.006, [
+        (height - 0.0024, 0.0, 'leather_black'),
+        (height - 0.001, 0.0, 'leather_black'),
+        (height, 0.001, 'leather_black'),
+    ], corner=6)
+    notebook.rounded_box((-width / 2 + 0.0012, 0.0, height / 2), (0.0024, depth - 0.004, height), 'leather_black', radius=0.001, segments=2)
+    notebook.rounded_box((width / 2 - 0.022, 0.0, height / 2), (0.007, depth + 0.0012, height + 0.0012), 'fabric_dark', radius=0.0005, segments=1)
+    pen_z = height + 0.0052
+    notebook.tube([(-0.035, -0.07, pen_z), (0.012, 0.052, pen_z)], 0.0052, 'aluminium_anodised', sides=20)
+    notebook.tube([(0.012, 0.052, pen_z), (0.0165, 0.064, pen_z)], 0.0036, 'steel_brushed', sides=16)
+    notebook.tube([(-0.035, -0.07, pen_z), (-0.0385, -0.079, pen_z)], 0.0054, 'plastic_matte_black', sides=20)
+    return [notebook.finish(collection)]

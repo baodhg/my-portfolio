@@ -3,11 +3,18 @@ import random
 
 from mathutils import Vector
 
-from kit import Part, smooth_table
+from kit import Part, smooth_path, smooth_table
 
 RUG_WIDTH = 1.4
 RUG_DEPTH = 1.0
 RUG_THICKNESS = 0.008
+RUG_FRINGE = 0.04
+RUG_RIB = 0.006
+RUG_SAMPLES = 4
+RUG_RELIEF = 0.003
+RUG_TASSEL_PITCH = 0.012
+RUG_BANDS = [(0.0, 0.012, 'fabric_light'), (0.045, 0.075, 'fabric_dark'), (0.09, 0.1, 'fabric_light'), (0.115, 0.125, 'fabric_dark')]
+LAMP_CABLE = [(0.0, 0.1, 0.006), (0.015, 0.15, 0.0035), (0.06, 0.2, 0.0035), (0.14, 0.23, 0.0035), (0.21, 0.29, 0.0035), (0.235, 0.37, 0.0035), (0.2, 0.44, 0.0035)]
 LAMP_HEIGHT = 1.6
 LAMP_BASE_RADIUS = 0.11
 LAMP_BASE_HEIGHT = 0.02
@@ -20,14 +27,41 @@ LEAF_SECTION = [(-1.0, 1.0), (-0.55, 0.42), (0.0, 0.0), (0.55, 0.42), (1.0, 1.0)
 LEAF_STEPS = 14
 
 
+def rug_yarn(distance_from_end):
+    for low, high, yarn in RUG_BANDS:
+        if low <= distance_from_end < high:
+            return yarn
+    return 'fabric_grey'
+
+
 def build_rug(collection):
     rug = Part('rug')
-    rug.slab(0, 0, RUG_WIDTH / 2, RUG_DEPTH / 2, 0.07, [
-        (0.0, 0.004, 'felt_grey'),
-        (0.002, 0.0, 'felt_grey'),
-        (RUG_THICKNESS - 0.003, 0.0, 'fabric_grey'),
-        (RUG_THICKNESS, 0.004, 'fabric_grey'),
-    ], corner=14)
+    half_x = RUG_WIDTH / 2 - RUG_FRINGE
+    half_y = RUG_DEPTH / 2
+    columns = int(round(2 * half_x / RUG_RIB * RUG_SAMPLES))
+    verts, faces, yarns = [], [], []
+    for column in range(columns + 1):
+        x = -half_x + 2 * half_x * column / columns
+        wave = abs(math.sin(math.pi * column / RUG_SAMPLES))
+        z = RUG_THICKNESS - RUG_RELIEF * (1.0 - wave)
+        verts.extend([(x, -half_y, z), (x, half_y, z), (x, -half_y, 0.0), (x, half_y, 0.0)])
+    for column in range(columns):
+        a, b = column * 4, (column + 1) * 4
+        middle = -half_x + 2 * half_x * (column + 0.5) / columns
+        yarn = rug_yarn(half_x - abs(middle))
+        faces.extend([[a, b, b + 1, a + 1], [a + 2, b + 2, b, a], [a + 1, b + 1, b + 3, a + 3]])
+        yarns.extend([yarn, yarn, yarn])
+    last = columns * 4
+    faces.extend([[0, 1, 3, 2], [last, last + 2, last + 3, last + 1], [2, 3, last + 3, last + 2]])
+    yarns.extend(['fabric_grey', 'fabric_grey', 'felt_grey'])
+    rug.cage(verts, faces, yarns)
+    rng = random.Random(5)
+    tassels = int(RUG_DEPTH / RUG_TASSEL_PITCH) - 1
+    for side in (-1, 1):
+        for index in range(tassels):
+            y = -half_y + RUG_TASSEL_PITCH * (index + 1)
+            tip = (side * (half_x + RUG_FRINGE - 0.0016), y + rng.uniform(-0.003, 0.003), 0.0016)
+            rug.tube([(side * (half_x - 0.002), y, 0.004), (side * (half_x + RUG_FRINGE * 0.5), y + rng.uniform(-0.002, 0.002), 0.0022), tip], 0.0016, 'fabric_light', sides=5)
     return [rug.finish(collection)]
 
 
@@ -54,6 +88,9 @@ def build_floor_lamp(collection):
     diffuser_height = post_height - 0.09
     lamp.rounded_box((0.0, -0.005, diffuser_low + diffuser_height / 2), (0.018, 0.012, diffuser_height), 'lamp_diffuser', radius=0.0055, segments=5)
     lamp.rounded_box((0.0, 0.013, 0.32), (0.018, 0.006, 0.05), 'plastic_matte_black', radius=0.002, segments=2)
+    lamp.tube(smooth_path(LAMP_CABLE), 0.0032, 'rubber_black', sides=10)
+    end = LAMP_CABLE[-1]
+    lamp.rounded_box((end[0] - 0.012, end[1] + 0.03, 0.013), (0.034, 0.056, 0.026), 'plastic_matte_black', radius=0.005, segments=3)
     return [lamp.finish(collection)]
 
 

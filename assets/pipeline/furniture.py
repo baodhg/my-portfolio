@@ -1,4 +1,4 @@
-from kit import Part
+from kit import Part, smooth_path
 
 PEDESTAL_WIDTH = 0.4
 PEDESTAL_DEPTH = 0.5
@@ -68,7 +68,32 @@ def build_cable_tray(collection):
                 (0.005, 0.003, 'steel_brushed'),
                 (0.001, 0.003, 'steel_brushed'),
             ], segments=16)
+    add_power_strip(tray, -0.2, TRAY_SHEET)
     return [tray.finish(collection)]
+
+
+def add_power_strip(part, x, floor):
+    top = floor + 0.036
+    part.rounded_box((x, -0.004, floor + 0.018), (0.34, 0.052, 0.036), 'plastic_matte_white', radius=0.006, segments=3)
+    part.rounded_box((x - 0.15, -0.004, top + 0.002), (0.016, 0.026, 0.005), 'plastic_matte_black', radius=0.002, segments=2)
+    sockets = [x - 0.105 + index * 0.068 for index in range(4)]
+    for socket in sockets:
+        part.revolve((socket, -0.004, top), 'z', [
+            (0.001, 0.0004, 'plastic_matte_black'),
+            (0.0185, 0.0004, 'plastic_matte_black'),
+            (0.0185, 0.0, 'plastic_matte_black'),
+        ], segments=32)
+    routes = [
+        (sockets[1], [(0.02, 0.022), (0.16, 0.034), (0.3, 0.014), (0.42, 0.03)]),
+        (sockets[2], [(0.04, -0.03), (0.2, -0.018), (0.34, -0.036), (0.43, -0.02)]),
+        (sockets[3], [(0.08, 0.0), (0.22, 0.01), (0.33, -0.006), (0.425, 0.006)]),
+    ]
+    for socket, run in routes:
+        part.rounded_box((socket, -0.004, top + 0.011), (0.034, 0.034, 0.022), 'plastic_matte_black', radius=0.006, segments=3)
+        path = [(socket, -0.004, top + 0.02), (socket + 0.03, run[0][1] * 0.6, top + 0.012)]
+        path += [(px, py, floor + 0.0045) for px, py in run]
+        part.tube(smooth_path(path), 0.0035, 'rubber_black', sides=10)
+    part.tube(smooth_path([(x - 0.17, -0.004, floor + 0.016), (x - 0.2, 0.01, floor + 0.006), (x - 0.23, 0.02, floor + 0.0045)]), 0.004, 'plastic_matte_white', sides=10)
 
 
 def add_castor(part, x, y):
