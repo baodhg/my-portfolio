@@ -8,6 +8,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import materials
+import studio
 
 MODULE, BUILDER, OUT_DIR = sys.argv[sys.argv.index('--') + 1:]
 SAMPLES = int(os.environ.get('PREVIEW_SAMPLES', '160'))
@@ -32,7 +33,7 @@ def aim(scene, camera, centre, direction, sphere_radius):
     half_angle = math.atan(camera.data.sensor_width * 0.5 * min(aspect, 1.0) / camera.data.lens)
     distance = sphere_radius / math.sin(half_angle) * FRAME_MARGIN
     camera.location = centre + Vector(direction).normalized() * distance
-    camera.rotation_euler = (centre - camera.location).to_track_quat('-Z', 'Y').to_euler()
+    studio.aim_at(camera, centre)
 
 
 def render(scene, name):
@@ -42,14 +43,7 @@ def render(scene, name):
 
 
 def area_light(collection, name, location, target, size, watts_per_m2):
-    data = bpy.data.lights.new(name, 'AREA')
-    data.shape = 'DISK'
-    data.size = size
-    data.energy = watts_per_m2 * (Vector(target) - Vector(location)).length_squared
-    ob = bpy.data.objects.new(name, data)
-    ob.location = location
-    ob.rotation_euler = (Vector(target) - Vector(location)).to_track_quat('-Z', 'Y').to_euler()
-    collection.objects.link(ob)
+    studio.add_light(collection, {'name': name, 'location': location, 'target': target, 'size': size, 'watts_per_m2': watts_per_m2})
 
 
 def main():
@@ -104,11 +98,7 @@ def main():
     background.inputs['Color'].default_value = (0.78, 0.79, 0.82, 1.0)
     background.inputs['Strength'].default_value = 0.12
 
-    scene.render.engine = 'CYCLES'
-    scene.cycles.device = 'CPU'
-    scene.cycles.samples = SAMPLES
-    scene.cycles.use_denoising = True
-    scene.cycles.max_bounces = 6
+    studio.use_cycles(scene, SAMPLES)
     scene.view_settings.view_transform = 'AgX'
     scene.render.resolution_x = 1600
     scene.render.resolution_y = 1100

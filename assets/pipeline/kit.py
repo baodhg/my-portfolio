@@ -62,9 +62,10 @@ def weight_normals_by_face_area(ob):
     weighted = bpy.data.meshes.new_from_object(ob.evaluated_get(depsgraph), depsgraph=depsgraph)
     ob.modifiers.remove(modifier)
     plain = ob.data
-    weighted.name = plain.name
+    name = plain.name
     ob.data = weighted
     bpy.data.meshes.remove(plain)
+    weighted.name = name
 
 
 class Part:

@@ -20,12 +20,17 @@ export interface SceneManifest {
   };
 }
 
-export const SCENE_BASE = `${import.meta.env.BASE_URL}scene/`;
+const SCENE_BASE = `${import.meta.env.BASE_URL}scene/`;
+const MISSING_ASSETS = 'Scene assets are missing. Run "npm run assets" to bake them.';
 
 export async function loadManifest(): Promise<SceneManifest> {
   const response = await fetch(`${SCENE_BASE}scene.json`, { cache: 'no-cache' });
-  if (!response.ok) throw new Error(`Scene manifest request failed with status ${response.status}`);
-  return (await response.json()) as SceneManifest;
+  if (!response.ok) throw new Error(MISSING_ASSETS);
+  try {
+    return (await response.json()) as SceneManifest;
+  } catch {
+    throw new Error(MISSING_ASSETS);
+  }
 }
 
 export function assetUrl(manifest: SceneManifest, file: string): string {

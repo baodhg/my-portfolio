@@ -18,24 +18,58 @@ test('studio scene has a real-size desk, a bright day backdrop and a dark night'
   assert.equal(runBlender(join(PIPELINE, 'test_scene.py')), 0);
 });
 
-function readGlbJson(path) {
+const FLOAT = 5126;
+
+function readGlb(path) {
   const data = readFileSync(path);
   assert.equal(data.toString('ascii', 0, 4), 'glTF');
   const length = data.readUInt32LE(12);
-  return JSON.parse(data.toString('utf8', 20, 20 + length));
+  const json = JSON.parse(data.toString('utf8', 20, 20 + length));
+  return { json, binary: data.subarray(20 + length + 8) };
+}
+
+function readVec2(glb, accessorIndex) {
+  const accessor = glb.json.accessors[accessorIndex];
+  assert.equal(accessor.componentType, FLOAT);
+  assert.equal(accessor.type, 'VEC2');
+  const view = glb.json.bufferViews[accessor.bufferView];
+  const stride = view.byteStride ?? 8;
+  const start = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+  const pairs = [];
+  for (let i = 0; i < accessor.count; i += 1) {
+    pairs.push([glb.binary.readFloatLE(start + i * stride), glb.binary.readFloatLE(start + i * stride + 4)]);
+  }
+  return pairs;
+}
+
+function primitivesOf(glb, nodeName) {
+  const node = glb.json.nodes.find((candidate) => candidate.name === nodeName);
+  return glb.json.meshes[node.mesh].primitives;
 }
 
 test('preview bake exports a scene with lightmap coordinates and a complete manifest', () => {
   const out = mkdtempSync(join(tmpdir(), 'bake-'));
   try {
     assert.equal(runBlender(join(PIPELINE, 'test_bake.py'), [out]), 0);
-    const gltf = readGlbJson(join(out, 'scene.glb'));
-    assert.deepEqual(gltf.nodes.map((node) => node.name).sort(), ['backdrop', 'desk']);
-    for (const mesh of gltf.meshes) {
+    const glb = readGlb(join(out, 'scene.glb'));
+    assert.deepEqual(glb.json.nodes.map((node) => node.name).sort(), ['backdrop', 'desk']);
+    for (const mesh of glb.json.meshes) {
       for (const primitive of mesh.primitives) {
         assert.ok('TEXCOORD_1' in primitive.attributes, mesh.name);
+        assert.equal(primitive.material === undefined ? true : glb.json.materials[primitive.material].doubleSided ?? false, false);
       }
     }
+    const [backdrop] = primitivesOf(glb, 'backdrop');
+    const lightmapUv = readVec2(glb, backdrop.attributes.TEXCOORD_1);
+    for (const axis of [0, 1]) {
+      const values = lightmapUv.map((pair) => pair[axis]);
+      const low = Math.min(...values);
+      const high = Math.max(...values);
+      assert.ok(low >= 0 && low < 0.05 && high > 0.95 && high <= 1, `backdrop lightmap axis ${axis} spans ${low}..${high}`);
+    }
+    const centred = lightmapUv.filter(([u, v]) => Math.hypot(u - 0.5, v - 0.5) < 0.1).length;
+    assert.ok(centred > lightmapUv.length * 0.05, 'backdrop lightmap has vertices packed around the desk');
+    assert.ok(glb.json.accessors[backdrop.attributes.POSITION].count < 8000, 'backdrop vertices are not split per face');
     const manifest = JSON.parse(readFileSync(join(out, 'scene.json'), 'utf8'));
     assert.deepEqual(manifest.modes, ['day', 'night']);
     for (const atlas of manifest.atlases) {

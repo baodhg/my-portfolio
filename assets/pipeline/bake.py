@@ -3,6 +3,8 @@ import math
 import bpy
 import numpy
 
+import studio
+
 BASE_UV = 'base'
 LIGHTMAP_UV = 'lightmap'
 POLAR_POWER = 0.42
@@ -60,6 +62,13 @@ def unwrap_into_tiles(objects, size, gutter_pixels=6, minimum=0.08, area_power=1
         layer = ob.data.uv_layers[LIGHTMAP_UV]
         for item in layer.data:
             item.uv = (x0 + item.uv[0] * side, y0 + item.uv[1] * side)
+        mirror_into_base(ob)
+
+
+def mirror_into_base(ob):
+    layers = ob.data.uv_layers
+    for source, target in zip(layers[LIGHTMAP_UV].data, layers[BASE_UV].data):
+        target.uv = source.uv
 
 
 def unwrap_polar(ob):
@@ -74,6 +83,7 @@ def unwrap_polar(ob):
             layer.data[loop.index].uv = (0.5, 0.5)
         else:
             layer.data[loop.index].uv = (0.5 + spread * co.x / radius, 0.5 + spread * co.y / radius)
+    mirror_into_base(ob)
 
 
 def new_image(name, size):
@@ -99,10 +109,7 @@ def detach_targets(targets):
 
 
 def configure(scene, samples):
-    scene.render.engine = 'CYCLES'
-    scene.cycles.device = 'CPU'
-    scene.cycles.samples = samples
-    scene.cycles.max_bounces = 8
+    studio.use_cycles(scene, samples, denoise=False)
     settings = scene.render.bake
     settings.use_selected_to_active = False
     settings.use_clear = True

@@ -25,7 +25,7 @@ def build_scene(mode=None):
     camera_data.clip_end = 200
     camera = bpy.data.objects.new('camera', camera_data)
     camera.location = CAMERA_TARGET + CAMERA_DIRECTION.normalized() * CAMERA_DISTANCE
-    camera.rotation_euler = (CAMERA_TARGET - camera.location).to_track_quat('-Z', 'Y').to_euler()
+    studio.aim_at(camera, CAMERA_TARGET)
     collection.objects.link(camera)
     scene.camera = camera
     return {'scene': scene, 'backdrop': backdrop, 'furniture': furniture, 'lights': lights, 'camera': camera}
@@ -33,11 +33,7 @@ def build_scene(mode=None):
 
 def render_scene(mode, path, samples=256, scale=100):
     scene = build_scene(mode)['scene']
-    scene.render.engine = 'CYCLES'
-    scene.cycles.device = 'CPU'
-    scene.cycles.samples = samples
-    scene.cycles.use_denoising = True
-    scene.cycles.max_bounces = 8
+    studio.use_cycles(scene, samples)
     scene.view_settings.view_transform = 'AgX'
     scene.render.resolution_percentage = scale
     scene.render.filepath = path

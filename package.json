@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test \"assets/tools/**/*.test.mjs\" \"src/**/*.test.ts\"",
     "assets": "node assets/tools/build-assets.mjs",
-    "assets:preview": "node assets/tools/build-assets.mjs --preview"
+    "assets:preview": "node assets/tools/build-assets.mjs --preview",
+    "test:unit": "node --experimental-strip-types --test \"assets/tools/blender.test.mjs\" \"src/**/*.test.ts\""
   },
   "dependencies": {
     "three": "0.187.0"

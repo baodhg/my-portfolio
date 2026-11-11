@@ -38,6 +38,7 @@ type LightmapPair = Record<Mode, Texture>;
 export interface Stage {
   setMode(mode: Mode): void;
   mode(): Mode;
+  previewQuality: boolean;
 }
 
 async function loadLightmap(loader: EXRLoader, url: string): Promise<Texture> {
@@ -67,12 +68,34 @@ async function loadLightmaps(manifest: SceneManifest): Promise<Map<string, Light
   return byObject;
 }
 
+function exportedName(node: Object3D): string {
+  const original: unknown = node.userData.name;
+  return typeof original === 'string' ? original : node.name;
+}
+
 function lightmapsFor(node: Object3D, lightmaps: Map<string, LightmapPair>): LightmapPair {
   for (let current: Object3D | null = node; current; current = current.parent) {
-    const maps = lightmaps.get(current.name);
+    const maps = lightmaps.get(exportedName(current));
     if (maps) return maps;
   }
-  throw new Error(`No lightmap atlas lists the object "${node.name}"`);
+  throw new Error(`No lightmap atlas lists the object "${exportedName(node)}"`);
+}
+
+function bakedCopy(
+  material: unknown,
+  maps: LightmapPair,
+  nightMix: NightMixUniform,
+  copies: Map<string, MeshStandardMaterial>,
+): unknown {
+  if (!(material instanceof MeshStandardMaterial)) return material;
+  const key = `${material.uuid}:${maps.day.uuid}`;
+  let copy = copies.get(key);
+  if (!copy) {
+    copy = material.clone();
+    applyBakedLighting(copy, maps.day, maps.night, nightMix);
+    copies.set(key, copy);
+  }
+  return copy;
 }
 
 export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
@@ -85,7 +108,9 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   const background = DAY_BACKGROUND.clone();
   scene.background = background;
   const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const room = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(room, 0.04).texture;
+  room.dispose();
   pmrem.dispose();
 
   const target = new Vector3(...manifest.camera.target);
@@ -114,19 +139,22 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     new GLTFLoader().loadAsync(assetUrl(manifest, manifest.model)),
     loadLightmaps(manifest),
   ]);
+  const copies = new Map<string, MeshStandardMaterial>();
   gltf.scene.traverse((node) => {
     if (!(node instanceof Mesh)) return;
     const maps = lightmapsFor(node, lightmaps);
-    const materials: unknown[] = Array.isArray(node.material) ? node.material : [node.material];
-    for (const material of materials) {
-      if (material instanceof MeshStandardMaterial) applyBakedLighting(material, maps.day, maps.night, nightMix);
-    }
+    const current: unknown = node.material;
+    node.material = Array.isArray(current)
+      ? current.map((material: unknown) => bakedCopy(material, maps, nightMix, copies))
+      : bakedCopy(current, maps, nightMix, copies);
   });
   scene.add(gltf.scene);
 
+  const viewDirection = home.clone().sub(target).normalize();
   function resize(): void {
     const width = window.innerWidth;
     const height = window.innerHeight;
+    if (width === 0 || height === 0) return;
     const aspect = width / height;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height, false);
@@ -137,7 +165,9 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     const distance = homeDistance * framing.distanceFactor;
     controls.minDistance = distance * 0.7;
     controls.maxDistance = distance * 1.25;
-    camera.position.sub(target).setLength(distance).add(target);
+    const offset = camera.position.clone().sub(target);
+    if (offset.lengthSq() > 0) viewDirection.copy(offset).normalize();
+    camera.position.copy(viewDirection).multiplyScalar(distance).add(target);
   }
   window.addEventListener('resize', resize);
   resize();
@@ -162,5 +192,6 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
       mode = next;
     },
     mode: () => mode,
+    previewQuality: manifest.preview,
   };
 }

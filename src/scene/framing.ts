@@ -3,10 +3,11 @@ export interface Framing {
   verticalFov: number;
 }
 
-export const WIDE_ASPECT = 1.45;
 export const MAX_DISTANCE_FACTOR = 1.45;
 export const MAX_VERTICAL_FOV = 68;
-export const NARROW_SCREEN_TIGHTENING = 0.6;
+
+const WIDE_ASPECT = 1.45;
+const NARROW_SCREEN_TIGHTENING = 0.6;
 
 const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
 const toDegrees = (radians: number): number => (radians * 180) / Math.PI;

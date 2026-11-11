@@ -43,18 +43,31 @@ def build_backdrop(collection):
     return part.finish(collection, facing=(0.0, 0.0, 3.0))
 
 
+def aim_at(ob, target):
+    ob.rotation_euler = (Vector(target) - ob.location).to_track_quat('-Z', 'Y').to_euler()
+
+
 def add_light(collection, spec):
     data = bpy.data.lights.new(spec['name'], 'AREA')
     data.shape = 'DISK'
     data.size = spec['size']
-    data.color = spec['color']
+    data.color = spec.get('color', (1.0, 1.0, 1.0))
     location, target = Vector(spec['location']), Vector(spec['target'])
     data.energy = spec['watts_per_m2'] * (target - location).length_squared
     ob = bpy.data.objects.new(spec['name'], data)
     ob.location = location
-    ob.rotation_euler = (target - location).to_track_quat('-Z', 'Y').to_euler()
+    aim_at(ob, target)
     collection.objects.link(ob)
     return ob
+
+
+def use_cycles(scene, samples, denoise=True, bounces=8):
+    scene.render.engine = 'CYCLES'
+    scene.cycles.device = 'CPU'
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = denoise
+    scene.cycles.max_bounces = bounces
+    scene.cycles.diffuse_bounces = bounces
 
 
 def light_scene(scene, collection, mode):

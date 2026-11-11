@@ -47,6 +47,7 @@ def get(name):
     shader.inputs['Sheen Weight'].default_value = spec.get('sheen', 0.0)
     material.diffuse_color = color
     material.roughness = spec['roughness']
+    material.use_backface_culling = True
     return material
 
 

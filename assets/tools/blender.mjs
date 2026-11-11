@@ -7,7 +7,9 @@ const WINDOWS_INSTALL_ROOT = 'C:\\Program Files\\Blender Foundation';
 export function findBlender() {
   if (process.env.BLENDER_PATH) return process.env.BLENDER_PATH;
   if (process.platform === 'win32' && existsSync(WINDOWS_INSTALL_ROOT)) {
-    const newest = readdirSync(WINDOWS_INSTALL_ROOT).sort().at(-1);
+    const newest = readdirSync(WINDOWS_INSTALL_ROOT)
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+      .at(-1);
     if (newest) return join(WINDOWS_INSTALL_ROOT, newest, 'blender.exe');
   }
   return 'blender';
