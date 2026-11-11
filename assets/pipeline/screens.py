@@ -1,183 +1,307 @@
-import random
+import os
+import re
+import shutil
+import tempfile
 
 import bpy
-import numpy
 
+from kit import rounded_rect
 from materials import srgb
 
+PIXEL = 0.001
+FONT_FILES = {
+    'mono': 'C:/Windows/Fonts/consola.ttf',
+    'sans': 'C:/Windows/Fonts/segoeui.ttf',
+    'bold': 'C:/Windows/Fonts/segoeuib.ttf',
+}
 BACKGROUND = '#0d1117'
 PANEL = '#161b22'
 BORDER = '#262c36'
-MUTED = '#3d444d'
+MUTED = '#6e7681'
 TEXT = '#c9d1d9'
-SYNTAX = ['#ff7b72', '#79c0ff', '#d2a8ff', '#a5d6ff', '#7ee787', '#ffa657', '#c9d1d9', '#8b949e']
-TRAFFIC = ['#ff5f57', '#febc2e', '#28c840']
+WHITE = '#ffffff'
 ACCENT = '#ff2d78'
+GREEN = '#7ee787'
+BLUE = '#79c0ff'
+TRAFFIC = ['#ff5f57', '#febc2e', '#28c840']
+TOKEN_COLORS = {'keyword': '#ff7b72', 'string': '#a5d6ff', 'comment': '#8b949e', 'number': '#79c0ff', 'call': '#d2a8ff', 'plain': TEXT}
+KEYWORDS = {'import', 'from', 'const', 'export', 'async', 'function', 'await', 'for', 'of', 'return', 'new', 'void'}
+TOKEN = re.compile(r"(?P<comment>//.*)|(?P<string>'[^']*')|(?P<number>\b\d+(?:\.\d+)?\b)|(?P<word>[A-Za-z_]\w*)")
+SOURCE = [
+    "import { createStage } from './scene/stage';",
+    "import { mountModeToggle } from './ui/modeToggle';",
+    '',
+    "const canvas = document.querySelector('#stage');",
+    "const toggle = document.querySelector('#mode-toggle');",
+    '',
+    '// baodhg: a desk, built in code and lit by physics',
+    "const NEON = '#ff2d78';",
+    "const LIGHTS = ['screens', 'neon', 'case'];",
+    '',
+    'export async function boot(): Promise<void> {',
+    '  const stage = await createStage(canvas);',
+    '  mountModeToggle(toggle, stage.mode, stage.setMode);',
+    '  for (const name of LIGHTS) {',
+    '    stage.dim(name, 0.35);',
+    '  }',
+    '  toggle.hidden = false;',
+    '}',
+    '',
+    'boot().catch((error) => {',
+    '  console.error(error);',
+    '});',
+]
+FILES = ['src', '  main.ts', '  scene', '    framing.ts', '    lightmapMaterial.ts', '    manifest.ts', '    stage.ts', '    transition.ts', '  ui', '    modeToggle.ts', 'assets', '  catalog.json', '  pipeline', '    bake.py', '    displays.py', '    kit.py', '    materials.py', '    screens.py', '    studio.py', 'index.html', 'package.json']
+BUILD_LOG = [
+    ('$ npm run assets', GREEN),
+    ('BAKED backdrop-day 0.8657', TEXT),
+    ('BAKED furniture-day 0.8867', TEXT),
+    ('BAKED backdrop-night 0.0106', TEXT),
+    ('BAKED furniture-night 0.0086', TEXT),
+    ('EXPORTED a0744b0542ce', BLUE),
+    ('$ npm test', GREEN),
+    ('pass 14   fail 0', TEXT),
+]
+HISTORY = [
+    'light the screens with real interfaces',
+    'give every material surface detail',
+    'add the curved monitor and the laptop',
+    'start the object library',
+    'keep lightmap tiles two margins apart',
+    'harden the scene export and viewer',
+    'show the baked studio on the web',
+    'bake day and night lightmaps',
+    'build the endless studio backdrop',
+]
 
 
-class Canvas:
+def load_font(kind):
+    path = FONT_FILES[kind]
+    return bpy.data.fonts.load(path, check_existing=True) if os.path.exists(path) else None
+
+
+class Board:
     def __init__(self, width, height, color):
         self.width = width
         self.height = height
-        self.pixels = numpy.empty((height, width, 4), dtype=numpy.float32)
-        self.pixels[:, :] = (*srgb(color), 1.0)
+        self.scene = bpy.data.scenes.new('screen')
+        self.depth = 0.0
+        self.rect(0, 0, width, height, color)
+
+    def place(self, ob, color):
+        ob.color = (*srgb(color), 1.0)
+        self.depth += 0.0005
+        ob.location.z = self.depth
+        self.scene.collection.objects.link(ob)
 
     def rect(self, x, y, w, h, color, radius=0):
-        x0, y0 = max(int(x), 0), max(int(y), 0)
-        x1, y1 = min(int(x + w), self.width), min(int(y + h), self.height)
-        if x1 <= x0 or y1 <= y0:
-            return
-        fill = numpy.array((*srgb(color), 1.0), dtype=numpy.float32)
-        if radius <= 0:
-            self.pixels[y0:y1, x0:x1] = fill
-            return
-        ys, xs = numpy.mgrid[y0:y1, x0:x1]
-        dx = numpy.maximum(numpy.maximum(x0 + radius - xs, xs - (x1 - 1 - radius)), 0)
-        dy = numpy.maximum(numpy.maximum(y0 + radius - ys, ys - (y1 - 1 - radius)), 0)
-        inside = dx * dx + dy * dy <= radius * radius
-        region = self.pixels[y0:y1, x0:x1]
-        region[inside] = fill
+        if radius > 0:
+            outline = rounded_rect(x + w / 2, y + h / 2, w / 2, h / 2, min(radius, w / 2, h / 2), corner=6)
+        else:
+            outline = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+        mesh = bpy.data.meshes.new('panel')
+        mesh.from_pydata([(px * PIXEL, -py * PIXEL, 0.0) for px, py in outline], [], [list(range(len(outline)))])
+        self.place(bpy.data.objects.new('panel', mesh), color)
+
+    def text(self, x, y, body, size, color, kind='sans'):
+        curve = bpy.data.curves.new('label', 'FONT')
+        curve.body = body
+        curve.size = size * PIXEL
+        curve.align_x = 'LEFT'
+        curve.align_y = 'TOP'
+        font = load_font(kind)
+        if font is not None:
+            curve.font = font
+        ob = bpy.data.objects.new('label', curve)
+        ob.location = (x * PIXEL, -y * PIXEL, 0.0)
+        self.place(ob, color)
+
+    def code(self, x, y, line, size):
+        layers = {}
+        for match in TOKEN.finditer(line):
+            kind = match.lastgroup
+            if kind == 'word':
+                word = match.group()
+                kind = 'keyword' if word in KEYWORDS else 'call' if line[match.end():match.end() + 1] == '(' else 'plain'
+            layers.setdefault(kind, []).append(match.span())
+        covered = [False] * len(line)
+        for kind, spans in layers.items():
+            if kind == 'plain':
+                continue
+            chars = [' '] * len(line)
+            for start, end in spans:
+                chars[start:end] = line[start:end]
+                covered[start:end] = [True] * (end - start)
+            self.text(x, y, ''.join(chars), size, TOKEN_COLORS[kind], 'mono')
+        rest = ''.join(' ' if covered[index] else char for index, char in enumerate(line))
+        if rest.strip():
+            self.text(x, y, rest, size, TOKEN_COLORS['plain'], 'mono')
+
+    def window_bar(self, title):
+        self.rect(0, 0, self.width, 40, PANEL)
+        for index, color in enumerate(TRAFFIC):
+            self.rect(16 + index * 22, 13, 14, 14, color, radius=7)
+        self.text(self.width / 2 - len(title) * 3.6, 11, title, 15, MUTED)
 
     def image(self, name):
-        image = bpy.data.images.new(name, self.width, self.height, alpha=False)
-        image.pixels.foreach_set(numpy.ascontiguousarray(self.pixels[::-1]).reshape(-1))
+        scene = self.scene
+        data = bpy.data.cameras.new('screen_camera')
+        data.type = 'ORTHO'
+        data.ortho_scale = max(self.width, self.height) * PIXEL
+        camera = bpy.data.objects.new('screen_camera', data)
+        camera.location = (self.width * PIXEL / 2, -self.height * PIXEL / 2, 10.0)
+        scene.collection.objects.link(camera)
+        scene.camera = camera
+        scene.render.engine = 'BLENDER_WORKBENCH'
+        scene.display.shading.light = 'FLAT'
+        scene.display.shading.color_type = 'OBJECT'
+        scene.display.render_aa = '16'
+        scene.view_settings.view_transform = 'Standard'
+        scene.render.resolution_x = self.width
+        scene.render.resolution_y = self.height
+        scene.render.resolution_percentage = 100
+        scene.render.image_settings.file_format = 'PNG'
+        scene.render.image_settings.color_mode = 'RGB'
+        folder = tempfile.mkdtemp()
+        scene.render.filepath = os.path.join(folder, name + '.png')
+        bpy.ops.render.render(write_still=True, scene=scene.name)
+        image = bpy.data.images.load(scene.render.filepath)
+        image.name = name
         image.pack()
+        shutil.rmtree(folder, ignore_errors=True)
+        for ob in list(scene.collection.objects):
+            data_block = ob.data
+            bpy.data.objects.remove(ob)
+            if isinstance(data_block, bpy.types.Mesh):
+                bpy.data.meshes.remove(data_block)
+            elif isinstance(data_block, bpy.types.Curve):
+                bpy.data.curves.remove(data_block)
+            else:
+                bpy.data.cameras.remove(data_block)
+        bpy.data.scenes.remove(scene)
         return image
-
-
-def code_line(canvas, rng, x, y, height, limit):
-    cursor = x + rng.choice([0, 0, 1, 1, 2, 3]) * 28
-    for _ in range(rng.randint(1, 6)):
-        width = rng.randint(22, 150)
-        if cursor + width > limit:
-            break
-        canvas.rect(cursor, y, width, height, rng.choice(SYNTAX), radius=height // 2)
-        cursor += width + 12
 
 
 def code_editor(name='screen_code_editor', width=1512, height=982):
     existing = bpy.data.images.get(name)
     if existing is not None:
         return existing
-    rng = random.Random(21)
-    canvas = Canvas(width, height, BACKGROUND)
-    canvas.rect(0, 0, width, 38, PANEL)
-    for index, color in enumerate(TRAFFIC):
-        canvas.rect(16 + index * 22, 12, 14, 14, color, radius=7)
-    canvas.rect(width // 2 - 150, 10, 300, 18, BORDER, radius=9)
+    board = Board(width, height, BACKGROUND)
+    board.window_bar('main.ts - my-portfolio')
     sidebar = 250
-    canvas.rect(0, 38, sidebar, height - 38, PANEL)
-    canvas.rect(sidebar, 38, 1, height - 38, BORDER)
-    canvas.rect(18, 58, 110, 10, MUTED, radius=5)
-    for row in range(22):
-        indent = rng.choice([0, 0, 18, 18, 36])
-        tone = TEXT if row == 6 else MUTED
-        if row == 6:
-            canvas.rect(0, 84 + row * 26 - 6, sidebar, 24, BORDER)
-            canvas.rect(0, 84 + row * 26 - 6, 3, 24, ACCENT)
-        canvas.rect(20 + indent, 84 + row * 26, rng.randint(60, 170), 10, tone, radius=5)
-    tab_y = 38
-    canvas.rect(sidebar + 1, tab_y, width - sidebar, 34, PANEL)
-    for index, span in enumerate((150, 130, 170)):
-        x = sidebar + 1 + sum((150, 130, 170)[:index]) + index
-        canvas.rect(x, tab_y, span, 34, BACKGROUND if index == 0 else PANEL)
-        canvas.rect(x + 16, tab_y + 12, span - 50, 10, TEXT if index == 0 else MUTED, radius=5)
+    board.rect(0, 40, sidebar, height - 40, PANEL)
+    board.rect(sidebar, 40, 1, height - 40, BORDER)
+    board.text(18, 54, 'EXPLORER', 12, MUTED)
+    for row, entry in enumerate(FILES):
+        y = 82 + row * 25
+        active = entry.strip() == 'main.ts'
+        if active:
+            board.rect(0, y - 4, sidebar, 25, BORDER)
+            board.rect(0, y - 4, 3, 25, ACCENT)
+        board.text(18 + (len(entry) - len(entry.lstrip())) * 8, y, entry.strip(), 15, WHITE if active else TEXT if '.' not in entry else MUTED)
+    board.rect(sidebar + 1, 40, width - sidebar, 36, PANEL)
+    tab_x = sidebar + 1
+    for index, tab in enumerate(('main.ts', 'stage.ts', 'kit.py')):
+        span = 150
         if index == 0:
-            canvas.rect(x, tab_y, span, 2, ACCENT)
-    terminal_top = height - 250
-    line_x = sidebar + 70
-    minimap = width - 110
-    for row in range((terminal_top - 96) // 24):
-        y = 92 + row * 24
-        canvas.rect(sidebar + 24, y, 22, 10, MUTED, radius=5)
-        if rng.random() > 0.12:
-            code_line(canvas, rng, line_x, y, 10, minimap - 30)
-    canvas.rect(minimap, 72, 110, terminal_top - 72, PANEL)
-    for row in range((terminal_top - 90) // 5):
-        if rng.random() > 0.2:
-            canvas.rect(minimap + 10 + rng.choice([0, 6, 12]), 80 + row * 5, rng.randint(12, 80), 2, rng.choice(SYNTAX))
-    canvas.rect(sidebar + 1, terminal_top, width - sidebar, 1, BORDER)
-    canvas.rect(sidebar + 1, terminal_top + 1, width - sidebar, height - terminal_top - 25, '#0a0d12')
-    canvas.rect(sidebar + 24, terminal_top + 14, 80, 10, TEXT, radius=5)
-    canvas.rect(sidebar + 24, terminal_top + 30, 80, 2, ACCENT)
-    for row in range(7):
-        y = terminal_top + 52 + row * 24
-        canvas.rect(sidebar + 24, y, 14, 10, '#7ee787', radius=5)
-        canvas.rect(sidebar + 48, y, rng.randint(120, 520), 10, TEXT if row % 3 else '#7ee787', radius=5)
-    canvas.rect(0, height - 24, width, 24, ACCENT)
-    canvas.rect(14, height - 17, 90, 10, '#ffffff', radius=5)
-    canvas.rect(width - 220, height - 17, 200, 10, '#ffffff', radius=5)
-    return canvas.image(name)
+            board.rect(tab_x, 40, span, 36, BACKGROUND)
+            board.rect(tab_x, 40, span, 2, ACCENT)
+        board.text(tab_x + 18, 50, tab, 15, WHITE if index == 0 else MUTED)
+        tab_x += span + 1
+    terminal_top = height - 196
+    for row, line in enumerate(SOURCE):
+        y = 92 + row * 31
+        board.text(sidebar + 22, y, '{:>2}'.format(row + 1), 22, '#484f58', 'mono')
+        board.code(sidebar + 76, y, line, 22)
+    board.rect(sidebar + 1, terminal_top, width - sidebar, 1, BORDER)
+    board.rect(sidebar + 1, terminal_top + 1, width - sidebar, height - terminal_top - 27, '#0a0d12')
+    board.text(sidebar + 24, terminal_top + 12, 'TERMINAL', 12, TEXT)
+    board.rect(sidebar + 24, terminal_top + 30, 62, 2, ACCENT)
+    for row, (line, color) in enumerate(BUILD_LOG[:5]):
+        board.text(sidebar + 24, terminal_top + 42 + row * 25, line, 18, color, 'mono')
+    board.rect(0, height - 26, width, 26, ACCENT)
+    board.text(14, height - 22, 'main', 13, WHITE)
+    board.text(width - 300, height - 22, 'Ln 12, Col 3    UTF-8    TypeScript', 13, WHITE)
+    return board.image(name)
 
 
 def dashboard(name='screen_dashboard', width=1720, height=720):
     existing = bpy.data.images.get(name)
     if existing is not None:
         return existing
-    rng = random.Random(8)
-    canvas = Canvas(width, height, '#0b0c10')
-    canvas.rect(0, 0, width, 44, PANEL)
+    board = Board(width, height, '#0b0c10')
+    board.rect(0, 0, width, 46, PANEL)
     for index, color in enumerate(TRAFFIC):
-        canvas.rect(18 + index * 22, 15, 14, 14, color, radius=7)
-    canvas.rect(110, 8, 240, 36, '#0b0c10', radius=8)
-    canvas.rect(126, 21, 150, 10, TEXT, radius=5)
-    canvas.rect(width // 2 - 260, 11, 520, 22, BORDER, radius=11)
-    canvas.rect(90, 110, 520, 46, '#ffffff', radius=10)
-    canvas.rect(90, 172, 380, 46, ACCENT, radius=10)
-    for row in range(3):
-        canvas.rect(90, 252 + row * 24, rng.randint(360, 560), 10, MUTED, radius=5)
-    canvas.rect(90, 350, 150, 44, ACCENT, radius=22)
-    canvas.rect(256, 350, 150, 44, BORDER, radius=22)
-    card_w, card_h, gap = 300, 210, 26
-    for column in range(3):
-        for row in range(2):
-            x = 720 + column * (card_w + gap)
-            y = 96 + row * (card_h + gap)
-            canvas.rect(x, y, card_w, card_h, PANEL, radius=16)
-            canvas.rect(x + 16, y + 16, card_w - 32, 110, rng.choice(['#1f2a44', '#2b1f3d', '#12303a', '#3a1f2a']), radius=10)
-            canvas.rect(x + 34, y + 44, rng.randint(80, 180), 50, rng.choice(SYNTAX[:6]), radius=8)
-            canvas.rect(x + 16, y + 144, rng.randint(120, 220), 12, TEXT, radius=6)
-            canvas.rect(x + 16, y + 170, rng.randint(160, 260), 9, MUTED, radius=4)
-    canvas.rect(90, 470, 540, 190, PANEL, radius=16)
-    for bar in range(18):
-        height_px = rng.randint(20, 140)
-        canvas.rect(112 + bar * 28, 640 - height_px, 16, height_px, ACCENT if bar % 5 == 0 else '#79c0ff', radius=4)
-    canvas.rect(720, 590, 952, 70, PANEL, radius=16)
-    for chip in range(7):
-        canvas.rect(744 + chip * 130, 612, 104, 26, BORDER, radius=13)
-    return canvas.image(name)
+        board.rect(18 + index * 22, 16, 14, 14, color, radius=7)
+    board.rect(110, 8, 220, 38, '#0b0c10', radius=8)
+    board.text(128, 17, 'baodhg', 15, TEXT)
+    board.rect(width / 2 - 260, 11, 520, 24, BORDER, radius=12)
+    board.text(width / 2 - 60, 15, 'localhost:5173', 14, MUTED)
+    board.text(90, 96, 'baodhg', 96, WHITE, 'bold')
+    board.text(94, 212, 'A workspace built in code,', 30, TEXT)
+    board.text(94, 250, 'lit by physics.', 30, ACCENT)
+    board.rect(94, 318, 150, 46, ACCENT, radius=23)
+    board.text(132, 330, 'Projects', 18, WHITE, 'bold')
+    board.rect(260, 318, 150, 46, BORDER, radius=23)
+    board.text(302, 330, 'Contact', 18, TEXT)
+    card_w, card_h, gap = 300, 214, 26
+    tints = ['#1f2a44', '#2b1f3d', '#12303a', '#3a1f2a', '#2a2f1c', '#1c2a2f']
+    marks = [BLUE, '#d2a8ff', GREEN, ACCENT, '#ffa657', BLUE]
+    for index in range(6):
+        x = 720 + (index % 3) * (card_w + gap)
+        y = 90 + (index // 3) * (card_h + gap)
+        board.rect(x, y, card_w, card_h, PANEL, radius=16)
+        board.rect(x + 16, y + 16, card_w - 32, 112, tints[index], radius=10)
+        board.rect(x + 36, y + 44, 96 + index * 14, 56, marks[index], radius=10)
+        board.text(x + 16, y + 142, 'Project {:02d}'.format(index + 1), 19, WHITE, 'bold')
+        board.text(x + 16, y + 172, 'Case study', 14, MUTED)
+    board.rect(90, 440, 540, 216, PANEL, radius=16)
+    board.text(112, 456, 'Commits this year', 16, TEXT)
+    heights = [34, 58, 22, 80, 46, 96, 70, 30, 112, 64, 88, 40, 120, 76, 52, 100, 60, 132]
+    for bar, value in enumerate(heights):
+        board.rect(112 + bar * 28, 636 - value, 16, value, ACCENT if bar % 5 == 0 else BLUE, radius=4)
+    board.rect(720, 590, 952, 66, PANEL, radius=16)
+    chip_x = 742
+    for chip in ('three.js', 'Blender', 'TypeScript', 'Vite', 'Cycles', 'GLSL', 'Python'):
+        span = 34 + len(chip) * 9
+        board.rect(chip_x, 610, span, 28, BORDER, radius=14)
+        board.text(chip_x + 16, 616, chip, 14, TEXT)
+        chip_x += span + 14
+    return board.image(name)
 
 
 def terminal(name='screen_terminal', width=720, height=1216):
     existing = bpy.data.images.get(name)
     if existing is not None:
         return existing
-    rng = random.Random(3)
-    canvas = Canvas(width, height, '#0a0d12')
-    canvas.rect(0, 0, width, 40, PANEL)
-    for index, color in enumerate(TRAFFIC):
-        canvas.rect(16 + index * 22, 13, 14, 14, color, radius=7)
-    canvas.rect(width // 2 - 90, 15, 180, 10, MUTED, radius=5)
-    y = 66
-    while y < height - 300:
-        canvas.rect(24, y, 14, 10, '#7ee787', radius=5)
-        canvas.rect(48, y, rng.randint(90, 320), 10, TEXT, radius=5)
-        y += 26
-        for _ in range(rng.randint(1, 5)):
-            canvas.rect(48, y, rng.randint(140, 560), 10, rng.choice([MUTED, MUTED, '#79c0ff', '#ffa657', '#7ee787']), radius=5)
-            y += 22
-        y += 10
-    canvas.rect(0, height - 290, width, 1, BORDER)
-    canvas.rect(24, height - 268, 120, 10, TEXT, radius=5)
-    lanes = ['#ff2d78', '#79c0ff', '#7ee787']
-    for row in range(9):
-        cy = height - 236 + row * 24
-        lane = rng.randrange(3)
+    board = Board(width, height, '#0a0d12')
+    board.window_bar('zsh - my-portfolio')
+    y = 62
+    blocks = [
+        ('npm run gallery', ['SIZE 1.6 0.75 0.73 tris 3432', 'SIZE 0.4 0.5 0.56 tris 7000', 'SIZE 0.808 0.306 0.548 tris 4540', 'SIZE 0.3126 0.297 0.2226 tris 9456', 'RENDERED beauty']),
+        ('npm run assets', [line for line, _ in BUILD_LOG[1:6]]),
+        ('npm test', ['ok  modelling kit builds closed parts', 'ok  every catalogue item is real size', 'ok  preview bake exports the scene', 'ok  shader blends day and night', 'pass 14   fail 0']),
+        ('git status', ['On branch main', 'nothing to commit, working tree clean']),
+    ]
+    for command, output in blocks:
+        board.text(24, y, '$', 17, GREEN, 'mono')
+        board.text(46, y, command, 17, WHITE, 'mono')
+        y += 28
+        for line in output:
+            board.text(46, y, line, 16, GREEN if line.startswith('ok') else BLUE if line.startswith(('EXPORTED', 'RENDERED')) else MUTED, 'mono')
+            y += 24
+        y += 16
+    board.rect(0, height - 300, width, 1, BORDER)
+    board.text(24, height - 284, 'git log --oneline', 15, TEXT, 'mono')
+    lanes = [ACCENT, BLUE, GREEN]
+    for row, title in enumerate(HISTORY):
+        cy = height - 250 + row * 26
         for index, color in enumerate(lanes):
-            canvas.rect(34 + index * 22, cy - 6, 3, 24, color)
-        canvas.rect(28 + lane * 22, cy, 14, 14, lanes[lane], radius=7)
-        canvas.rect(110, cy + 2, rng.randint(160, 480), 10, TEXT if row == 0 else MUTED, radius=5)
-    return canvas.image(name)
+            board.rect(34 + index * 22, cy - 6, 3, 26, color)
+        lane = (row * 2) % 3
+        board.rect(28 + lane * 22, cy, 14, 14, lanes[lane], radius=7)
+        board.text(110, cy - 2, title, 15, WHITE if row == 0 else MUTED, 'mono')
+    return board.image(name)
 
 
 GENERATORS = {'code_editor': code_editor, 'dashboard': dashboard, 'terminal': terminal}
