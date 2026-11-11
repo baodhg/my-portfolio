@@ -1,0 +1,166 @@
+import {
+  AgXToneMapping,
+  Color,
+  LinearFilter,
+  Mesh,
+  MeshStandardMaterial,
+  NoColorSpace,
+  PMREMGenerator,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import type { Object3D, Texture } from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+import { frameFor } from './framing.ts';
+import { applyBakedLighting } from './lightmapMaterial.ts';
+import type { NightMixUniform } from './lightmapMaterial.ts';
+import { assetUrl, loadManifest } from './manifest.ts';
+import type { Mode, SceneManifest } from './manifest.ts';
+import { smoothstep, stepToward } from './transition.ts';
+
+const DAY_BACKGROUND = new Color('#c9cacd');
+const NIGHT_BACKGROUND = new Color('#07080b');
+const TRANSITION_SECONDS = 1.4;
+const DAY_ENVIRONMENT = 0.55;
+const NIGHT_ENVIRONMENT = 0.02;
+const ORBIT_AZIMUTH = Math.PI / 5;
+const ORBIT_POLAR_UP = 0.3;
+const ORBIT_POLAR_DOWN = 0.12;
+
+type LightmapPair = Record<Mode, Texture>;
+
+export interface Stage {
+  setMode(mode: Mode): void;
+  mode(): Mode;
+}
+
+async function loadLightmap(loader: EXRLoader, url: string): Promise<Texture> {
+  const texture = await loader.loadAsync(url);
+  texture.colorSpace = NoColorSpace;
+  texture.channel = 1;
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.generateMipmaps = false;
+  texture.repeat.set(1, -1);
+  texture.offset.set(0, 1);
+  return texture;
+}
+
+async function loadLightmaps(manifest: SceneManifest): Promise<Map<string, LightmapPair>> {
+  const loader = new EXRLoader();
+  const byObject = new Map<string, LightmapPair>();
+  await Promise.all(
+    manifest.atlases.map(async (atlas) => {
+      const [day, night] = await Promise.all([
+        loadLightmap(loader, assetUrl(manifest, atlas.maps.day)),
+        loadLightmap(loader, assetUrl(manifest, atlas.maps.night)),
+      ]);
+      for (const name of atlas.objects) byObject.set(name, { day, night });
+    }),
+  );
+  return byObject;
+}
+
+function lightmapsFor(node: Object3D, lightmaps: Map<string, LightmapPair>): LightmapPair {
+  for (let current: Object3D | null = node; current; current = current.parent) {
+    const maps = lightmaps.get(current.name);
+    if (maps) return maps;
+  }
+  throw new Error(`No lightmap atlas lists the object "${node.name}"`);
+}
+
+export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
+  const manifest = await loadManifest();
+  const renderer = new WebGLRenderer({ canvas, antialias: true });
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = 1;
+
+  const scene = new Scene();
+  const background = DAY_BACKGROUND.clone();
+  scene.background = background;
+  const pmrem = new PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+
+  const target = new Vector3(...manifest.camera.target);
+  const home = new Vector3(...manifest.camera.position);
+  const homeDistance = home.distanceTo(target);
+  const camera = new PerspectiveCamera(manifest.camera.verticalFov, 1, 0.1, 200);
+  camera.position.copy(home);
+  camera.lookAt(target);
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.copy(target);
+  controls.enablePan = false;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.rotateSpeed = 0.45;
+  controls.update();
+  const homeAzimuth = controls.getAzimuthalAngle();
+  const homePolar = controls.getPolarAngle();
+  controls.minAzimuthAngle = homeAzimuth - ORBIT_AZIMUTH;
+  controls.maxAzimuthAngle = homeAzimuth + ORBIT_AZIMUTH;
+  controls.minPolarAngle = homePolar - ORBIT_POLAR_UP;
+  controls.maxPolarAngle = homePolar + ORBIT_POLAR_DOWN;
+
+  const nightMix: NightMixUniform = { value: 0 };
+  const [gltf, lightmaps] = await Promise.all([
+    new GLTFLoader().loadAsync(assetUrl(manifest, manifest.model)),
+    loadLightmaps(manifest),
+  ]);
+  gltf.scene.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    const maps = lightmapsFor(node, lightmaps);
+    const materials: unknown[] = Array.isArray(node.material) ? node.material : [node.material];
+    for (const material of materials) {
+      if (material instanceof MeshStandardMaterial) applyBakedLighting(material, maps.day, maps.night, nightMix);
+    }
+  });
+  scene.add(gltf.scene);
+
+  function resize(): void {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const aspect = width / height;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(width, height, false);
+    const framing = frameFor(aspect, manifest.camera.verticalFov);
+    camera.aspect = aspect;
+    camera.fov = framing.verticalFov;
+    camera.updateProjectionMatrix();
+    const distance = homeDistance * framing.distanceFactor;
+    controls.minDistance = distance * 0.7;
+    controls.maxDistance = distance * 1.25;
+    camera.position.sub(target).setLength(distance).add(target);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  let mode: Mode = 'day';
+  let progress = 0;
+  let last = performance.now();
+  renderer.setAnimationLoop((now) => {
+    const delta = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    progress = stepToward(progress, mode === 'night' ? 1 : 0, delta, TRANSITION_SECONDS);
+    const eased = smoothstep(progress);
+    nightMix.value = eased;
+    background.copy(DAY_BACKGROUND).lerp(NIGHT_BACKGROUND, eased);
+    scene.environmentIntensity = DAY_ENVIRONMENT + (NIGHT_ENVIRONMENT - DAY_ENVIRONMENT) * eased;
+    controls.update();
+    renderer.render(scene, camera);
+  });
+
+  return {
+    setMode(next) {
+      mode = next;
+    },
+    mode: () => mode,
+  };
+}
