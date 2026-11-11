@@ -40,6 +40,9 @@ LIBRARY = {
     'cover_sand': {'color': '#cdbf9f', 'roughness': 0.8, 'surface': 'woven'},
     'coffee': {'color': '#1c100a', 'roughness': 0.04, 'surface': 'gloss'},
     'key_black': {'color': '#17181a', 'roughness': 0.44, 'surface': 'satin'},
+    'neon_pink': {'color': '#ffd9e6', 'roughness': 0.2, 'emission': ('#ff2d78', 9.0), 'surface': 'plain'},
+    'led_pink': {'color': '#ffd9e6', 'roughness': 0.3, 'emission': ('#ff2d78', 5.0), 'surface': 'plain'},
+    'led_cyan': {'color': '#d9f6ff', 'roughness': 0.3, 'emission': ('#35d6ff', 5.0), 'surface': 'plain'},
     'keycap_white': {'color': '#ecebe6', 'roughness': 0.62, 'surface': 'satin'},
     'keycap_grey': {'color': '#8a8d93', 'roughness': 0.62, 'surface': 'satin'},
     'keycap_black': {'color': '#232427', 'roughness': 0.6, 'surface': 'satin'},
@@ -96,6 +99,9 @@ def get(name):
     material.diffuse_color = color
     material.roughness = spec['roughness']
     material.use_backface_culling = True
+    if 'emission' in spec:
+        shader.inputs['Emission Color'].default_value = (*srgb(spec['emission'][0]), 1.0)
+        shader.inputs['Emission Strength'].default_value = spec['emission'][1]
     if spec['surface'] == 'screen':
         light_screen(material, spec)
     elif spec['surface'] == 'printed':
