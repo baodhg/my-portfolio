@@ -37,6 +37,16 @@ KEY_ROWS = [
     [2.3] + [1.0] * 10 + [2.2],
     [1.0, 1.0, 1.0, 1.25, 5.0, 1.25, 1.0, 1.0, 1.0, 1.0],
 ]
+KEY_LABELS = [
+    ['esc', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', ''],
+    ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'delete'],
+    ['tab', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'],
+    ['caps', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'", 'return'],
+    ['shift', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/', 'shift'],
+    ['fn', 'ctrl', 'opt', 'cmd', '', 'cmd', 'opt', '<', '^', '>'],
+]
+LEGEND_SIZE = 0.0052
+WORD_SIZE = 0.0027
 
 
 def curved_point(angle, depth, z):
@@ -59,10 +69,12 @@ def add_curved_panel(part):
         a0 = -screen_half + 2 * screen_half * station / CURVED_STATIONS
         a1 = -screen_half + 2 * screen_half * (station + 1) / CURVED_STATIONS
         middle = (a0 + a1) / 2
+        u0, u1 = station / CURVED_STATIONS, (station + 1) / CURVED_STATIONS
         part.poly(
             [curved_point(a0, front, low), curved_point(a1, front, low), curved_point(a1, front, high), curved_point(a0, front, high)],
-            'screen_off',
+            'screen_wide',
             outward=(-math.sin(middle), -math.cos(middle), 0.0),
+            uv=[(u0, 0.0), (u1, 0.0), (u1, 1.0), (u0, 1.0)],
         )
 
 
@@ -110,7 +122,12 @@ def build_vertical_monitor(collection):
     half_w = PORTRAIT_WIDTH / 2 - PORTRAIT_BEZEL
     low = PORTRAIT_LOW + PORTRAIT_BEZEL
     high = PORTRAIT_LOW + PORTRAIT_HEIGHT - PORTRAIT_BEZEL
-    monitor.poly([(-half_w, front, low), (half_w, front, low), (half_w, front, high), (-half_w, front, high)], 'screen_off', outward=(0, -1, 0))
+    monitor.poly(
+        [(-half_w, front, low), (half_w, front, low), (half_w, front, high), (-half_w, front, high)],
+        'screen_tall',
+        outward=(0, -1, 0),
+        uv=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)],
+    )
     back = PORTRAIT_THICKNESS / 2
     monitor.rounded_box((0.0, back + 0.011, centre_z), (0.2, 0.024, 0.3), 'plastic_matte_black', radius=0.01, segments=4)
     monitor.rounded_box((0.0, back + 0.03, centre_z), (0.11, 0.014, 0.11), 'aluminium_silver', radius=0.004, segments=3)
@@ -134,9 +151,12 @@ def add_keyboard(part, top_z):
         scale = 14.5 / sum(widths)
         y = well_back - (row + 0.5) * KEY_PITCH
         x = -well_width / 2
-        for units in widths:
+        for units, label in zip(widths, KEY_LABELS[row]):
             span = units * scale * KEY_PITCH
             part.rounded_box((x + span / 2, y, top_z + 0.0008), (span - KEY_GAP, KEY_PITCH - KEY_GAP, 0.001), 'key_black', radius=0.0004, segments=2)
+            if label:
+                size = LEGEND_SIZE if len(label) == 1 else WORD_SIZE
+                part.text(label, Matrix.Translation((x + span / 2, y, top_z + 0.00135)), size, 'legend_white')
             x += span
 
 

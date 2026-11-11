@@ -100,6 +100,26 @@ class Part:
             if face.normal.dot(Vector(outward)) < 0:
                 bmesh.ops.reverse_faces(self.bm, faces=[face])
 
+    def text(self, body, matrix, size, material):
+        curve = bpy.data.curves.new('legend', 'FONT')
+        curve.body = body
+        curve.size = size
+        curve.align_x = 'CENTER'
+        curve.align_y = 'CENTER'
+        ob = bpy.data.objects.new('legend', curve)
+        bpy.context.scene.collection.objects.link(ob)
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        depsgraph.update()
+        mesh = bpy.data.meshes.new_from_object(ob.evaluated_get(depsgraph), depsgraph=depsgraph)
+        mark = self.mark()
+        before = set(self.bm.faces)
+        self.bm.from_mesh(mesh)
+        self._tag([face for face in self.bm.faces if face not in before], material, smooth=False)
+        self.transform_since(mark, matrix)
+        bpy.data.objects.remove(ob)
+        bpy.data.curves.remove(curve)
+        bpy.data.meshes.remove(mesh)
+
     def mark(self):
         return set(self.bm.verts)
 

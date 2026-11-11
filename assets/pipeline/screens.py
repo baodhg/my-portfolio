@@ -110,4 +110,74 @@ def code_editor(name='screen_code_editor', width=1512, height=982):
     return canvas.image(name)
 
 
-GENERATORS = {'code_editor': code_editor}
+def dashboard(name='screen_dashboard', width=1720, height=720):
+    existing = bpy.data.images.get(name)
+    if existing is not None:
+        return existing
+    rng = random.Random(8)
+    canvas = Canvas(width, height, '#0b0c10')
+    canvas.rect(0, 0, width, 44, PANEL)
+    for index, color in enumerate(TRAFFIC):
+        canvas.rect(18 + index * 22, 15, 14, 14, color, radius=7)
+    canvas.rect(110, 8, 240, 36, '#0b0c10', radius=8)
+    canvas.rect(126, 21, 150, 10, TEXT, radius=5)
+    canvas.rect(width // 2 - 260, 11, 520, 22, BORDER, radius=11)
+    canvas.rect(90, 110, 520, 46, '#ffffff', radius=10)
+    canvas.rect(90, 172, 380, 46, ACCENT, radius=10)
+    for row in range(3):
+        canvas.rect(90, 252 + row * 24, rng.randint(360, 560), 10, MUTED, radius=5)
+    canvas.rect(90, 350, 150, 44, ACCENT, radius=22)
+    canvas.rect(256, 350, 150, 44, BORDER, radius=22)
+    card_w, card_h, gap = 300, 210, 26
+    for column in range(3):
+        for row in range(2):
+            x = 720 + column * (card_w + gap)
+            y = 96 + row * (card_h + gap)
+            canvas.rect(x, y, card_w, card_h, PANEL, radius=16)
+            canvas.rect(x + 16, y + 16, card_w - 32, 110, rng.choice(['#1f2a44', '#2b1f3d', '#12303a', '#3a1f2a']), radius=10)
+            canvas.rect(x + 34, y + 44, rng.randint(80, 180), 50, rng.choice(SYNTAX[:6]), radius=8)
+            canvas.rect(x + 16, y + 144, rng.randint(120, 220), 12, TEXT, radius=6)
+            canvas.rect(x + 16, y + 170, rng.randint(160, 260), 9, MUTED, radius=4)
+    canvas.rect(90, 470, 540, 190, PANEL, radius=16)
+    for bar in range(18):
+        height_px = rng.randint(20, 140)
+        canvas.rect(112 + bar * 28, 640 - height_px, 16, height_px, ACCENT if bar % 5 == 0 else '#79c0ff', radius=4)
+    canvas.rect(720, 590, 952, 70, PANEL, radius=16)
+    for chip in range(7):
+        canvas.rect(744 + chip * 130, 612, 104, 26, BORDER, radius=13)
+    return canvas.image(name)
+
+
+def terminal(name='screen_terminal', width=720, height=1216):
+    existing = bpy.data.images.get(name)
+    if existing is not None:
+        return existing
+    rng = random.Random(3)
+    canvas = Canvas(width, height, '#0a0d12')
+    canvas.rect(0, 0, width, 40, PANEL)
+    for index, color in enumerate(TRAFFIC):
+        canvas.rect(16 + index * 22, 13, 14, 14, color, radius=7)
+    canvas.rect(width // 2 - 90, 15, 180, 10, MUTED, radius=5)
+    y = 66
+    while y < height - 300:
+        canvas.rect(24, y, 14, 10, '#7ee787', radius=5)
+        canvas.rect(48, y, rng.randint(90, 320), 10, TEXT, radius=5)
+        y += 26
+        for _ in range(rng.randint(1, 5)):
+            canvas.rect(48, y, rng.randint(140, 560), 10, rng.choice([MUTED, MUTED, '#79c0ff', '#ffa657', '#7ee787']), radius=5)
+            y += 22
+        y += 10
+    canvas.rect(0, height - 290, width, 1, BORDER)
+    canvas.rect(24, height - 268, 120, 10, TEXT, radius=5)
+    lanes = ['#ff2d78', '#79c0ff', '#7ee787']
+    for row in range(9):
+        cy = height - 236 + row * 24
+        lane = rng.randrange(3)
+        for index, color in enumerate(lanes):
+            canvas.rect(34 + index * 22, cy - 6, 3, 24, color)
+        canvas.rect(28 + lane * 22, cy, 14, 14, lanes[lane], radius=7)
+        canvas.rect(110, cy + 2, rng.randint(160, 480), 10, TEXT if row == 0 else MUTED, radius=5)
+    return canvas.image(name)
+
+
+GENERATORS = {'code_editor': code_editor, 'dashboard': dashboard, 'terminal': terminal}
