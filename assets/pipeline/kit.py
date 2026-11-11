@@ -94,6 +94,26 @@ class Part:
             if face.normal.dot(Vector(outward)) < 0:
                 bmesh.ops.reverse_faces(self.bm, faces=[face])
 
+    def mark(self):
+        return set(self.bm.verts)
+
+    def transform_since(self, mark, matrix):
+        for vert in self.bm.verts:
+            if vert not in mark:
+                vert.co = matrix @ vert.co
+
+    def beam(self, start, end, width, height, material, radius=0.004, up=(0.0, 0.0, 1.0)):
+        start, end = Vector(start), Vector(end)
+        axis = (end - start).normalized()
+        side = axis.cross(Vector(up))
+        if side.length < 1e-6:
+            side = Vector((1.0, 0.0, 0.0))
+        side.normalize()
+        lift = side.cross(axis).normalized()
+        section = rounded_rect(0, 0, width / 2, height / 2, radius, corner=4)
+        rings = [[point + side * u + lift * v for u, v in section] for point in (start, end)]
+        self.loft(rings, lambda r, c: material)
+
     def cage(self, verts, faces, face_materials, levels=0, creases=None, smooth=True):
         indices = [self.slot(material) for material in face_materials]
         mesh = bpy.data.meshes.new('cage')

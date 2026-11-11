@@ -34,6 +34,8 @@ LIBRARY = {
     'leaf_edge': {'color': '#b9b25a', 'roughness': 0.5},
     'fabric_grey': {'color': '#8b8e94', 'roughness': 0.96, 'sheen': 0.5},
     'lamp_diffuser': {'color': '#f4f4f1', 'roughness': 0.32},
+    'screen_off': {'color': '#07080a', 'roughness': 0.12, 'coat': 0.6},
+    'glass_trackpad': {'color': '#c6c8cc', 'roughness': 0.2, 'metallic': 1.0},
 }
 
 
