@@ -136,6 +136,11 @@ class Part:
     def mark(self):
         return set(self.bm.verts)
 
+    def deform_since(self, mark, move):
+        for vert in self.bm.verts:
+            if vert not in mark:
+                vert.co = move(vert.co)
+
     def transform_since(self, mark, matrix):
         for vert in self.bm.verts:
             if vert not in mark:

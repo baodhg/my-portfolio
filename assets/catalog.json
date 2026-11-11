@@ -12,6 +12,10 @@
     { "id": "macbook", "group": "displays", "title": "14-inch laptop", "module": "displays", "builder": "build_macbook", "size": [0.3126, 0.297, 0.2226], "tolerance": 0.002 },
     { "id": "books", "group": "props", "title": "Stack of books", "module": "props", "builder": "build_books", "size": [0.24, 0.179, 0.072], "tolerance": 0.002 },
     { "id": "mug", "group": "props", "title": "Coffee mug", "module": "props", "builder": "build_mug", "size": [0.118, 0.082, 0.095], "tolerance": 0.002 },
-    { "id": "notebook", "group": "props", "title": "Notebook and pen", "module": "props", "builder": "build_notebook", "size": [0.148, 0.211, 0.025], "tolerance": 0.002 }
+    { "id": "notebook", "group": "props", "title": "Notebook and pen", "module": "props", "builder": "build_notebook", "size": [0.148, 0.211, 0.025], "tolerance": 0.002 },
+    { "id": "keyboard", "group": "peripherals", "title": "75% mechanical keyboard with knob", "module": "peripherals", "builder": "build_keyboard", "size": [0.323, 0.143, 0.0454], "tolerance": 0.002 },
+    { "id": "mouse", "group": "peripherals", "title": "Gaming mouse", "module": "peripherals", "builder": "build_mouse", "size": [0.0648, 0.1256, 0.04], "tolerance": 0.002 },
+    { "id": "deskmat", "group": "peripherals", "title": "Topographic desk mat", "module": "peripherals", "builder": "build_deskmat", "size": [0.9, 0.4, 0.004], "tolerance": 0.001 },
+    { "id": "microphone", "group": "peripherals", "title": "Microphone on a boom arm", "module": "peripherals", "builder": "build_microphone", "size": [0.369, 0.5, 0.3056], "tolerance": 0.003 }
   ]
 }

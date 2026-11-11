@@ -4,6 +4,7 @@ import shutil
 import tempfile
 
 import bpy
+import numpy
 
 from kit import rounded_rect
 from materials import srgb
@@ -304,4 +305,29 @@ def terminal(name='screen_terminal', width=720, height=1216):
     return board.image(name)
 
 
-GENERATORS = {'code_editor': code_editor, 'dashboard': dashboard, 'terminal': terminal}
+def topographic(name='print_topographic', width=1800, height=800):
+    existing = bpy.data.images.get(name)
+    if existing is not None:
+        return existing
+    ys, xs = numpy.mgrid[0:height, 0:width].astype(numpy.float32)
+    u, v = xs / width, ys / height
+    field = (
+        numpy.sin(u * 5.1 + 0.6) * numpy.cos(v * 3.7 - 0.4)
+        + 0.55 * numpy.sin(u * 11.3 - v * 6.9 + 1.7)
+        + 0.35 * numpy.cos(u * 3.2 + v * 13.1)
+        + 0.2 * numpy.sin((u - 0.4) * (v - 0.6) * 60.0)
+    )
+    band = numpy.abs((field * 5.5) % 1.0 - 0.5)
+    slope = numpy.hypot(*numpy.gradient(field * 5.5)) + 1e-6
+    line = numpy.clip(1.6 - band / slope, 0.0, 1.0)
+    paper = numpy.array(srgb('#ecebe7'), dtype=numpy.float32)
+    ink = numpy.array(srgb('#8d9096'), dtype=numpy.float32)
+    pixels = numpy.ones((height, width, 4), dtype=numpy.float32)
+    pixels[:, :, :3] = paper + (ink - paper) * line[:, :, None]
+    image = bpy.data.images.new(name, width, height, alpha=False)
+    image.pixels.foreach_set(pixels.reshape(-1))
+    image.pack()
+    return image
+
+
+GENERATORS = {'code_editor': code_editor, 'dashboard': dashboard, 'terminal': terminal, 'topographic': topographic}

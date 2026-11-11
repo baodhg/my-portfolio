@@ -40,6 +40,12 @@ LIBRARY = {
     'cover_sand': {'color': '#cdbf9f', 'roughness': 0.8, 'surface': 'woven'},
     'coffee': {'color': '#1c100a', 'roughness': 0.04, 'surface': 'gloss'},
     'key_black': {'color': '#17181a', 'roughness': 0.44, 'surface': 'satin'},
+    'keycap_white': {'color': '#ecebe6', 'roughness': 0.62, 'surface': 'satin'},
+    'keycap_grey': {'color': '#8a8d93', 'roughness': 0.62, 'surface': 'satin'},
+    'keycap_black': {'color': '#232427', 'roughness': 0.6, 'surface': 'satin'},
+    'legend_dark': {'color': '#2a2b2e', 'roughness': 0.6, 'surface': 'plain'},
+    'foam_black': {'color': '#141415', 'roughness': 1.0, 'surface': 'foam'},
+    'deskmat_print': {'color': '#ecebe7', 'roughness': 0.92, 'sheen': 0.3, 'surface': 'printed', 'screen': 'topographic'},
     'legend_white': {'color': '#dfe1e4', 'roughness': 0.5, 'surface': 'plain'},
     'bezel_black': {'color': '#050506', 'roughness': 0.1, 'coat': 0.8, 'surface': 'gloss'},
     'emitter_off': {'color': '#f2f2f4', 'roughness': 0.3, 'surface': 'plain'},
@@ -63,6 +69,7 @@ SURFACES = {
     'woven': {'grain_scale': 4200.0, 'bump': 0.7, 'distance': 0.0006, 'smudge_scale': 12.0, 'smudge': 0.03, 'tint': 0.22, 'tint_scale': 2600.0},
     'pile': {'grain_scale': 420.0, 'bump': 1.0, 'distance': 0.006, 'smudge_scale': 12.0, 'smudge': 0.02, 'tint': 0.55, 'tint_scale': 120.0},
     'pages': {'grain_scale': 900.0, 'bump': 0.5, 'distance': 0.0006, 'stretch': (1.0, 1.0, 90.0), 'smudge_scale': 6.0, 'smudge': 0.03, 'tint': 0.14, 'tint_scale': 700.0, 'tint_stretch': (0.02, 0.02, 1.0)},
+    'foam': {'grain_scale': 1600.0, 'bump': 1.0, 'distance': 0.0012, 'smudge_scale': 8.0, 'smudge': 0.0},
     'leather': {'grain_scale': 900.0, 'bump': 0.4, 'distance': 0.0005, 'smudge_scale': 6.0, 'smudge': 0.12},
     'soil': {'grain_scale': 320.0, 'bump': 1.0, 'distance': 0.004, 'smudge_scale': 20.0, 'smudge': 0.0, 'tint': 0.5, 'tint_scale': 180.0},
     'leaf': {'grain_scale': 500.0, 'bump': 0.2, 'stretch': (6.0, 6.0, 1.0), 'smudge_scale': 9.0, 'smudge': 0.1, 'tint': 0.5, 'tint_scale': 34.0, 'tint_stretch': (0.3, 0.3, 3.0)},
@@ -91,7 +98,9 @@ def get(name):
     material.use_backface_culling = True
     if spec['surface'] == 'screen':
         light_screen(material, spec)
-    elif SURFACES[spec['surface']] is not None:
+    elif spec['surface'] == 'printed':
+        print_surface(material, spec)
+    elif SURFACES.get(spec['surface']) is not None:
         add_surface_detail(material, SURFACES[spec['surface']], spec['roughness'], color)
     return material
 
@@ -151,6 +160,15 @@ def light_screen(material, spec):
     texture.image = screens.GENERATORS[spec['screen']]()
     tree.links.new(texture.outputs['Color'], shader.inputs['Emission Color'])
     shader.inputs['Emission Strength'].default_value = spec['strength']
+
+
+def print_surface(material, spec):
+    import screens
+    tree = material.node_tree
+    shader = tree.nodes['Principled BSDF']
+    texture = tree.nodes.new('ShaderNodeTexImage')
+    texture.image = screens.GENERATORS[spec['screen']]()
+    tree.links.new(texture.outputs['Color'], shader.inputs['Base Color'])
 
 
 def emitter(name, hex_code, strength):
