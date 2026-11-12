@@ -175,11 +175,11 @@ def build_mouse(collection):
         (0.004, 0.0036, 'rubber_black'),
     ], segments=32)
     seam = Vector((0.0, 0.0, 0.0003))
-    centre = [mouse_ring(0.86 + 0.13 * step / 8)[MOUSE_AROUND // 2] + seam for step in range(9)]
+    centre = [mouse_ring(0.86 + 0.09 * step / 8)[MOUSE_AROUND // 2] + seam for step in range(9)]
     mouse.tube(centre, 0.0006, 'plastic_matte_black', sides=6)
     mouse.tube([point + seam for point in mouse_ring(0.5)[2:MOUSE_AROUND - 1]], 0.0006, 'plastic_matte_black', sides=6)
     for column in (5, MOUSE_AROUND - 5):
-        mouse.tube([mouse_ring(0.5 + 0.49 * step / 14)[column] + seam for step in range(15)], 0.0006, 'plastic_matte_black', sides=6)
+        mouse.tube([mouse_ring(0.5 + 0.38 * step / 14)[column] + seam for step in range(15)], 0.0006, 'plastic_matte_black', sides=6)
     mouse.tube([point + seam for point in mouse_ring(0.12)[9:MOUSE_AROUND - 8]], 0.0014, 'led_pink', sides=8)
     for index, t in enumerate((0.42, 0.58)):
         y = -MOUSE_LENGTH / 2 + MOUSE_LENGTH * t

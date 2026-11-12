@@ -54,7 +54,7 @@ LIBRARY = {
     'keycap_sage': {'color': '#86a884', 'roughness': 0.62, 'surface': 'satin'},
     'keycap_sky': {'color': '#a8c8dc', 'roughness': 0.62, 'surface': 'satin'},
     'keycap_navy': {'color': '#2a3150', 'roughness': 0.6, 'surface': 'satin'},
-    'keycap_yellow': {'color': '#f0b232', 'roughness': 0.6, 'surface': 'satin'},
+    'keycap_yellow': {'color': '#dd9a00', 'roughness': 0.6, 'surface': 'satin'},
     'case_periwinkle': {'color': '#a7b2da', 'roughness': 0.5, 'surface': 'satin'},
     'legend_dark': {'color': '#2a2b2e', 'roughness': 0.6, 'surface': 'plain'},
     'foam_black': {'color': '#141415', 'roughness': 1.0, 'surface': 'foam'},

@@ -59,13 +59,17 @@ def add_components(case, wall, floor, ceiling):
     case.tube([(wall + 0.105, -0.13, floor + 0.001), (wall + 0.105, -0.13, floor + 0.077)], 0.004, 'steel_brushed', sides=16)
     case.rounded_box((0.012, 0.0, ceiling - 0.012), (0.125, 0.3, 0.02), 'steel_painted_black', radius=0.003, segments=2)
     for offset in (-0.012, 0.012):
-        case.tube(smooth_path([(wall + 0.05, 0.07 + offset, floor + 0.262), (wall + 0.085, 0.085 + offset, floor + 0.3), (wall + 0.08, 0.11 + offset, ceiling - 0.05), (wall + 0.07, 0.12 + offset, ceiling - 0.022)]), 0.006, 'rubber_black', sides=14)
+        case.tube(smooth_path([(wall + 0.058, 0.07 + offset, floor + 0.25), (wall + 0.105, 0.075 + offset, floor + 0.268), (wall + 0.118, 0.09 + offset, floor + 0.315), (wall + 0.095, 0.1 + offset, ceiling - 0.024)]), 0.006, 'rubber_black', sides=14)
+    case.rounded_box((wall + 0.012, -0.125, floor + 0.2), (0.012, 0.012, 0.05), 'plastic_matte_black', radius=0.002, segments=2)
+    case.rounded_box((wall + 0.003, -0.184, floor + 0.194), (0.003, 0.016, 0.052), 'rubber_black', radius=0.001, segments=1)
+    for strand in range(6):
+        z = floor + 0.181 + strand * 0.0072
+        case.tube(smooth_path([(wall + 0.018, -0.125, z), (wall + 0.05, -0.128, z - 0.004), (wall + 0.057, -0.156, z - 0.008), (wall + 0.032, -0.179, z - 0.007), (wall + 0.004, -0.184, z - 0.005)]), 0.003, 'plastic_matte_white', sides=10)
+    case.rounded_box((wall + 0.1, -0.097, floor + 0.129), (0.014, 0.03, 0.008), 'plastic_matte_black', radius=0.002, segments=2)
+    case.rounded_box((wall + 0.003, -0.136, floor + 0.15), (0.003, 0.034, 0.012), 'rubber_black', radius=0.001, segments=1)
     for strand in range(4):
-        z = floor + 0.19 + strand * 0.0068
-        case.tube(smooth_path([(wall + 0.008, -0.115, z), (wall + 0.04, -0.13, z), (wall + 0.04, -0.165, z), (wall + 0.006, -0.18, z)]), 0.003, 'plastic_matte_white', sides=10)
-    for strand in range(3):
-        y = -0.09 - strand * 0.0068
-        case.tube(smooth_path([(wall + 0.1, y, floor + 0.124), (wall + 0.105, y - 0.01, floor + 0.165), (wall + 0.06, y - 0.03, floor + 0.175), (wall + 0.008, y - 0.04, floor + 0.165)]), 0.003, 'plastic_matte_white', sides=10)
+        y = -0.086 - strand * 0.0072
+        case.tube(smooth_path([(wall + 0.1, y, floor + 0.132), (wall + 0.109, y - 0.004, floor + 0.158), (wall + 0.086, y - 0.016, floor + 0.172), (wall + 0.04, y - 0.03, floor + 0.164), (wall + 0.004, y - 0.036, floor + 0.151)]), 0.003, 'plastic_matte_white', sides=10)
 
 
 def add_interior(case, floor, ceiling):
