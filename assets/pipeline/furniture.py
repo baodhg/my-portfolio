@@ -15,6 +15,7 @@ HANDLE_MATERIAL = 'steel_brushed'
 
 
 RISER_WIDTH = 1.0
+CUSHION = 0.016
 RISER_DEPTH = 0.22
 RISER_HEIGHT = 0.09
 RISER_TOP = 0.018
@@ -45,6 +46,17 @@ def build_riser(collection):
                 (0.011, RISER_PAD, 'felt_grey'),
                 (0.001, RISER_PAD, 'felt_grey'),
             ], segments=20)
+    drawer_z = top_low - 0.018
+    riser.rounded_box((0.0, -0.008, drawer_z), (0.3, 0.19, 0.034), 'laminate_white', radius=0.004, segments=3)
+    riser.rounded_box((0.0, -0.1034, drawer_z + 0.006), (0.09, 0.0012, 0.005), 'plastic_matte_black', radius=0.0005, segments=1)
+    riser.rounded_box((-0.2, RISER_DEPTH / 2 - 0.035, RISER_HEIGHT + 0.0002), (0.24, 0.013, 0.0006), 'plastic_matte_black', radius=0.0002, segments=1)
+    riser.revolve((0.33, 0.0, RISER_HEIGHT), 'z', [
+        (0.042, 0.0, 'keycap_grey'),
+        (0.045, 0.0, 'keycap_grey'),
+        (0.045, 0.0004, 'keycap_grey'),
+        (0.042, 0.0004, 'keycap_grey'),
+        (0.042, 0.0, 'keycap_grey'),
+    ], segments=48, cap=False)
     return [riser.finish(collection)]
 
 
@@ -125,6 +137,8 @@ def add_drawer_front(part, low, high, front_y):
     part.rounded_box((0.0, bar_y, handle_z), (0.16, 0.01, 0.012), HANDLE_MATERIAL, radius=0.003, segments=3)
     for side in (-1, 1):
         part.rounded_box((side * 0.064, front_y - (HANDLE_REACH - 0.01) / 2, handle_z), (0.01, HANDLE_REACH - 0.01, 0.01), HANDLE_MATERIAL, radius=0.002, segments=2)
+    part.rounded_box((-0.14, front_y - 0.0006, handle_z), (0.056, 0.0012, 0.022), HANDLE_MATERIAL, radius=0.0004, segments=1)
+    part.rounded_box((-0.14, front_y - 0.0008, handle_z), (0.048, 0.0014, 0.015), 'paper', radius=0.0003, segments=1)
 
 
 def build_pedestal(collection):
@@ -154,4 +168,12 @@ def build_pedestal(collection):
     for x in (-0.155, 0.155):
         for y in (body_front + 0.05, PEDESTAL_DEPTH / 2 - 0.06):
             add_castor(pedestal, x, y)
+    body_y = body_front + body_depth / 2
+    pedestal.rounded_box((0.0, body_y, CASTOR_HEIGHT - 0.004), (PEDESTAL_WIDTH - 0.03, body_depth - 0.03, 0.008), 'plastic_matte_black', radius=0.002, segments=1)
+    pedestal.slab(0.0, body_y, PEDESTAL_WIDTH / 2 - 0.012, body_depth / 2 - 0.012, 0.025, [
+        (PEDESTAL_HEIGHT, 0.004, 'fabric_grey'),
+        (PEDESTAL_HEIGHT + 0.004, 0.0, 'fabric_grey'),
+        (PEDESTAL_HEIGHT + CUSHION - 0.005, 0.0, 'fabric_grey'),
+        (PEDESTAL_HEIGHT + CUSHION, 0.006, 'fabric_grey'),
+    ], corner=8)
     return [pedestal.finish(collection)]

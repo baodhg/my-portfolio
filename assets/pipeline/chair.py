@@ -24,6 +24,7 @@ SEAT_TOP = [(0.0, 0.495), (0.1, 0.548), (0.5, 0.542), (1.0, 0.535)]
 SEAT_BOLSTER = [(0.0, 0.012), (0.2, 0.05), (0.8, 0.055), (1.0, 0.03)]
 SEAT_LOW = 0.445
 TRIM_AT = 0.7
+QUILT_STEPS = 24
 UPHOLSTERY = 'leather_black'
 TRIM = 'trim_pink'
 FRAME = 'aluminium_silver'
@@ -96,6 +97,21 @@ def add_seat(chair):
         chair.tube(path, 0.0045, TRIM, sides=10)
 
 
+def add_quilting(chair, surface, low, high, reach, lines, lift):
+    span = high - low
+    for direction in (-1, 1):
+        for line in range(-lines, lines + 1):
+            start = line / lines * reach * 2
+            path = []
+            for step in range(QUILT_STEPS + 1):
+                t = low + span * step / QUILT_STEPS
+                u = start + direction * reach * 2 * (step / QUILT_STEPS - 0.5)
+                if abs(u) <= reach:
+                    path.append(surface(t, u) + lift)
+            if len(path) > 2:
+                chair.tube(path, 0.0011, TRIM, sides=6)
+
+
 def add_pillow(chair, t, size):
     anchor = back_front(t, 0.0)
     chair.rounded_box((0.0, anchor.y - size[1] * 0.42, anchor.z), size, UPHOLSTERY, radius=0.03, segments=6)
@@ -121,6 +137,8 @@ def build_chair(collection):
     add_seat(chair)
     chair.beam((0.0, 0.13, 0.435), (0.0, back_centre(0.62) + 0.045, 0.62), 0.12, 0.03, 'plastic_matte_black', radius=0.01)
     add_backrest(chair)
+    add_quilting(chair, back_front, 0.3, 0.72, 0.52, 4, Vector((0.0, -0.0012, 0.0)))
+    add_quilting(chair, seat_top, 0.2, 0.86, 0.52, 4, Vector((0.0, 0.0, 0.0012)))
     add_pillow(chair, 0.83, (0.25, 0.07, 0.13))
     add_pillow(chair, 0.2, (0.3, 0.075, 0.16))
     for side in (-1, 1):

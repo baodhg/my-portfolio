@@ -59,7 +59,7 @@ def add_components(case, wall, floor, ceiling):
     case.tube([(wall + 0.105, -0.13, floor + 0.001), (wall + 0.105, -0.13, floor + 0.077)], 0.004, 'steel_brushed', sides=16)
     case.rounded_box((0.012, 0.0, ceiling - 0.012), (0.125, 0.3, 0.02), 'steel_painted_black', radius=0.003, segments=2)
     for offset in (-0.012, 0.012):
-        case.tube(smooth_path([(wall + 0.058, 0.07 + offset, floor + 0.25), (wall + 0.105, 0.075 + offset, floor + 0.268), (wall + 0.118, 0.09 + offset, floor + 0.315), (wall + 0.095, 0.1 + offset, ceiling - 0.024)]), 0.006, 'rubber_black', sides=14)
+        case.tube(smooth_path([(wall + 0.058, 0.06 + offset, floor + 0.245), (wall + 0.11, 0.03 + offset, floor + 0.262), (wall + 0.125, -0.005 + offset, floor + 0.305), (wall + 0.1, -0.03 + offset, ceiling - 0.024)]), 0.0065, 'rubber_black', sides=14)
     case.rounded_box((wall + 0.012, -0.125, floor + 0.2), (0.012, 0.012, 0.05), 'plastic_matte_black', radius=0.002, segments=2)
     case.rounded_box((wall + 0.003, -0.184, floor + 0.194), (0.003, 0.016, 0.052), 'rubber_black', radius=0.001, segments=1)
     for strand in range(6):
