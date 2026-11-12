@@ -299,6 +299,7 @@ class Part:
         for layer in [layer for layer in self.bm.loops.layers.uv.values() if layer.name != 'base']:
             self.bm.loops.layers.uv.remove(layer)
         bmesh.ops.recalc_face_normals(self.bm, faces=list(self.bm.faces))
+        face_islands_outward(self.bm)
         if facing is not None:
             viewpoint = Vector(facing)
             away = [face for face in self.bm.faces if face.normal.dot(viewpoint - face.calc_center_median()) < 0]
@@ -314,6 +315,29 @@ class Part:
         weight_normals_by_face_area(ob)
         ob.data['authored_uv'] = self.authored_uv
         return ob
+
+
+def face_islands_outward(bm):
+    bm.normal_update()
+    seen = set()
+    for seed in bm.faces:
+        if seed in seen:
+            continue
+        island = [seed]
+        seen.add(seed)
+        for face in island:
+            for edge in face.edges:
+                for other in edge.link_faces:
+                    if other not in seen:
+                        seen.add(other)
+                        island.append(other)
+        area = sum(face.calc_area() for face in island)
+        if area <= 0.0:
+            continue
+        centroid = sum((face.calc_center_median() * face.calc_area() for face in island), Vector()) / area
+        outward = sum((face.calc_center_median() - centroid).dot(face.normal) * face.calc_area() for face in island)
+        if outward < -1e-9 * area:
+            bmesh.ops.reverse_faces(bm, faces=island)
 
 
 def sample_part(collection):
