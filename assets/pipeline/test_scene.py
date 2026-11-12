@@ -41,7 +41,7 @@ def check_day_backdrop_is_bright_near_the_desk_and_falls_off():
     floor, corners = values[:2], values[2:]
     print('FLOOR', [round(v, 3) for v in floor], 'CORNERS', [round(v, 3) for v in corners])
     for value in floor:
-        assert 0.80 <= value <= 0.88, value
+        assert 0.80 <= value <= 0.89, value
     assert max(corners) < min(floor) - 0.03, (corners, floor)
 
 

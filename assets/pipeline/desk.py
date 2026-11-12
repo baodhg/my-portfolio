@@ -1,12 +1,17 @@
+import math
+
+from mathutils import Matrix, Vector
+
 from kit import Part
 
-TOP_WIDTH = 1.6
-SIDE_WIDTH = 1.2
+MAIN_HALF = 0.9
 TOP_DEPTH = 0.75
+RETURN_INNER = -0.2
+RETURN_END = -1.65
+CURVE = 0.4
 TOP_THICKNESS = 0.03
 HEIGHT = 0.73
 TOP_CORNER = 0.045
-LEG_INSET = 0.2
 FOOT_LENGTH = 0.72
 FOOT_WIDTH = 0.11
 FOOT_TOP = 0.052
@@ -19,7 +24,8 @@ ACCENT = 'plastic_matte_black'
 LIGHT = 'led_pink'
 
 
-def add_leg(desk, x, side, bracket_low):
+def leg_at_origin(desk, side, bracket_low):
+    x = 0.0
     desk.slab(x, 0, FOOT_WIDTH / 2, FOOT_LENGTH / 2, 0.02, [
         (GLIDE_HEIGHT, 0.006, FRAME_MATERIAL),
         (GLIDE_HEIGHT + 0.006, 0.0, FRAME_MATERIAL),
@@ -53,52 +59,67 @@ def add_leg(desk, x, side, bracket_low):
     desk.rounded_box((x, 0.0, bracket_low + BRACKET_HEIGHT / 2), (0.07, 0.62, BRACKET_HEIGHT), FRAME_MATERIAL, radius=0.006, segments=3)
 
 
-def build_desk(collection, name='desk', width=TOP_WIDTH):
-    desk = Part(name)
-    half = width / 2
-    leg_x = half - LEG_INSET
+def add_leg(desk, x, y, turn, side, bracket_low):
+    mark = desk.mark()
+    leg_at_origin(desk, side, bracket_low)
+    desk.transform_since(mark, Matrix.Translation((x, y, 0.0)) @ Matrix.Rotation(turn, 4, 'Z'))
+
+
+def arc(cx, cy, radius, start, end, steps):
+    return [(cx + radius * math.cos(math.radians(start + (end - start) * i / steps)), cy + radius * math.sin(math.radians(start + (end - start) * i / steps))) for i in range(steps + 1)]
+
+
+def top_outline():
+    front, back, r = -TOP_DEPTH / 2, TOP_DEPTH / 2, TOP_CORNER
+    points = arc(MAIN_HALF - r, front + r, r, -90, 0, 6)
+    points += arc(MAIN_HALF - r, back - r, r, 0, 90, 6)
+    points += arc(-MAIN_HALF + r, back - r, r, 90, 180, 6)
+    points += arc(-MAIN_HALF + r, RETURN_END + r, r, 180, 270, 6)
+    points += arc(RETURN_INNER - r, RETURN_END + r, r, 270, 360, 6)
+    points += arc(RETURN_INNER + CURVE, front - CURVE, CURVE, 180, 90, 28)
+    return points
+
+
+def inner_edge(offset):
+    front = -TOP_DEPTH / 2
+    path = [(MAIN_HALF - 0.12, front + offset)]
+    path += [point for point in reversed(arc(RETURN_INNER + CURVE, front - CURVE, CURVE + offset, 180, 90, 28))]
+    path.append((RETURN_INNER - offset, RETURN_END + 0.1))
+    return path
+
+
+def build_desk(collection):
+    desk = Part('desk')
     top_low = HEIGHT - TOP_THICKNESS
-    desk.slab(0, 0, half, TOP_DEPTH / 2, TOP_CORNER, [
-        (top_low, 0.004, TOP_MATERIAL),
-        (top_low + 0.007, 0.0, ACCENT),
-        (HEIGHT - 0.007, 0.0, TOP_MATERIAL),
-        (HEIGHT, 0.004, TOP_MATERIAL),
-    ], corner=14)
+    outline = top_outline()
+    layers = [(top_low, TOP_MATERIAL), (top_low + 0.007, ACCENT), (HEIGHT - 0.007, TOP_MATERIAL), (HEIGHT, TOP_MATERIAL)]
+    desk.loft([[Vector((x, y, z)) for x, y in outline] for z, _ in layers], lambda r, c: layers[r][1], smooth=False)
     bracket_low = top_low - BRACKET_HEIGHT
-    for side in (-1, 1):
-        add_leg(desk, side * leg_x, side, bracket_low)
-    desk.rounded_box((0.0, 0.2, top_low - 0.022), (2 * leg_x - 0.06, 0.07, 0.044), FRAME_MATERIAL, radius=0.006, segments=3)
-    panel = 2 * leg_x - 0.09
-    desk.rounded_box((0.0, 0.275, 0.5), (panel, 0.012, 0.3), FRAME_MATERIAL, radius=0.004, segments=2)
-    slots = int((panel - 0.2) / 0.08)
-    for index in range(slots + 1):
-        desk.rounded_box(((index - slots / 2) * 0.08, 0.2686, 0.5), (0.03, 0.0012, 0.21), ACCENT, radius=0.0004, segments=1)
-    desk.rounded_box((0.0, 0.268, 0.338), (panel - 0.07, 0.004, 0.008), LIGHT, radius=0.0015, segments=2)
-    desk.rounded_box((0.0, -TOP_DEPTH / 2 + 0.03, top_low - 0.004), (width - 0.24, 0.012, 0.008), LIGHT, radius=0.002, segments=2)
-    desk.rounded_box((leg_x * 0.37, 0.12, top_low - 0.022), (0.28, 0.11, 0.044), ACCENT, radius=0.006, segments=3)
-    keypad = leg_x - 0.04
+    add_leg(desk, 0.68, 0.0, 0.0, 1, bracket_low)
+    add_leg(desk, -0.55, 0.0, 0.0, -1, bracket_low)
+    add_leg(desk, -0.53, -1.42, math.pi / 2, -1, bracket_low)
+    desk.rounded_box((0.065, 0.2, top_low - 0.022), (1.17, 0.07, 0.044), FRAME_MATERIAL, radius=0.006, segments=3)
+    desk.rounded_box((-0.76, -0.71, top_low - 0.022), (0.07, 1.36, 0.044), FRAME_MATERIAL, radius=0.006, segments=3)
+    desk.rounded_box((0.065, 0.275, 0.5), (1.14, 0.012, 0.3), FRAME_MATERIAL, radius=0.004, segments=2)
+    for index in range(13):
+        desk.rounded_box((0.065 + (index - 6) * 0.08, 0.2686, 0.5), (0.03, 0.0012, 0.21), ACCENT, radius=0.0004, segments=1)
+    desk.rounded_box((0.065, 0.268, 0.338), (1.07, 0.004, 0.008), LIGHT, radius=0.0015, segments=2)
+    desk.tube([(x, y, top_low - 0.005) for x, y in inner_edge(0.03)], 0.0045, LIGHT, sides=10)
+    desk.rounded_box((0.25, 0.12, top_low - 0.022), (0.28, 0.11, 0.044), ACCENT, radius=0.006, segments=3)
+    keypad = 0.62
     desk.rounded_box((keypad, -TOP_DEPTH / 2 + 0.036, top_low - 0.013), (0.16, 0.064, 0.026), ACCENT, radius=0.005, segments=3)
     keypad_front = -TOP_DEPTH / 2 + 0.0035
     desk.rounded_box((keypad - 0.05, keypad_front, top_low - 0.013), (0.034, 0.0012, 0.011), 'led_cyan', radius=0.0004, segments=1)
     for index in range(4):
         desk.rounded_box((keypad - 0.014 + index * 0.021, keypad_front, top_low - 0.013), (0.013, 0.0016, 0.011), 'keycap_grey', radius=0.0006, segments=2)
-    hook = -half + 0.055
+    hook = MAIN_HALF - 0.055
     desk.rounded_box((hook, -0.2, top_low - 0.03), (0.018, 0.03, 0.06), ACCENT, radius=0.004, segments=2)
     desk.rounded_box((hook, -0.215, top_low - 0.064), (0.018, 0.1, 0.012), ACCENT, radius=0.004, segments=2)
     desk.rounded_box((hook, -0.262, top_low - 0.054), (0.018, 0.01, 0.03), ACCENT, radius=0.003, segments=2)
-    for x in (-leg_x + 0.1, leg_x - 0.1):
+    for x in (-0.4, 0.6):
         desk.revolve((x, TOP_DEPTH / 2 - 0.085, HEIGHT), 'z', [
             (0.001, 0.0004, ACCENT),
             (0.024, 0.0004, ACCENT),
             (0.031, 0.0, ACCENT),
         ], segments=40)
-        desk.revolve((x + 0.008, TOP_DEPTH / 2 - 0.085, HEIGHT), 'z', [
-            (0.001, 0.0006, 'rubber_black'),
-            (0.011, 0.0006, 'rubber_black'),
-            (0.011, 0.0004, 'rubber_black'),
-        ], segments=24)
     return [desk.finish(collection)]
-
-
-def build_side_desk(collection):
-    return build_desk(collection, 'side_desk', SIDE_WIDTH)

@@ -1,8 +1,15 @@
+from mathutils import Vector
+
 from kit import Part, smooth_path
 
 X_HEIGHT = 0.11
 SLANT = 0.22
-TUBE = 0.0075
+TUBE = 0.006
+STEPS = 14
+RELAX_PASSES = 10
+CROSSING_GAP = 30
+LIFT_BLUR = 8
+LIFT = 2.4 * TUBE
 SIGN_LOW = 0.42
 WALL_GAP = 0.022
 PANEL_MARGIN = 0.075
@@ -26,6 +33,29 @@ def script_points():
     return points
 
 
+def relax(path, passes=RELAX_PASSES):
+    points = [point.copy() for point in path]
+    for _ in range(passes):
+        points = [points[0]] + [(points[i - 1] + points[i] * 2 + points[i + 1]) / 4 for i in range(1, len(points) - 1)] + [points[-1]]
+    return points
+
+
+def crossing_lift(path):
+    reach = (2.3 * TUBE) ** 2
+    raised = [0.0] * len(path)
+    for index, point in enumerate(path):
+        for earlier in range(0, index - CROSSING_GAP):
+            other = path[earlier]
+            if (point.x - other.x) ** 2 + (point.z - other.z) ** 2 < reach:
+                raised[index] = 1.0
+                break
+    for _ in range(LIFT_BLUR):
+        raised = [max(raised[max(i - 1, 0)], raised[i], raised[min(i + 1, len(raised) - 1)]) for i in range(len(raised))]
+    for _ in range(LIFT_BLUR * 3):
+        raised = [(raised[max(i - 1, 0)] + raised[i] * 2 + raised[min(i + 1, len(raised) - 1)]) / 4 for i in range(len(raised))]
+    return raised
+
+
 def build_neon_sign(collection):
     sign = Part('neon_sign')
     outline = script_points()
@@ -39,11 +69,14 @@ def build_neon_sign(collection):
     panel_z = SIGN_LOW + panel_h / 2
     baseline = SIGN_LOW + PANEL_MARGIN - low_z * X_HEIGHT
     tube_y = -PANEL_THICKNESS / 2 - 0.016
-    path = smooth_path([((x - (low_x + high_x) / 2) * X_HEIGHT, tube_y, baseline + z * X_HEIGHT) for x, z in outline], steps=6)
-    sign.tube(path, TUBE, 'neon_pink', sides=14)
-    for index in range(0, len(path), 24):
-        point = path[index]
-        sign.tube([(point.x, tube_y + TUBE * 0.6, point.z), (point.x, -PANEL_THICKNESS / 2, point.z)], 0.003, 'steel_brushed', sides=10)
+    flat = relax(smooth_path([((x - (low_x + high_x) / 2) * X_HEIGHT, tube_y, baseline + z * X_HEIGHT) for x, z in outline], steps=STEPS))
+    lift = crossing_lift(flat)
+    path = [Vector((point.x, tube_y - lift[index] * LIFT, point.z)) for index, point in enumerate(flat)]
+    sign.tube(path, TUBE, 'neon_pink', sides=20)
+    for index in range(STEPS * 2, len(path) - STEPS, STEPS * 5):
+        if lift[index] < 0.05:
+            point = path[index]
+            sign.tube([(point.x, tube_y + TUBE * 0.6, point.z), (point.x, -PANEL_THICKNESS / 2, point.z)], 0.0025, 'glass_clear', sides=10)
     sign.slab_y(0.0, panel_z, panel_w / 2, panel_h / 2, 0.03, [
         (-PANEL_THICKNESS / 2, 0.001, 'glass_clear'),
         (-PANEL_THICKNESS / 2 + 0.001, 0.0, 'glass_clear'),
