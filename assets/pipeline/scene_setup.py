@@ -17,7 +17,7 @@ import props
 import studio
 
 CAMERA_TARGET = Vector((0.0, -0.55, 0.7))
-CAMERA_DIRECTION = Vector((0.62, -1.0, 0.52))
+CAMERA_DIRECTION = Vector((-0.62, -1.0, 0.52))
 CAMERA_DISTANCE = 8.2
 CAMERA_LENS = 50
 RESOLUTION = (1920, 1080)
@@ -26,36 +26,37 @@ MAT = TOP + 0.0042
 
 
 def speakers_apart(collection):
-    return audio.build_speakers(collection, spacing=1.04)
+    return audio.build_speakers(collection, spacing=1.14)
 
 
 def at(location, yaw=0.0):
     return Matrix.Translation(location) @ Matrix.Rotation(yaw, 4, 'Z')
 
 
-STAND = at((-0.56, -0.74, TOP), math.pi / 2)
+STAND = at((0.6, -0.5, TOP), -1.08)
 LAYOUT = [
     ('furniture', desk.build_desk, at((0.0, 0.0, 0.0))),
-    ('furniture', furniture.build_pedestal, at((-0.56, -0.96, 0.0), math.pi / 2)),
-    ('furniture', furniture.build_cable_tray, at((0.1, 0.15, 0.6))),
-    ('furniture', decor.build_rug, at((0.56, -1.06, 0.0))),
-    ('furniture', chair.build_chair, at((0.36, -0.98, 0.008), math.pi + 0.3)),
-    ('furniture', decor.build_floor_lamp, at((1.32, 0.5, 0.0), 2.2)),
-    ('furniture', decor.build_snake_plant, at((-1.28, 0.42, 0.0))),
-    ('furniture', pc_case.build_pc_case, at((-0.55, -1.36, TOP))),
-    ('furniture', neon.build_neon_sign, at((0.25, 0.5, 0.98))),
-    ('devices', displays.build_curved_monitor, at((0.25, 0.12, TOP))),
-    ('devices', displays.build_vertical_monitor, at((-0.54, 0.02, TOP), 0.3)),
+    ('furniture', furniture.build_pedestal, at((0.56, -0.98, 0.0), -math.pi / 2)),
+    ('furniture', furniture.build_cable_tray, at((-0.1, 0.15, 0.6))),
+    ('furniture', decor.build_rug, at((-0.56, -1.06, 0.0))),
+    ('furniture', chair.build_chair, at((-0.36, -0.98, 0.008), math.pi - 0.3)),
+    ('furniture', decor.build_floor_lamp, at((-1.72, 0.1, 0.0), 1.0)),
+    ('furniture', decor.build_snake_plant, at((-1.3, 0.45, 0.0))),
+    ('furniture', decor.build_snake_plant, at((1.36, -0.1, 0.0), 1.3)),
+    ('furniture', pc_case.build_pc_case, at((0.55, -1.36, TOP), -math.pi / 2)),
+    ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 0.98))),
+    ('devices', displays.build_curved_monitor, at((0.075, 0.12, TOP))),
+    ('devices', displays.build_vertical_monitor, at((-0.7, 0.08, TOP), 0.3)),
     ('devices', laptop_stand.build_laptop_stand, STAND),
     ('devices', displays.build_macbook, STAND @ laptop_stand.SEAT),
-    ('devices', speakers_apart, at((0.25, 0.2, TOP))),
-    ('devices', peripherals.build_microphone, at((-0.62, -0.3, TOP), 1.8)),
-    ('devices', peripherals.build_deskmat, at((0.25, -0.16, TOP))),
-    ('devices', peripherals.build_mouse, at((0.54, -0.18, MAT), 0.1)),
-    ('devices', props.build_books, at((-0.55, -1.0, TOP), math.pi / 2)),
-    ('devices', props.build_mug, at((0.62, -0.02, MAT), 0.6)),
-    ('devices', props.build_notebook, at((-0.72, -0.5, TOP), 0.3)),
-    ('keyboard', peripherals.build_keyboard_graphite, at((0.2, -0.18, MAT))),
+    ('devices', speakers_apart, at((0.135, 0.2, TOP))),
+    ('devices', peripherals.build_microphone, at((0.56, 0.25, TOP))),
+    ('devices', peripherals.build_deskmat, at((-0.08, -0.16, TOP))),
+    ('devices', peripherals.build_mouse, at((0.2, -0.18, MAT), 0.1)),
+    ('devices', props.build_books, at((0.55, -1.0, TOP), -math.pi / 2)),
+    ('devices', props.build_tumbler, at((-0.42, -0.04, MAT), 2.4)),
+    ('devices', props.build_notebook, at((-0.72, -0.24, TOP), 0.2)),
+    ('keyboard', peripherals.build_keyboard_graphite, at((-0.14, -0.18, MAT))),
 ]
 
 

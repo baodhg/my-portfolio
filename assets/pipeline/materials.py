@@ -38,6 +38,8 @@ LIBRARY = {
     'cover_navy': {'color': '#1f2b45', 'roughness': 0.8, 'surface': 'woven'},
     'cover_rust': {'color': '#9a4a2f', 'roughness': 0.8, 'surface': 'woven'},
     'cover_sand': {'color': '#cdbf9f', 'roughness': 0.8, 'surface': 'woven'},
+    'tumbler_pink': {'color': '#e79ab4', 'roughness': 0.38, 'surface': 'painted'},
+    'tumbler_lid': {'color': '#f3eef0', 'roughness': 0.3, 'surface': 'satin'},
     'coffee': {'color': '#1c100a', 'roughness': 0.04, 'surface': 'gloss'},
     'key_black': {'color': '#17181a', 'roughness': 0.44, 'surface': 'satin'},
     'neon_pink': {'color': '#ff3d82', 'roughness': 0.2, 'emission': ('#ff2d78', 9.0), 'surface': 'plain'},

@@ -85,3 +85,41 @@ def build_notebook(collection):
     notebook.tube([(0.012, 0.052, pen_z), (0.0165, 0.064, pen_z)], 0.0036, 'steel_brushed', sides=16)
     notebook.tube([(-0.035, -0.07, pen_z), (-0.0385, -0.079, pen_z)], 0.0054, 'plastic_matte_black', sides=20)
     return [notebook.finish(collection)]
+
+
+def build_tumbler(collection):
+    tumbler = Part('tumbler')
+    tumbler.revolve((0.0, 0.0, 0.0), 'z', [
+        (0.001, 0.0, 'steel_brushed'),
+        (0.031, 0.0, 'steel_brushed'),
+        (0.034, 0.003, 'steel_brushed'),
+        (0.0345, 0.012, 'tumbler_pink'),
+        (0.036, 0.075, 'tumbler_pink'),
+        (0.044, 0.095, 'tumbler_pink'),
+        (0.046, 0.19, 'tumbler_pink'),
+        (0.0455, 0.196, 'steel_brushed'),
+        (0.044, 0.199, 'steel_brushed'),
+        (0.001, 0.199, 'coffee'),
+    ], segments=72)
+    tumbler.revolve((0.0, 0.0, 0.196), 'z', [
+        (0.001, 0.0, 'tumbler_lid'),
+        (0.0475, 0.0, 'tumbler_lid'),
+        (0.0485, 0.002, 'tumbler_lid'),
+        (0.0485, 0.011, 'tumbler_lid'),
+        (0.046, 0.015, 'tumbler_lid'),
+        (0.03, 0.0165, 'tumbler_lid'),
+        (0.001, 0.0165, 'tumbler_lid'),
+    ], segments=72)
+    tumbler.rounded_box((0.0, -0.028, 0.2135), (0.024, 0.014, 0.004), 'tumbler_pink', radius=0.0015, segments=2)
+    tumbler.revolve((0.012, 0.014, 0.2125), 'z', [
+        (0.001, 0.0, 'plastic_matte_black'),
+        (0.0062, 0.0, 'plastic_matte_black'),
+        (0.0062, 0.0012, 'plastic_matte_black'),
+        (0.001, 0.0012, 'plastic_matte_black'),
+    ], segments=20)
+    straw = smooth_path([(0.012, 0.014, 0.05), (0.012, 0.014, 0.2), (0.013, 0.016, 0.262), (0.02, 0.03, 0.288), (0.03, 0.05, 0.3)], steps=6)
+    tumbler.tube(straw, 0.0042, 'steel_brushed', sides=16)
+    tumbler.tube(straw[-4:], 0.0052, 'tumbler_pink', sides=16)
+    grip = [(0.044, 0.0, 0.165), (0.066, 0.0, 0.172), (0.082, 0.0, 0.155), (0.084, 0.0, 0.12), (0.076, 0.0, 0.09), (0.052, 0.0, 0.082), (0.04, 0.0, 0.09)]
+    tumbler.tube(smooth_path(grip, steps=6), 0.0075, 'tumbler_pink', sides=16)
+    return [tumbler.finish(collection)]

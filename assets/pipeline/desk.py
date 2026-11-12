@@ -122,4 +122,5 @@ def build_desk(collection):
             (0.024, 0.0004, ACCENT),
             (0.031, 0.0, ACCENT),
         ], segments=40)
+    desk.deform_since(set(), lambda co: Vector((-co.x, co.y, co.z)))
     return [desk.finish(collection)]

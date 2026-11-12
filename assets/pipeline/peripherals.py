@@ -213,14 +213,14 @@ def build_microphone(collection):
         (0.001, 0.016, metal),
     ], segments=48)
     mic.tube([(0.0, 0.0, 0.014), (0.0, 0.0, 0.16)], 0.014, metal, sides=32)
-    shoulder = Vector((0.0, 0.0, 0.135))
-    elbow = Vector((-0.3, -0.06, 0.2))
-    wrist = Vector((-0.12, -0.3, 0.27))
+    shoulder = Vector((0.0, 0.0, 0.14))
+    elbow = Vector((-0.08, -0.05, 0.56))
+    wrist = Vector((-0.3, -0.36, 0.36))
     for joint, radius in ((shoulder, 0.022), (elbow, 0.019), (wrist, 0.016)):
         mic.tube([joint - Vector((0, 0, 0.022)), joint + Vector((0, 0, 0.022))], radius, 'plastic_matte_black', sides=32)
     mic.beam(shoulder, elbow, 0.03, 0.024, metal, radius=0.007)
     mic.beam(elbow, wrist, 0.028, 0.022, metal, radius=0.007)
-    head = wrist + Vector((0.0, 0.0, -0.05))
+    head = wrist + Vector((0.0, 0.0, -0.06))
     mic.tube([wrist, head], 0.007, metal, sides=20)
     body_back = head + Vector((0.0, 0.07, -0.012))
     body_front = head + Vector((0.0, -0.075, -0.012))
