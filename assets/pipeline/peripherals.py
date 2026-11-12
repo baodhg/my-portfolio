@@ -13,7 +13,7 @@ TYPING_ANGLE = math.radians(5)
 CAP_GAP = 0.0012
 ROW_HEIGHTS = [0.0098, 0.009, 0.0082, 0.0078, 0.0082, 0.0086]
 KNOB_UNITS = 2
-DARK, LIGHT = 'legend_dark', 'legend_white'
+DARK, LIGHT = 'legend_ink', 'legend_lit'
 SCHEMES = {
     'ice': {
         'case': 'plastic_matte_white', 'band': 'keycap_grey', 'knob': 'aluminium_silver',

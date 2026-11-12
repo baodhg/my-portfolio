@@ -282,7 +282,9 @@ def terminal(name='screen_terminal', width=720, height=1216):
         ('npm run gallery', ['SIZE 1.6 0.75 0.73 tris 3432', 'SIZE 0.4 0.5 0.56 tris 7000', 'SIZE 0.808 0.306 0.548 tris 4540', 'SIZE 0.3126 0.297 0.2226 tris 9456', 'RENDERED beauty']),
         ('npm run assets', [line for line, _ in BUILD_LOG[1:6]]),
         ('npm test', ['ok  modelling kit builds closed parts', 'ok  every catalogue item is real size', 'ok  preview bake exports the scene', 'ok  shader blends day and night', 'pass 14   fail 0']),
+        ('npm run build', ['vite v8.3.8 building for production', 'transforming modules', 'dist/index.html           1.92 kB', 'dist/assets/index.js    612.40 kB', 'built in 227ms']),
         ('git status', ['On branch main', 'nothing to commit, working tree clean']),
+        ('git push', ['To github.com:baodhg/my-portfolio.git', '   145385d..cf147c9  main -> main']),
     ]
     for command, output in blocks:
         board.text(24, y, '$', 17, GREEN, 'mono')

@@ -170,7 +170,7 @@ def add_keyboard(part, top_z):
             part.rounded_box((x + span / 2, y, top_z + 0.0008), (span - KEY_GAP, ROW_PITCH - KEY_GAP, 0.001), 'key_black', radius=0.0004, segments=2)
             if label:
                 size = LEGEND_SIZE if len(label) == 1 else WORD_SIZE
-                part.text(label, Matrix.Translation((x + span / 2, y, top_z + 0.00135)), size, 'legend_white')
+                part.text(label, Matrix.Translation((x + span / 2, y, top_z + 0.00135)), size, 'legend_backlit')
             x += span
 
 
