@@ -23,7 +23,7 @@
     { "id": "keyboard_bee", "group": "peripherals", "title": "75% keyboard, navy and yellow", "module": "peripherals", "builder": "build_keyboard_bee", "size": [0.3234, 0.144, 0.0454], "tolerance": 0.002, "glow": true },
     { "id": "mouse", "group": "peripherals", "title": "Gaming mouse", "module": "peripherals", "builder": "build_mouse", "size": [0.0648, 0.125, 0.04], "tolerance": 0.002, "glow": true },
     { "id": "deskmat", "group": "peripherals", "title": "Topographic desk mat", "module": "peripherals", "builder": "build_deskmat", "size": [0.9, 0.4, 0.004], "tolerance": 0.001 },
-    { "id": "microphone", "group": "peripherals", "title": "Microphone on a boom arm", "module": "peripherals", "builder": "build_microphone", "size": [0.385, 0.56, 0.582], "tolerance": 0.003, "glow": true },
+    { "id": "microphone", "group": "peripherals", "title": "Microphone on a boom arm", "module": "peripherals", "builder": "build_microphone", "size": [0.445, 0.54, 0.682], "tolerance": 0.003, "glow": true },
     { "id": "chair", "group": "seating", "title": "Gaming chair", "module": "chair", "builder": "build_chair", "size": [0.706, 0.657, 1.36], "tolerance": 0.003 },
     { "id": "pc_case", "group": "computer", "title": "Glass PC case with LED fans", "module": "pc_case", "builder": "build_pc_case", "size": [0.2306, 0.45, 0.483], "tolerance": 0.002, "glow": true },
     { "id": "neon_sign", "group": "lighting", "title": "Wall-mounted neon sign", "module": "neon", "builder": "build_neon_sign", "size": [0.8365, 0.0614, 0.8868], "tolerance": 0.003, "glow": true }
