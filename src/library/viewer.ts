@@ -198,7 +198,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
       spill.color.setRGB(...rig.hue(seconds));
       spill.intensity = rig.glowing ? night * 0.3 * radius * radius : 0;
     }
-    mascot?.update(seconds);
+    mascot?.update(seconds, night);
     controls.update();
     composer.render(delta);
   });

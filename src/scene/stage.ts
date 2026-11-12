@@ -17,11 +17,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+import { createMascot } from '../library/mascotRig.ts';
+import type { Mascot } from '../library/mascotRig.ts';
 import { clearGlass, createRig } from '../library/rig.ts';
 import { frameFor } from './framing.ts';
 import { applyBakedLighting } from './lightmapMaterial.ts';
 import type { NightMixUniform } from './lightmapMaterial.ts';
 import { assetUrl, loadManifest } from './manifest.ts';
+import { DESK_ROUTINE, DESK_SURFACE } from './mascotRoute.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
 
@@ -34,6 +37,7 @@ const ORBIT_AZIMUTH = Math.PI / 5;
 const ORBIT_POLAR_UP = 0.3;
 const ORBIT_POLAR_DOWN = 0.12;
 const MAX_EMISSIVE = 2.5;
+const MASCOT_MODEL = `${import.meta.env.BASE_URL}library/mascot.glb`;
 
 type LightmapPair = Record<Mode, Texture>;
 
@@ -105,6 +109,16 @@ function bakedCopy(
   return copy;
 }
 
+async function loadMascot(scene: Scene): Promise<Mascot | null> {
+  try {
+    const gltf = await new GLTFLoader().loadAsync(MASCOT_MODEL);
+    scene.add(gltf.scene);
+    return createMascot(gltf.scene, DESK_ROUTINE, { ground: DESK_SURFACE, contactShadow: true });
+  } catch {
+    return null;
+  }
+}
+
 export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   const manifest = await loadManifest();
   const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -164,6 +178,8 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     return own;
   });
 
+  const mascot = await loadMascot(scene);
+
   const viewDirection = home.clone().sub(target).normalize();
   function resize(): void {
     const width = window.innerWidth;
@@ -198,6 +214,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     background.copy(DAY_BACKGROUND).lerp(NIGHT_BACKGROUND, eased);
     scene.environmentIntensity = DAY_ENVIRONMENT + (NIGHT_ENVIRONMENT - DAY_ENVIRONMENT) * eased;
     rig.update(now / 1000, delta, eased);
+    mascot?.update(now / 1000, eased);
     controls.update();
     renderer.render(scene, camera);
   });
