@@ -1,6 +1,8 @@
 {
   "items": [
     { "id": "desk", "group": "furniture", "title": "Gaming sit-stand desk", "module": "desk", "builder": "build_desk", "size": [1.6, 0.75, 0.73], "tolerance": 0.001, "glow": true },
+    { "id": "side_desk", "group": "furniture", "title": "Gaming side desk", "module": "desk", "builder": "build_side_desk", "size": [1.2, 0.75, 0.73], "tolerance": 0.001, "glow": true },
+    { "id": "laptop_stand", "group": "peripherals", "title": "Aluminium laptop stand", "module": "laptop_stand", "builder": "build_laptop_stand", "size": [0.27, 0.2352, 0.1432], "tolerance": 0.002 },
     { "id": "pedestal", "group": "furniture", "title": "Mobile drawer pedestal with a seat cushion", "module": "furniture", "builder": "build_pedestal", "size": [0.4, 0.5, 0.576], "tolerance": 0.001 },
     { "id": "riser", "group": "furniture", "title": "Monitor riser shelf", "module": "furniture", "builder": "build_riser", "size": [1.0, 0.22, 0.09], "tolerance": 0.001 },
     { "id": "cable_tray", "group": "furniture", "title": "Under-desk cable tray with power strip", "module": "furniture", "builder": "build_cable_tray", "size": [0.9, 0.12, 0.08], "tolerance": 0.001 },

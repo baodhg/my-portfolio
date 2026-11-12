@@ -9,15 +9,16 @@ import decor
 import desk
 import displays
 import furniture
+import laptop_stand
 import neon
 import pc_case
 import peripherals
 import props
 import studio
 
-CAMERA_TARGET = Vector((0.12, -0.28, 0.72))
+CAMERA_TARGET = Vector((0.55, -0.26, 0.72))
 CAMERA_DIRECTION = Vector((0.62, -1.0, 0.52))
-CAMERA_DISTANCE = 7.4
+CAMERA_DISTANCE = 7.8
 CAMERA_LENS = 50
 RESOLUTION = (1920, 1080)
 TOP = desk.HEIGHT
@@ -25,36 +26,43 @@ MAT = TOP + 0.0042
 
 
 def speakers_apart(collection):
-    return audio.build_speakers(collection, spacing=1.02)
+    return audio.build_speakers(collection, spacing=1.04)
 
 
+def at(location, yaw=0.0):
+    return Matrix.Translation(location) @ Matrix.Rotation(yaw, 4, 'Z')
+
+
+SIDE = 1.42
+STAND = at((1.12, -0.06, TOP), -0.3)
 LAYOUT = [
-    ('furniture', desk.build_desk, (0.0, 0.0, 0.0), 0.0),
-    ('furniture', furniture.build_pedestal, (-0.33, 0.03, 0.0), 0.0),
-    ('furniture', furniture.build_cable_tray, (0.0, 0.15, 0.6), 0.0),
-    ('furniture', decor.build_rug, (0.05, -0.84, 0.0), 0.0),
-    ('furniture', chair.build_chair, (0.12, -0.88, 0.008), math.pi - 0.38),
-    ('furniture', decor.build_floor_lamp, (1.32, 0.52, 0.0), 2.2),
-    ('furniture', decor.build_snake_plant, (-1.22, 0.05, 0.0), 0.0),
-    ('furniture', pc_case.build_pc_case, (1.12, -0.04, 0.0), 0.25),
-    ('furniture', neon.build_neon_sign, (0.0, 0.5, 0.98), 0.0),
-    ('devices', displays.build_curved_monitor, (0.02, 0.12, TOP), 0.0),
-    ('devices', displays.build_vertical_monitor, (-0.62, 0.1, TOP), 0.35),
-    ('devices', displays.build_macbook, (0.6, -0.1, TOP), -0.32),
-    ('devices', speakers_apart, (0.0, 0.26, TOP), 0.0),
-    ('devices', peripherals.build_microphone, (-0.74, -0.05, TOP), 1.8),
-    ('devices', peripherals.build_deskmat, (-0.04, -0.15, TOP), 0.0),
-    ('devices', peripherals.build_mouse, (0.24, -0.17, MAT), 0.1),
-    ('devices', props.build_books, (-0.62, -0.27, TOP), 0.25),
-    ('devices', props.build_mug, (0.38, -0.02, MAT), 0.6),
-    ('devices', props.build_notebook, (0.42, -0.27, TOP), -0.2),
-    ('keyboard', peripherals.build_keyboard_graphite, (-0.1, -0.17, MAT), 0.0),
+    ('furniture', desk.build_desk, at((0.0, 0.0, 0.0))),
+    ('furniture', desk.build_side_desk, at((SIDE, 0.0, 0.0))),
+    ('furniture', furniture.build_pedestal, at((-0.33, 0.03, 0.0))),
+    ('furniture', furniture.build_cable_tray, at((0.0, 0.15, 0.6))),
+    ('furniture', decor.build_rug, at((0.1, -0.84, 0.0))),
+    ('furniture', chair.build_chair, at((0.16, -0.88, 0.008), math.pi - 0.38)),
+    ('furniture', decor.build_floor_lamp, at((2.32, 0.5, 0.0), 2.2)),
+    ('furniture', decor.build_snake_plant, at((-1.22, 0.05, 0.0))),
+    ('furniture', pc_case.build_pc_case, at((1.74, 0.03, TOP), 0.2)),
+    ('furniture', neon.build_neon_sign, at((0.1, 0.5, 0.98))),
+    ('devices', displays.build_curved_monitor, at((0.1, 0.12, TOP))),
+    ('devices', displays.build_vertical_monitor, at((-0.64, 0.1, TOP), 0.35)),
+    ('devices', laptop_stand.build_laptop_stand, STAND),
+    ('devices', displays.build_macbook, STAND @ laptop_stand.SEAT),
+    ('devices', speakers_apart, at((0.1, 0.03, TOP))),
+    ('devices', peripherals.build_microphone, at((-0.74, -0.05, TOP), 1.8)),
+    ('devices', peripherals.build_deskmat, at((0.1, -0.16, TOP))),
+    ('devices', peripherals.build_mouse, at((0.4, -0.18, MAT), 0.1)),
+    ('devices', props.build_books, at((1.36, 0.2, TOP), 0.25)),
+    ('devices', props.build_mug, at((-0.25, -0.02, MAT), 0.6)),
+    ('devices', props.build_notebook, at((0.64, -0.26, TOP), -0.2)),
+    ('keyboard', peripherals.build_keyboard_graphite, at((0.06, -0.18, MAT))),
 ]
 
 
-def place(collection, builder, location, yaw):
+def place(collection, builder, matrix):
     built = builder(collection)
-    matrix = Matrix.Translation(location) @ Matrix.Rotation(yaw, 4, 'Z')
     for ob in built:
         ob.matrix_world = matrix @ ob.matrix_basis
     return built
@@ -68,8 +76,8 @@ def build_scene(mode=None):
     collection = scene.collection
     backdrop = studio.build_backdrop(collection)
     groups = {}
-    for group, builder, location, yaw in LAYOUT:
-        groups.setdefault(group, []).extend(place(collection, builder, location, yaw))
+    for group, builder, matrix in LAYOUT:
+        groups.setdefault(group, []).extend(place(collection, builder, matrix))
     lights = studio.light_scene(scene, collection, mode) if mode else []
     camera_data = bpy.data.cameras.new('camera')
     camera_data.lens = CAMERA_LENS

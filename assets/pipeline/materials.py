@@ -113,7 +113,7 @@ def get(name):
     shader.inputs['Specular IOR Level'].default_value = spec.get('specular', 0.5)
     material.diffuse_color = color
     material.roughness = spec['roughness']
-    material.use_backface_culling = True
+    material.use_backface_culling = spec['surface'] not in ('screen', 'printed') and not name.startswith('legend')
     if 'emission' in spec:
         shader.inputs['Emission Color'].default_value = (*srgb(spec['emission'][0]), 1.0)
         shader.inputs['Emission Strength'].default_value = spec['emission'][1]
