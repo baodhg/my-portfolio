@@ -26,7 +26,7 @@ MAT = TOP + 0.0042
 
 
 def speakers_apart(collection):
-    return audio.build_speakers(collection, spacing=1.21)
+    return audio.build_speakers(collection, spacing=1.28)
 
 
 def at(location, yaw=0.0):
@@ -45,13 +45,13 @@ LAYOUT = [
     ('furniture', decor.build_snake_plant, at((-1.3, 0.45, 0.0))),
     ('furniture', decor.build_snake_plant, at((1.22, 0.55, 0.0), 1.3)),
     ('furniture', pc_case.build_pc_case, at((0.58, -1.32, TOP), -math.pi / 2)),
-    ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 0.98))),
+    ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 1.1))),
     ('devices', displays.build_curved_monitor, at((0.05, 0.12, TOP))),
-    ('devices', displays.build_vertical_monitor, at((-0.73, 0.06, TOP), 0.3)),
+    ('devices', displays.build_vertical_monitor, at((-0.75, -0.01, TOP), 0.3)),
     ('devices', laptop_stand.build_laptop_stand, STAND),
     ('devices', displays.build_macbook, STAND @ laptop_stand.SEAT),
-    ('devices', speakers_apart, at((0.135, 0.2, TOP))),
-    ('devices', peripherals.build_microphone, at((0.6, 0.26, TOP))),
+    ('devices', speakers_apart, at((0.12, 0.2, TOP))),
+    ('devices', peripherals.build_microphone, at((0.63, 0.26, TOP))),
     ('devices', peripherals.build_deskmat, at((-0.08, -0.175, TOP))),
     ('devices', peripherals.build_mouse, at((0.2, -0.18, MAT), 0.1)),
     ('devices', props.build_books, at((0.62, -0.84, TOP), -math.pi / 2)),

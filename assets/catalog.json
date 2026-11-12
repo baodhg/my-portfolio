@@ -8,7 +8,7 @@
     { "id": "rug", "group": "decor", "title": "Woven chair rug", "module": "decor", "builder": "build_rug", "size": [1.4, 1.0, 0.008], "tolerance": 0.003 },
     { "id": "floor_lamp", "group": "decor", "title": "LED floor lamp with cable", "module": "decor", "builder": "build_floor_lamp", "size": [0.348, 0.608, 1.6], "tolerance": 0.002, "glow": true },
     { "id": "snake_plant", "group": "decor", "title": "Snake plant", "module": "decor", "builder": "build_snake_plant", "size": [0.3, 0.3, 0.9], "tolerance": 0.005 },
-    { "id": "curved_monitor", "group": "displays", "title": "40-inch curved monitor on an arm with a light bar", "module": "displays", "builder": "build_curved_monitor", "size": [0.9448, 0.3229, 0.641], "tolerance": 0.002, "glow": true },
+    { "id": "curved_monitor", "group": "displays", "title": "45-inch curved monitor on an arm with a light bar", "module": "displays", "builder": "build_curved_monitor", "size": [0.9932, 0.3296, 0.721], "tolerance": 0.002, "glow": true },
     { "id": "vertical_monitor", "group": "displays", "title": "32-inch portrait monitor on an arm", "module": "displays", "builder": "build_vertical_monitor", "size": [0.434, 0.3707, 0.77], "tolerance": 0.002, "glow": true },
     { "id": "macbook", "group": "displays", "title": "14-inch laptop", "module": "displays", "builder": "build_macbook", "size": [0.3126, 0.297, 0.2226], "tolerance": 0.002, "glow": true },
     { "id": "books", "group": "props", "title": "Stack of books", "module": "props", "builder": "build_books", "size": [0.24, 0.179, 0.072], "tolerance": 0.002 },

@@ -5,15 +5,15 @@ from mathutils import Matrix, Vector
 from kit import Part, rounded_rect
 
 CURVE_RADIUS = 1.8
-CURVED_ARC = 0.95
-CURVED_HEIGHT = 0.42
+CURVED_ARC = 1.0
+CURVED_HEIGHT = 0.5
 CURVED_THICKNESS = 0.022
-CURVED_SCREEN_ARC = 0.937
-CURVED_SCREEN_HEIGHT = 0.389
-CURVED_CENTRE_Z = 0.4
+CURVED_SCREEN_ARC = 0.987
+CURVED_SCREEN_HEIGHT = 0.469
+CURVED_CENTRE_Z = 0.44
 CURVED_STATIONS = 48
 ARM_POLE_Y = 0.19
-ARM_POLE_HEIGHT = 0.3
+ARM_POLE_HEIGHT = 0.37
 PORTRAIT_POLE_Y = 0.3
 
 PORTRAIT_WIDTH = 0.42
@@ -120,8 +120,8 @@ def build_curved_monitor(collection):
     monitor.rounded_box((0.0, back - 0.004, CURVED_CENTRE_Z - CURVED_HEIGHT / 2 + 0.012), (0.05, 0.004, 0.004), 'aluminium_silver', radius=0.0015, segments=2)
     add_monitor_arm(monitor, Vector((0.0, back + 0.029, CURVED_CENTRE_Z)), ARM_POLE_Y)
     top = CURVED_CENTRE_Z + CURVED_HEIGHT / 2
-    monitor.tube([(-0.23, -0.03, top + 0.02), (0.23, -0.03, top + 0.02)], 0.011, 'steel_painted_black', sides=28)
-    monitor.rounded_box((0.0, -0.034, top + 0.0098), (0.42, 0.008, 0.002), 'lamp_warm', radius=0.0008, segments=1)
+    monitor.tube([(-0.31, -0.03, top + 0.02), (0.31, -0.03, top + 0.02)], 0.011, 'steel_painted_black', sides=28)
+    monitor.rounded_box((0.0, -0.034, top + 0.0098), (0.58, 0.008, 0.002), 'lamp_warm', radius=0.0008, segments=1)
     monitor.rounded_box((0.0, 0.0, top + 0.011), (0.05, 0.05, 0.022), 'plastic_matte_black', radius=0.006, segments=3)
     monitor.rounded_box((0.0, 0.034, top - 0.012), (0.04, 0.03, 0.05), 'plastic_matte_black', radius=0.008, segments=3)
     monitor.rounded_box((CURVED_ARC / 2 - 0.05, -0.0565, CURVED_CENTRE_Z - CURVED_HEIGHT / 2 + 0.005), (0.006, 0.0006, 0.0014), 'led_cyan', radius=0.0002, segments=1)
