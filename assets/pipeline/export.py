@@ -14,6 +14,8 @@ import studio
 
 MODES = ['day', 'night']
 SAMPLES = int(os.environ.get('BAKE_SAMPLES', '128'))
+NIGHT_SAMPLE_FACTOR = int(os.environ.get('BAKE_NIGHT_FACTOR', '6'))
+NIGHT_INDIRECT_CLAMP = 3.0
 GROUP_SIZES = {'furniture': 2048, 'devices': 2048, 'keyboard': 512}
 PREVIEW_SIZE = 128
 PREVIEW_SAMPLES = 8
@@ -58,6 +60,9 @@ def build_assets(out_dir, preview=False):
         atlas['maps'] = {}
     for mode in MODES:
         lights = studio.light_scene(scene, scene.collection, mode)
+        dim = mode == 'night' and not preview
+        scene.cycles.samples = (PREVIEW_SAMPLES if preview else SAMPLES) * (NIGHT_SAMPLE_FACTOR if dim else 1)
+        scene.cycles.sample_clamp_indirect = NIGHT_INDIRECT_CLAMP if dim else 0.0
         for atlas in atlases:
             key = '{}-{}'.format(atlas['name'], mode)
             image = bake.new_image(key, atlas['size'])

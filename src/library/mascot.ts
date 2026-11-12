@@ -229,6 +229,37 @@ export function planPath(terrain: Terrain, from: Spot, x: number, z: number): Le
   return legs;
 }
 
+const DETOUR_SIDES = [0.14, -0.14, 0.28, -0.28];
+const DETOUR_SHARES = [0.5, 0.25, 0.75];
+
+export function planRoute(terrain: Terrain, from: Spot, x: number, z: number): Leg[] {
+  const target: Place = { x, z };
+  const short = (legs: Leg[], start: Spot): number => apart(legs.at(-1)?.to ?? start, target);
+  const direct = planPath(terrain, from, x, z);
+  let best = direct;
+  let bestGap = short(direct, from);
+  if (bestGap < CELL * 2) return direct;
+  const distance = apart(from, target);
+  if (distance < CELL * 4) return direct;
+  const ahead = { x: (x - from.x) / distance, z: (z - from.z) / distance };
+  for (const side of DETOUR_SIDES) {
+    for (const share of DETOUR_SHARES) {
+      const via: Place = { x: from.x + ahead.x * distance * share - ahead.z * side, z: from.z + ahead.z * distance * share + ahead.x * side };
+      const first = planPath(terrain, from, via.x, via.z);
+      const corner = first.at(-1)?.to;
+      if (!corner || apart(corner, via) > CELL * 2) continue;
+      const second = planPath(terrain, corner, x, z);
+      const gap = short(second, corner);
+      if (gap < bestGap - CELL) {
+        best = [...first, ...second];
+        bestGap = gap;
+      }
+      if (gap < CELL * 2) return best;
+    }
+  }
+  return best;
+}
+
 function pathLength(legs: Leg[]): number {
   return legs.reduce((total, leg) => total + leg.length, 0);
 }
@@ -271,7 +302,7 @@ export function createBrain(options: BrainOptions): Brain {
 
   function route(x: number, z: number): Leg[] {
     legSeconds = 0;
-    return planPath(terrain, position, x, z);
+    return planRoute(terrain, position, x, z);
   }
 
   function routeBesideKeyboard(): Leg[] {

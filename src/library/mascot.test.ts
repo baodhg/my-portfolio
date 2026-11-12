@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { createBrain, jumpHeight, planPath, turnToward } from './mascot.ts';
+import { createBrain, jumpHeight, planPath, planRoute, turnToward } from './mascot.ts';
 import type { Attention, Brain, Pose, Spot, Terrain } from './mascot.ts';
 
 const DESK = 1;
@@ -144,6 +144,20 @@ test('a raised flat top is a place to jump onto', () => {
   const legs = planPath(speaker, START, 0.275, 0);
   assert.equal(legs.at(-1)?.to.y, DESK + 0.2);
   assert.ok(legs.some((leg) => leg.kind === 'jump'));
+});
+
+test('a blocked straight line is walked around', () => {
+  const walled: Terrain = {
+    probe(x, z) {
+      if (within(x, -0.25, -0.2) && within(z, -0.12, 0.12)) return { ground: null, top: 1.6 };
+      return room.probe(x, z);
+    },
+  };
+  const blocked = planPath(walled, START, -0.42, 0);
+  assert.ok((blocked.at(-1)?.to.x ?? 0) > -0.2);
+  const around = planRoute(walled, START, -0.42, 0);
+  const end = around.at(-1)?.to ?? START;
+  assert.ok(Math.hypot(end.x + 0.42, end.z) < 0.05);
 });
 
 test('activity on a screen sends it beside the keyboard to look up', () => {
