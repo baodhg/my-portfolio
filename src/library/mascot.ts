@@ -81,13 +81,14 @@ const FLAT = 0.015;
 const STEP = 0.012;
 const REACH = 0.66;
 const MIN_JUMP = 0.05;
-const RISE = 0.32;
-const DROP = 0.45;
+const RISE = 0.5;
+const DROP = 0.6;
 const RUN_UP_CELLS = 2;
 const RUN_OUT_CELLS = 2;
 const MIN_ARC = 0.07;
-const MAX_ARC = 0.5;
+const MAX_ARC = 0.6;
 const ARC_STEP = 0.02;
+const VAULT = 0.22;
 const BODY_CLEARANCE = 0.015;
 const TROT = 0.34;
 const RUN = 0.6;
@@ -95,10 +96,14 @@ const TURN_RATE = 14;
 const STEP_RATE = 26;
 const HOP = 0.007;
 const CROUCH_SECONDS = 0.17;
+const RUNNING_CROUCH_SECONDS = 0.08;
+const LAND_DIP = 0.3;
+const KEY_DIP = 0.06;
+const PERCH_CHANCE = 0.45;
 const LAND_SECONDS = 0.22;
 const KEY_CROUCH_SECONDS = 0.05;
 const KEY_LAND_SECONDS = 0.06;
-const KEY_HOLD = 0.09;
+const KEY_HOLD = 0.11;
 const ENTER_HOLD = 0.2;
 const LEAN = 0.3;
 const RETARGET = 0.04;
@@ -154,6 +159,7 @@ export function jumpHeight(leg: Leg, seconds: number): number {
 
 function clearingJump(from: Spot, to: Spot, tops: number[]): Leg | null {
   const base = Math.max(from.y, to.y);
+  if (tops.some((top) => top > base + VAULT)) return null;
   for (let extra = MIN_ARC; extra <= MAX_ARC; extra += ARC_STEP) {
     const leg = jumpBetween(from, to, base + extra);
     const clears = tops.every((_, index) => {
@@ -250,6 +256,9 @@ export function createBrain(options: BrainOptions): Brain {
   let phase = 0;
   let recover = 0;
   let recoverFrom = 1;
+  let recoverDip = LAND_DIP;
+  let crouchFor = CROUCH_SECONDS;
+  let running = false;
   let settled = 0;
   let clock = 0;
   let untilTyping = typingPause();
@@ -342,7 +351,7 @@ export function createBrain(options: BrainOptions): Brain {
     if (!target) return;
     const reach = apart(position, target);
     if (reach > REACH) return stopTyping();
-    const lift = onKey === null ? 0.07 : 0.022 + reach * 0.12;
+    const lift = onKey === null ? 0.07 : 0.03 + reach * 0.1;
     legSeconds = 0;
     legs = [{ ...jumpBetween(position, target, Math.max(position.y, target.y) + lift), key: stroke.label, hold: stroke.hold }];
   }
@@ -354,7 +363,7 @@ export function createBrain(options: BrainOptions): Brain {
       antic = { kind, elapsed: 0, seconds: kind === 'cheer' ? 0.72 : kind === 'spin' ? 0.5 : 0.8 };
       return;
     }
-    const perch = perches.length > 0 && random() < 0.3 ? perches[Math.floor(random() * perches.length)] : undefined;
+    const perch = perches.length > 0 && random() < PERCH_CHANCE ? perches[Math.floor(random() * perches.length)] : undefined;
     const angle = random() * Math.PI * 2;
     const reach = perch ? random() * 0.1 : Math.sqrt(random()) * options.roamRadius;
     const centre = perch ?? home;
@@ -366,16 +375,16 @@ export function createBrain(options: BrainOptions): Brain {
   return {
     step(deltaSeconds, attention) {
       clock += deltaSeconds;
-      const airborne = (legs[0]?.kind === 'jump' && legSeconds > 0) || recover > 0;
+      const airborne = legs[0]?.kind === 'jump' && legSeconds > 0;
       if (!airborne) attend(attention);
       if (mode === 'wander' && attention === null) untilTyping -= deltaSeconds;
       const pose: Pose = { x: position.x, y: position.y, z: position.z, ground: position.y, yaw, pitch: 0, stride: 0, arms: 0, squash: 1, gather: 0, pressing: null, face: 'idle' };
       let lift = 0;
       const leg = legs[0];
       if (leg) settled = 0;
-      if (recover > 0) {
-        recover -= deltaSeconds;
-        pose.squash = 1 - 0.3 * ease(Math.max(0, recover) / recoverFrom);
+      const landed = recover > 0 ? ease(recover / recoverFrom) : 0;
+      if (recover > 0) recover -= deltaSeconds;
+      if (leg?.kind === 'jump' && legSeconds === 0 && landed > 0.35) {
         pose.face = mode === 'type' ? 'focus' : 'happy';
       } else if (leg?.kind === 'walk') {
         onKey = null;
@@ -405,13 +414,15 @@ export function createBrain(options: BrainOptions): Brain {
         pose.ground = position.y;
       } else if (leg?.kind === 'jump') {
         const quick = leg.key !== undefined && onKey !== null;
-        const crouch = quick ? KEY_CROUCH_SECONDS : CROUCH_SECONDS;
+        if (legSeconds === 0) crouchFor = quick ? KEY_CROUCH_SECONDS : running ? RUNNING_CROUCH_SECONDS : CROUCH_SECONDS;
+        const crouch = crouchFor;
         legSeconds += deltaSeconds;
         const heading = leg.length > 1e-6 ? Math.atan2(leg.to.x - leg.from.x, leg.to.z - leg.from.z) : yaw;
-        if (!leg.key) yaw = turnToward(yaw, heading, deltaSeconds * TURN_RATE * 1.5);
+        const facing = leg.key && typing ? Math.atan2(typing.screen.x - position.x, typing.screen.z - position.z) : heading;
+        yaw = turnToward(yaw, facing, deltaSeconds * TURN_RATE * (leg.key ? 0.5 : 1.5));
         const flown = legSeconds - crouch;
         if (flown < 0) {
-          pose.squash = 1 - 0.34 * ease(legSeconds / crouch);
+          pose.squash = 1 - (leg.key ? KEY_DIP : 0.34) * ease(legSeconds / crouch);
           pose.pitch = quick ? 0 : 0.12;
           pose.face = 'focus';
         } else if (flown >= leg.seconds) {
@@ -419,13 +430,13 @@ export function createBrain(options: BrainOptions): Brain {
           legs.shift();
           legSeconds = 0;
           recover = recoverFrom = leg.key ? KEY_LAND_SECONDS : LAND_SECONDS;
+          recoverDip = leg.key ? KEY_DIP : LAND_DIP;
           onKey = leg.key ?? null;
           hold = leg.hold ?? 0;
           if (leg.key) typed = leg.key === 'back' || leg.key === 'enter' ? 0 : typed + 1;
           pose.x = position.x;
           pose.z = position.z;
           pose.ground = position.y;
-          pose.squash = 0.7;
         } else {
           onKey = null;
           const share = flown / leg.seconds;
@@ -433,13 +444,16 @@ export function createBrain(options: BrainOptions): Brain {
           pose.z = leg.from.z + (leg.to.z - leg.from.z) * share;
           pose.ground = share < 0.5 ? leg.from.y : leg.to.y;
           lift = jumpHeight(leg, flown) - pose.ground;
-          const climb = 1 - flown / leg.rising;
-          pose.squash = 1.08 + 0.1 * Math.min(1, Math.abs(climb));
-          pose.pitch = leg.key ? 0 : -0.32 * Math.max(-1, Math.min(1, climb));
-          pose.arms = leg.key ? 0.4 : 1;
+          const climbing = GRAVITY * (leg.rising - flown);
+          const forward = Math.max(0.3, leg.length / leg.seconds);
+          pose.squash = leg.key ? 1 : 1.06 + 0.1 * Math.min(1, Math.abs(climbing) / 2);
+          pose.pitch = leg.key ? 0 : -0.45 * Math.atan2(climbing, forward);
+          pose.stride = leg.key ? 0 : 0.7;
+          pose.arms = leg.key ? 0 : 1;
           pose.face = leg.key ? 'focus' : 'wow';
         }
       } else if (mode === 'type') {
+        if (typing) yaw = turnToward(yaw, Math.atan2(typing.screen.x - position.x, typing.screen.z - position.z), deltaSeconds * TURN_RATE * 0.5);
         if (hold > 0) hold -= deltaSeconds;
         else nextStroke();
         pose.face = 'focus';
@@ -491,6 +505,8 @@ export function createBrain(options: BrainOptions): Brain {
         if (legs.length === 0 && !antic && pause <= 0 && mode === 'wander') pause = 0.04;
       }
       if (legs.length === 0 && leg?.kind === 'walk' && mode === 'wander') pause = 0.08 + random() * 0.4;
+      pose.squash *= 1 - recoverDip * landed;
+      running = leg?.kind === 'walk';
       const keyed = onKey !== null || legs[0]?.key !== undefined;
       pose.gather = keyed ? 1 : 0;
       pose.pressing = onKey;

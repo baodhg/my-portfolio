@@ -5,13 +5,17 @@ import { CELL, standAt } from '../library/mascot.ts';
 import type { Place, Probe, Spot, Terrain } from '../library/mascot.ts';
 
 const WALK_MIN = 0.35;
-const WALK_MAX = 0.95;
+const WALK_MAX = 1.35;
 const BARRIER_LIMIT = WALK_MAX + 0.5;
 const SKY = 6;
 const HEADROOM = 0.075;
 const DOWN = new Vector3(0, -1, 0);
 const SEARCH_STEP = 0.1;
 const SEARCH_REACH = 1.6;
+const PERCH_STEP = CELL * 2;
+const PERCH_BUCKET = 0.12;
+const PERCH_LEVEL = 0.03;
+const PERCH_BUDGET = 6;
 
 function isKey(node: Object3D): boolean {
   for (let current: Object3D | null = node; current; current = current.parent) {
@@ -73,6 +77,30 @@ export function createTerrain(root: Object3D): Terrain {
       cache.set(key, probe);
       return probe;
     },
+  };
+}
+
+export function createPerchScout(terrain: Terrain, home: Spot, radius: number, found: Place[]): () => void {
+  const seen = new Set<string>();
+  let x = -radius;
+  let z = -radius;
+  return () => {
+    for (let budget = PERCH_BUDGET; budget > 0 && x <= radius; budget -= 1) {
+      const place: Place = { x: home.x + x, z: home.z + z };
+      const level = standAt(terrain, place.x, place.z);
+      if (level !== null && Math.abs(level - home.y) > PERCH_LEVEL) {
+        const bucket = [Math.round(place.x / PERCH_BUCKET), Math.round(place.z / PERCH_BUCKET), Math.round(level / PERCH_LEVEL)].join(':');
+        if (!seen.has(bucket)) {
+          seen.add(bucket);
+          found.push(place);
+        }
+      }
+      z += PERCH_STEP;
+      if (z > radius) {
+        z = -radius;
+        x += PERCH_STEP;
+      }
+    }
   };
 }
 

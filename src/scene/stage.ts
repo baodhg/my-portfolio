@@ -29,7 +29,7 @@ import type { NightMixUniform } from './lightmapMaterial.ts';
 import { assetUrl, loadManifest } from './manifest.ts';
 import { createTerminal } from './terminal.ts';
 import type { Terminal } from './terminal.ts';
-import { besideKeyboard, centreOf, createTerrain, findStart, keyTops } from './terrain.ts';
+import { besideKeyboard, centreOf, createPerchScout, createTerrain, findStart, keyTops } from './terrain.ts';
 import { SESSIONS, responseSeconds } from './transcript.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
@@ -119,7 +119,12 @@ function bakedCopy(
   return copy;
 }
 
-async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal: Terminal | null): Promise<Mascot | null> {
+interface Performer {
+  mascot: Mascot;
+  scout: () => void;
+}
+
+async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal: Terminal | null): Promise<Performer | null> {
   const keys: Object3D[] = [];
   const seats: Object3D[] = [];
   room.traverse((node) => {
@@ -137,7 +142,9 @@ async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal
   try {
     const gltf = await new GLTFLoader().loadAsync(MASCOT_MODEL);
     scene.add(gltf.scene);
-    return createMascot(gltf.scene, { terrain, start, roamRadius: MASCOT_ROAM, watchSpots, perches: seat ? [seat] : [], typing, contactShadow: true });
+    const perches = seat ? [seat] : [];
+    const mascot = createMascot(gltf.scene, { terrain, start, roamRadius: MASCOT_ROAM, watchSpots, perches, typing, contactShadow: true });
+    return mascot ? { mascot, scout: createPerchScout(terrain, start, MASCOT_ROAM, perches) } : null;
   } catch {
     return null;
   }
@@ -203,7 +210,8 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   });
 
   const terminal = createTerminal(gltf.scene);
-  const mascot = await loadMascot(scene, gltf.scene, target, terminal);
+  const performer = await loadMascot(scene, gltf.scene, target, terminal);
+  const mascot = performer?.mascot ?? null;
   const heldKeys = new Map<string, number>();
   let pressing: string | null = null;
   if (mascot) rig.press(heldKeys);
@@ -273,6 +281,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     rig.update(now / 1000, delta, eased);
     if (mascot) {
       noticePointer(now);
+      performer?.scout();
       pressing = mascot.update(delta, eased, attention, rig.keyDepth(pressing)).pressing;
       heldKeys.clear();
       if (pressing) heldKeys.set(pressing, 1);

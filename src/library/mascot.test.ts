@@ -134,6 +134,18 @@ test('left idle it hops the keys to type a line, then watches the screen', () =>
   assert.ok(watched);
 });
 
+test('a raised flat top is a place to jump onto', () => {
+  const speaker: Terrain = {
+    probe(x, z) {
+      if (within(x, 0.2, 0.35) && within(z, -0.1, 0.1)) return { ground: DESK + 0.2, top: DESK + 0.2 };
+      return room.probe(x, z);
+    },
+  };
+  const legs = planPath(speaker, START, 0.275, 0);
+  assert.equal(legs.at(-1)?.to.y, DESK + 0.2);
+  assert.ok(legs.some((leg) => leg.kind === 'jump'));
+});
+
 test('activity on a screen sends it beside the keyboard to look up', () => {
   const brain = createBrain({ terrain: room, start: { x: -0.4, y: DESK, z: -0.2 }, roamRadius: 0.4, watchSpots: [{ x: 0.1, z: 0.1 }], random: seeded(3) });
   const pose = run(brain, 4, { kind: 'screen', x: 0.1, z: -2 }, supported);
