@@ -72,7 +72,7 @@ LIBRARY = {
     'emitter_off': {'color': '#f2f2f4', 'roughness': 0.3, 'surface': 'plain'},
     'lamp_diffuser': {'color': '#f4f4f1', 'roughness': 0.32, 'surface': 'plain'},
     'screen_off': {'color': '#07080a', 'roughness': 0.12, 'coat': 0.6, 'surface': 'gloss'},
-    'screen_code': {'color': '#000000', 'roughness': 0.08, 'coat': 0.5, 'surface': 'screen', 'screen': 'code_editor', 'strength': 1.5},
+    'screen_code': {'color': '#000000', 'roughness': 0.08, 'coat': 0.5, 'surface': 'screen', 'screen': 'video_editor', 'strength': 1.5},
     'screen_wide': {'color': '#000000', 'roughness': 0.34, 'specular': 0.08, 'surface': 'screen', 'screen': 'dashboard', 'strength': 2.4},
     'screen_tall': {'color': '#000000', 'roughness': 0.34, 'specular': 0.08, 'surface': 'screen', 'screen': 'terminal', 'strength': 2.4},
 }

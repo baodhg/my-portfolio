@@ -226,48 +226,150 @@ def code_editor(name='screen_code_editor', width=1512, height=982):
     return board.image(name)
 
 
-def dashboard(name='screen_dashboard', width=1720, height=720):
+def dashboard(name='screen_dashboard', width=1720, height=818):
     existing = bpy.data.images.get(name)
     if existing is not None:
         return existing
     board = Board(width, height, '#0b0c10')
-    board.rect(0, 0, width, 46, PANEL)
+    board.rect(0, 0, width, 84, PANEL)
     for index, color in enumerate(TRAFFIC):
-        board.rect(18 + index * 22, 16, 14, 14, color, radius=7)
-    board.rect(110, 8, 220, 38, '#0b0c10', radius=8)
-    board.text(128, 17, 'baodhg', 15, TEXT)
-    board.rect(width / 2 - 260, 11, 520, 24, BORDER, radius=12)
-    board.text(width / 2 - 60, 15, 'localhost:5173', 14, MUTED)
-    board.text(90, 96, 'baodhg', 96, WHITE, 'bold')
-    board.text(94, 212, 'A workspace built in code,', 30, TEXT)
-    board.text(94, 250, 'lit by physics.', 30, ACCENT)
-    board.rect(94, 318, 150, 46, ACCENT, radius=23)
-    board.text(132, 330, 'Projects', 18, WHITE, 'bold')
-    board.rect(260, 318, 150, 46, BORDER, radius=23)
-    board.text(302, 330, 'Contact', 18, TEXT)
+        board.rect(18 + index * 22, 14, 14, 14, color, radius=7)
+    board.rect(104, 6, 250, 36, '#0b0c10', radius=9)
+    board.rect(120, 17, 14, 14, ACCENT, radius=7)
+    board.text(144, 15, 'baodhg - portfolio', 14, TEXT)
+    board.text(372, 13, '+', 18, MUTED)
+    for index, arrow in enumerate(('<', '>')):
+        board.text(22 + index * 30, 52, arrow, 18, MUTED, 'bold')
+    board.rect(96, 48, width - 250, 28, '#0b0c10', radius=14)
+    board.rect(110, 56, 12, 12, GREEN, radius=6)
+    board.text(132, 54, 'baodhg.dev', 14, TEXT)
+    board.rect(width - 132, 48, 28, 28, BORDER, radius=14)
+    board.rect(width - 92, 48, 28, 28, ACCENT, radius=14)
+    board.text(90, 112, 'baodhg', 22, WHITE, 'bold')
+    for index, link in enumerate(('Work', 'About', 'Lab', 'Contact')):
+        board.text(width - 480 + index * 104, 116, link, 16, WHITE if index == 0 else MUTED)
+    board.rect(width - 480, 142, 40, 3, ACCENT, radius=1)
+    board.text(90, 186, 'baodhg', 104, WHITE, 'bold')
+    board.text(94, 310, 'A workspace built in code,', 30, TEXT)
+    board.text(94, 348, 'lit by physics.', 30, ACCENT)
+    board.rect(94, 414, 150, 46, ACCENT, radius=23)
+    board.text(132, 426, 'Projects', 18, WHITE, 'bold')
+    board.rect(260, 414, 150, 46, BORDER, radius=23)
+    board.text(302, 426, 'Contact', 18, TEXT)
     card_w, card_h, gap = 300, 214, 26
     tints = ['#1f2a44', '#2b1f3d', '#12303a', '#3a1f2a', '#2a2f1c', '#1c2a2f']
     marks = [BLUE, '#d2a8ff', GREEN, ACCENT, '#ffa657', BLUE]
     for index in range(6):
         x = 720 + (index % 3) * (card_w + gap)
-        y = 90 + (index // 3) * (card_h + gap)
+        y = 180 + (index // 3) * (card_h + gap)
         board.rect(x, y, card_w, card_h, PANEL, radius=16)
         board.rect(x + 16, y + 16, card_w - 32, 112, tints[index], radius=10)
         board.rect(x + 36, y + 44, 96 + index * 14, 56, marks[index], radius=10)
         board.text(x + 16, y + 142, 'Project {:02d}'.format(index + 1), 19, WHITE, 'bold')
         board.text(x + 16, y + 172, 'Case study', 14, MUTED)
-    board.rect(90, 440, 540, 216, PANEL, radius=16)
-    board.text(112, 456, 'Commits this year', 16, TEXT)
+    board.rect(90, 530, 540, 216, PANEL, radius=16)
+    board.text(112, 546, 'Commits this year', 16, TEXT)
     heights = [34, 58, 22, 80, 46, 96, 70, 30, 112, 64, 88, 40, 120, 76, 52, 100, 60, 132]
     for bar, value in enumerate(heights):
-        board.rect(112 + bar * 28, 636 - value, 16, value, ACCENT if bar % 5 == 0 else BLUE, radius=4)
-    board.rect(720, 590, 952, 66, PANEL, radius=16)
+        board.rect(112 + bar * 28, 726 - value, 16, value, ACCENT if bar % 5 == 0 else BLUE, radius=4)
+    board.rect(720, 680, 952, 66, PANEL, radius=16)
     chip_x = 742
     for chip in ('three.js', 'Blender', 'TypeScript', 'Vite', 'Cycles', 'GLSL', 'Python'):
         span = 34 + len(chip) * 9
-        board.rect(chip_x, 610, span, 28, BORDER, radius=14)
-        board.text(chip_x + 16, 616, chip, 14, TEXT)
+        board.rect(chip_x, 700, span, 28, BORDER, radius=14)
+        board.text(chip_x + 16, 706, chip, 14, TEXT)
         chip_x += span + 14
+    return board.image(name)
+
+
+def video_editor(name='screen_video_editor', width=1512, height=982):
+    existing = bpy.data.images.get(name)
+    if existing is not None:
+        return existing
+    board = Board(width, height, '#0b0c10')
+    board.window_bar('workspace-film.cut')
+    board.rect(0, 40, 300, 520, PANEL)
+    board.text(20, 56, 'Media', 15, TEXT, 'bold')
+    board.text(84, 57, 'Effects', 15, MUTED)
+    tints = ['#1f2a44', '#3a1f2a', '#12303a', '#2b1f3d', '#2a2f1c', '#1c2a2f', '#3a2a1c', '#1f3a2f']
+    shots = ['desk-wide', 'neon', 'keys', 'pc-rgb', 'monitor', 'mascot', 'chair', 'night']
+    for index, shot in enumerate(shots):
+        x = 20 + (index % 2) * 136
+        y = 92 + (index // 2) * 112
+        board.rect(x, y, 124, 72, tints[index], radius=6)
+        board.rect(x + 12 + index * 6, y + 40 - index * 2, 40, 20, ACCENT if index % 3 == 1 else BLUE, radius=4)
+        board.text(x, y + 78, shot + '.mov', 12, MUTED, 'mono')
+    board.rect(316, 56, 880, 496, '#05060a', radius=8)
+    board.rect(316, 56, 880, 496, '#141826', radius=8)
+    board.rect(316, 380, 880, 172, '#1b2030', radius=0)
+    board.rect(520, 300, 470, 14, '#e8e9ec', radius=4)
+    board.rect(560, 314, 14, 110, '#c9cbd0')
+    board.rect(936, 314, 14, 110, '#c9cbd0')
+    board.rect(640, 170, 250, 118, '#0b0c10', radius=8)
+    board.rect(650, 180, 230, 98, '#1f2a44', radius=4)
+    board.rect(566, 150, 62, 142, '#0b0c10', radius=6)
+    board.rect(572, 156, 50, 130, '#12303a', radius=3)
+    board.rect(700, 96, 130, 10, ACCENT, radius=5)
+    board.rect(688, 86, 154, 30, '#3a1626', radius=15)
+    board.rect(700, 96, 130, 10, ACCENT, radius=5)
+    board.rect(906, 262, 34, 22, '#c9400f', radius=3)
+    board.rect(912, 268, 4, 8, '#141110')
+    board.rect(928, 268, 4, 8, '#141110')
+    board.rect(700, 288, 120, 12, '#2a2d36', radius=3)
+    board.rect(332, 512, 96, 26, '#0b0c10', radius=13)
+    board.text(346, 517, '00:00:14:08', 13, WHITE, 'mono')
+    board.rect(730, 506, 52, 34, ACCENT, radius=17)
+    board.rect(751, 515, 5, 16, WHITE)
+    board.rect(760, 515, 5, 16, WHITE)
+    for index in range(2):
+        board.rect(680 - index * 40, 512, 26, 22, BORDER, radius=11)
+        board.rect(806 + index * 40, 512, 26, 22, BORDER, radius=11)
+    board.rect(1212, 40, 300, 520, PANEL)
+    board.text(1232, 56, 'Inspector', 15, TEXT, 'bold')
+    sliders = [('Exposure', 0.62), ('Contrast', 0.48), ('Saturation', 0.7), ('Temperature', 0.4), ('Bloom', 0.82), ('Vignette', 0.3)]
+    for index, (label, value) in enumerate(sliders):
+        y = 98 + index * 58
+        board.text(1232, y, label, 13, MUTED)
+        board.text(1452, y, '{:.2f}'.format(value), 13, TEXT, 'mono')
+        board.rect(1232, y + 26, 256, 4, BORDER, radius=2)
+        board.rect(1232, y + 26, 256 * value, 4, ACCENT if index == 4 else BLUE, radius=2)
+        board.rect(1226 + 256 * value, y + 20, 14, 14, WHITE, radius=7)
+    board.rect(1232, 460, 256, 80, '#0b0c10', radius=8)
+    for bar in range(40):
+        level = 12 + (bar * 37 % 29) + (20 if 12 < bar < 26 else 0)
+        board.rect(1240 + bar * 6, 532 - level, 4, level, GREEN if bar < 28 else ACCENT, radius=1)
+    board.rect(0, 560, width, 422, '#0e1016')
+    board.rect(0, 560, width, 34, PANEL)
+    for tick in range(15):
+        x = 150 + tick * 92
+        board.rect(x, 578, 1, 16, BORDER)
+        board.text(x + 6, 570, '00:{:02d}'.format(tick * 2), 11, MUTED, 'mono')
+    tracks = [
+        ('V3', '#d2a8ff', [(0.3, 1.2, 'title'), (6.4, 1.6, 'baodhg')]),
+        ('V2', BLUE, [(1.0, 2.2, 'neon'), (4.2, 1.8, 'mascot'), (8.6, 2.6, 'night')]),
+        ('V1', '#3d6fb8', [(0.0, 2.6, 'desk-wide'), (2.6, 1.8, 'keys'), (4.4, 2.4, 'pc-rgb'), (6.8, 2.2, 'monitor'), (9.0, 3.4, 'chair')]),
+        ('A1', GREEN, [(0.0, 6.2, 'score'), (6.2, 6.2, 'score')]),
+        ('A2', '#ffa657', [(1.2, 0.8, 'keys'), (2.6, 1.8, 'typing'), (7.4, 1.2, 'fan')]),
+    ]
+    for row, (label, color, clips) in enumerate(tracks):
+        y = 608 + row * 70
+        board.rect(0, y, 134, 58, PANEL)
+        board.text(18, y + 20, label, 14, TEXT, 'bold')
+        board.rect(60, y + 20, 18, 18, BORDER, radius=4)
+        board.rect(86, y + 20, 18, 18, BORDER, radius=4)
+        board.rect(134, y, width - 134, 58, '#12141b')
+        for begin, span, title in clips:
+            x = 150 + begin * 92
+            board.rect(x, y + 4, span * 92 - 4, 50, color, radius=6)
+            board.rect(x, y + 4, span * 92 - 4, 16, '#0b0c10', radius=6)
+            board.text(x + 8, y + 6, title, 11, WHITE, 'mono')
+            if label.startswith('A'):
+                for bar in range(int(span * 92 / 5) - 2):
+                    level = 4 + (bar * 53 + row * 17) % 22
+                    board.rect(x + 6 + bar * 5, y + 48 - level, 3, level, '#0b0c10', radius=1)
+    playhead = 150 + 7.1 * 92
+    board.rect(playhead, 560, 2, 404, ACCENT)
+    board.rect(playhead - 7, 560, 16, 16, ACCENT, radius=4)
     return board.image(name)
 
 
@@ -332,4 +434,4 @@ def topographic(name='print_topographic', width=1800, height=800):
     return image
 
 
-GENERATORS = {'code_editor': code_editor, 'dashboard': dashboard, 'terminal': terminal, 'topographic': topographic}
+GENERATORS = {'code_editor': code_editor, 'dashboard': dashboard, 'terminal': terminal, 'topographic': topographic, 'video_editor': video_editor}

@@ -10,6 +10,7 @@ import desk
 import displays
 import furniture
 import laptop_stand
+import mascot
 import neon
 import pc_case
 import peripherals
@@ -23,6 +24,7 @@ CAMERA_LENS = 50
 RESOLUTION = (1920, 1080)
 TOP = desk.HEIGHT
 MAT = TOP + 0.0042
+MASCOT_PREVIEW = (0.02, -0.31, MAT)
 
 
 def speakers_apart(collection):
@@ -93,6 +95,7 @@ def build_scene(mode=None):
 
 def render_scene(mode, path, samples=256, scale=100):
     scene = build_scene(mode)['scene']
+    place(scene.collection, mascot.build_mascot, at(MASCOT_PREVIEW, math.pi))
     studio.use_cycles(scene, samples)
     scene.view_settings.view_transform = 'AgX'
     scene.render.resolution_percentage = scale
