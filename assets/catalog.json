@@ -1,6 +1,6 @@
 {
   "items": [
-    { "id": "desk", "group": "furniture", "title": "Sit-stand desk", "module": "desk", "builder": "build_desk", "size": [1.6, 0.75, 0.73], "tolerance": 0.001, "glow": true },
+    { "id": "desk", "group": "furniture", "title": "Gaming sit-stand desk", "module": "desk", "builder": "build_desk", "size": [1.6, 0.75, 0.73], "tolerance": 0.001, "glow": true },
     { "id": "pedestal", "group": "furniture", "title": "Mobile drawer pedestal with a seat cushion", "module": "furniture", "builder": "build_pedestal", "size": [0.4, 0.5, 0.576], "tolerance": 0.001 },
     { "id": "riser", "group": "furniture", "title": "Monitor riser shelf", "module": "furniture", "builder": "build_riser", "size": [1.0, 0.22, 0.09], "tolerance": 0.001 },
     { "id": "cable_tray", "group": "furniture", "title": "Under-desk cable tray with power strip", "module": "furniture", "builder": "build_cable_tray", "size": [0.9, 0.12, 0.08], "tolerance": 0.001 },
@@ -8,11 +8,12 @@
     { "id": "floor_lamp", "group": "decor", "title": "LED floor lamp with cable", "module": "decor", "builder": "build_floor_lamp", "size": [0.348, 0.608, 1.6], "tolerance": 0.002, "glow": true },
     { "id": "snake_plant", "group": "decor", "title": "Snake plant", "module": "decor", "builder": "build_snake_plant", "size": [0.3, 0.3, 0.9], "tolerance": 0.005 },
     { "id": "curved_monitor", "group": "displays", "title": "34-inch curved monitor on an arm with a light bar", "module": "displays", "builder": "build_curved_monitor", "size": [0.808, 0.307, 0.5785], "tolerance": 0.002, "glow": true },
-    { "id": "vertical_monitor", "group": "displays", "title": "27-inch portrait monitor", "module": "displays", "builder": "build_vertical_monitor", "size": [0.364, 0.19, 0.684], "tolerance": 0.002, "glow": true },
+    { "id": "vertical_monitor", "group": "displays", "title": "27-inch portrait monitor on an arm", "module": "displays", "builder": "build_vertical_monitor", "size": [0.406, 0.2607, 0.684], "tolerance": 0.002, "glow": true },
     { "id": "macbook", "group": "displays", "title": "14-inch laptop", "module": "displays", "builder": "build_macbook", "size": [0.3126, 0.297, 0.2226], "tolerance": 0.002, "glow": true },
     { "id": "books", "group": "props", "title": "Stack of books", "module": "props", "builder": "build_books", "size": [0.24, 0.179, 0.072], "tolerance": 0.002 },
     { "id": "mug", "group": "props", "title": "Coffee mug", "module": "props", "builder": "build_mug", "size": [0.118, 0.082, 0.095], "tolerance": 0.002 },
     { "id": "notebook", "group": "props", "title": "Notebook and pen", "module": "props", "builder": "build_notebook", "size": [0.148, 0.211, 0.025], "tolerance": 0.002 },
+    { "id": "speakers", "group": "peripherals", "title": "Pair of desktop speakers", "module": "audio", "builder": "build_speakers", "size": [0.47, 0.1833, 0.2459], "tolerance": 0.002, "glow": true },
     { "id": "keyboard_ice", "group": "peripherals", "title": "75% keyboard, white, grey and black", "module": "peripherals", "builder": "build_keyboard_ice", "size": [0.3234, 0.144, 0.0454], "tolerance": 0.002, "glow": true },
     { "id": "keyboard_graphite", "group": "peripherals", "title": "75% keyboard, graphite", "module": "peripherals", "builder": "build_keyboard_graphite", "size": [0.3234, 0.144, 0.0454], "tolerance": 0.002, "glow": true },
     { "id": "keyboard_sage", "group": "peripherals", "title": "75% keyboard, periwinkle and sage", "module": "peripherals", "builder": "build_keyboard_sage", "size": [0.3234, 0.144, 0.0454], "tolerance": 0.002, "glow": true },

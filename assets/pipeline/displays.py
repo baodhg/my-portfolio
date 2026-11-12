@@ -144,15 +144,7 @@ def build_vertical_monitor(collection):
     monitor.rounded_box((PORTRAIT_WIDTH / 2 - 0.03, front, PORTRAIT_LOW + 0.003), (0.006, 0.0006, 0.0014), 'led_cyan', radius=0.0002, segments=1)
     back = PORTRAIT_THICKNESS / 2
     monitor.rounded_box((0.0, back + 0.011, centre_z), (0.2, 0.024, 0.3), 'plastic_matte_black', radius=0.01, segments=4)
-    monitor.rounded_box((0.0, back + 0.03, centre_z), (0.11, 0.014, 0.11), 'aluminium_silver', radius=0.004, segments=3)
-    neck_y = back + 0.045
-    monitor.rounded_box((0.0, neck_y, (centre_z + 0.06) / 2 + 0.004), (0.06, 0.016, centre_z + 0.05), 'aluminium_silver', radius=0.006, segments=3)
-    monitor.slab(0.0, neck_y - 0.045, 0.12, 0.095, 0.03, [
-        (0.0, 0.002, 'aluminium_silver'),
-        (0.002, 0.0, 'aluminium_silver'),
-        (0.008, 0.0, 'aluminium_silver'),
-        (0.01, 0.002, 'aluminium_silver'),
-    ], corner=10)
+    add_monitor_arm(monitor, Vector((0.0, back + 0.023, centre_z)), ARM_POLE_Y)
     return [monitor.finish(collection)]
 
 

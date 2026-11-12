@@ -4,6 +4,7 @@ import {
   CircleGeometry,
   Color,
   DirectionalLight,
+  Fog,
   Mesh,
   MeshStandardMaterial,
   PCFSoftShadowMap,
@@ -57,7 +58,8 @@ interface Key {
 
 const LIBRARY_BASE = `${import.meta.env.BASE_URL}library/`;
 const RGB_MATERIALS = new Set(['led_pink', 'led_cyan', 'key_glow', 'legend_lit', 'legend_ink']);
-const NIGHT_LEGEND = 6;
+const NIGHT_LEGEND = 1.5;
+const LED_INTENSITY = 1.3;
 const RGB_PERIOD = 7;
 const KEY_WAVE = 0.9;
 const KEY_TRAVEL = 0.0024;
@@ -68,8 +70,8 @@ const FAN_TURNS_PER_SECOND = 2.2;
 const TYPING = typingStrokes('baodhg builds in code ', 0.15);
 const TYPING_LOOP = TYPING.length * 0.15 + 1.4;
 const TRANSITION_SECONDS = 1.2;
-const DAY = { background: new Color('#d3d4d8'), environment: 1, sun: 2.6, bloom: 0.12, threshold: 1 };
-const NIGHT = { background: new Color('#08090c'), environment: 0.05, sun: 0.04, bloom: 0.85, threshold: 0.55 };
+const DAY = { background: new Color('#d3d4d8'), environment: 0.45, sun: 1.5, bloom: 0, threshold: 1 };
+const NIGHT = { background: new Color('#08090c'), environment: 0.04, sun: 0.03, bloom: 0.2, threshold: 1 };
 
 const mix = (from: number, to: number, amount: number): number => from + (to - from) * amount;
 
@@ -84,7 +86,7 @@ export async function loadLibrary(): Promise<LibraryItem[]> {
 }
 
 function asLight(material: MeshStandardMaterial, offset: number): Light {
-  const day = material.emissiveIntensity;
+  const day = Math.min(material.emissiveIntensity, LED_INTENSITY);
   return { material, offset, day, night: material.name === 'legend_ink' ? NIGHT_LEGEND : day };
 }
 
@@ -97,6 +99,9 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
   const scene = new Scene();
   const background = DAY.background.clone();
   scene.background = background;
+  const fog = new Fog(background, 1, 10);
+  fog.color = background;
+  scene.fog = fog;
   const pmrem = new PMREMGenerator(renderer);
   const room = new RoomEnvironment();
   scene.environment = pmrem.fromScene(room, 0.04).texture;
@@ -116,14 +121,14 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
   scene.add(sun, sun.target);
   const spill = new PointLight('#ff2d78', 0, 0, 2);
   scene.add(spill);
-  const ground = new Mesh(new CircleGeometry(1, 96), new MeshStandardMaterial({ color: '#dcdde0', roughness: 0.92 }));
+  const ground = new Mesh(new CircleGeometry(1, 96), new MeshStandardMaterial({ color: '#b9bbc0', roughness: 0.92 }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new Vector2(1, 1), DAY.bloom, 0.55, DAY.threshold);
+  const bloom = new UnrealBloomPass(new Vector2(1, 1), DAY.bloom, 0.3, DAY.threshold);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -161,7 +166,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
       if (material.name === 'glass_clear') {
         const glass = material.clone();
         glass.transparent = true;
-        glass.opacity = 0.14;
+        glass.opacity = 0.08;
         glass.roughness = 0.04;
         glass.depthWrite = false;
         node.material = glass;
@@ -197,12 +202,14 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
     controls.target.copy(centre);
     camera.position.copy(centre).add(new Vector3(0.62, 0.5, 1).normalize().multiplyScalar(radius * 3.4));
     camera.near = radius * 0.02;
-    camera.far = radius * 60;
+    camera.far = radius * 200;
     camera.updateProjectionMatrix();
     controls.minDistance = radius * 1.2;
     controls.maxDistance = radius * 7;
     controls.update();
-    ground.scale.setScalar(radius * 14);
+    ground.scale.setScalar(radius * 80);
+    fog.near = radius * 5;
+    fog.far = radius * 22;
     ground.position.set(centre.x, bounds.min.y - radius * 0.0005, centre.z);
     sun.position.copy(centre).add(new Vector3(-1.4, 2.6, 1.2).multiplyScalar(radius));
     sun.target.position.copy(centre);
@@ -244,6 +251,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
     scene.environmentIntensity = mix(DAY.environment, NIGHT.environment, night);
     sun.intensity = mix(DAY.sun, NIGHT.sun, night);
     bloom.strength = mix(DAY.bloom, NIGHT.bloom, night);
+    bloom.enabled = bloom.strength > 0.01;
     bloom.threshold = mix(DAY.threshold, NIGHT.threshold, night);
 
     for (const light of lights) {
@@ -262,7 +270,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
       rotor.rotation.y += delta * Math.PI * 2 * FAN_TURNS_PER_SECOND * (index % 2 === 0 ? 1 : -1.12);
     });
     spill.color.copy(colour.setRGB(...hueToRgb(cycleHue(seconds, 0, RGB_PERIOD))));
-    spill.intensity = glowing ? night * 2.2 * radius * radius : 0;
+    spill.intensity = glowing ? night * 0.3 * radius * radius : 0;
 
     controls.update();
     composer.render(delta);

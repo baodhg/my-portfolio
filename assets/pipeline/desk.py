@@ -2,65 +2,90 @@ from kit import Part
 
 TOP_WIDTH = 1.6
 TOP_DEPTH = 0.75
-TOP_THICKNESS = 0.025
+TOP_THICKNESS = 0.03
 HEIGHT = 0.73
-TOP_CORNER = 0.03
-TOP_CHAMFER = 0.002
+TOP_CORNER = 0.045
 LEG_X = 0.6
-FOOT_LENGTH = 0.7
-FOOT_WIDTH = 0.08
-FOOT_HEIGHT = 0.03
+FOOT_LENGTH = 0.72
+FOOT_WIDTH = 0.11
+FOOT_TOP = 0.052
 GLIDE_HEIGHT = 0.006
-BRACKET_HEIGHT = 0.03
-COLUMN_STAGES = [(0.05, 0.08, 0.30), (0.044, 0.074, 0.52), (0.038, 0.068, None)]
-TOP_MATERIAL = 'laminate_black'
-FRAME_MATERIAL = 'steel_painted_black'
+BRACKET_HEIGHT = 0.04
+COLUMN_STAGES = [(0.085, 0.13, 0.4), (0.072, 0.115, 0.56), (0.06, 0.1, None)]
+TOP_MATERIAL = 'laminate_white'
+FRAME_MATERIAL = 'steel_painted_white'
+ACCENT = 'plastic_matte_black'
+LIGHT = 'led_pink'
+
+
+def add_leg(desk, side, bracket_low):
+    x = side * LEG_X
+    desk.slab(x, 0, FOOT_WIDTH / 2, FOOT_LENGTH / 2, 0.02, [
+        (GLIDE_HEIGHT, 0.006, FRAME_MATERIAL),
+        (GLIDE_HEIGHT + 0.006, 0.0, FRAME_MATERIAL),
+        (FOOT_TOP - 0.012, 0.0, FRAME_MATERIAL),
+        (FOOT_TOP, 0.016, FRAME_MATERIAL),
+    ], corner=8)
+    for y in (-FOOT_LENGTH / 2 + 0.06, FOOT_LENGTH / 2 - 0.06):
+        desk.revolve((x, y, 0.0), 'z', [
+            (0.001, 0.0, 'rubber_black'),
+            (0.026, 0.0, 'rubber_black'),
+            (0.026, GLIDE_HEIGHT, 'rubber_black'),
+            (0.001, GLIDE_HEIGHT, 'rubber_black'),
+        ], segments=24)
+        desk.rounded_box((x, y, FOOT_TOP - 0.004), (FOOT_WIDTH - 0.03, 0.05, 0.004), ACCENT, radius=0.001, segments=1)
+    desk.slab(x, 0, 0.056, 0.12, 0.014, [
+        (FOOT_TOP - 0.014, 0.0, FRAME_MATERIAL),
+        (0.15, 0.0, FRAME_MATERIAL),
+        (0.2, 0.012, FRAME_MATERIAL),
+    ], corner=6)
+    low = 0.19
+    for width, depth, top in COLUMN_STAGES:
+        high = bracket_low if top is None else top
+        desk.rounded_box((x, 0.0, (low + high) / 2), (width, depth, high - low), FRAME_MATERIAL, radius=0.008, segments=4)
+        desk.rounded_box((x, 0.0, low + 0.004), (width + 0.006, depth + 0.006, 0.008), ACCENT, radius=0.003, segments=2)
+        low = high
+    for direction in (-1, 1):
+        desk.beam((x, direction * 0.31, FOOT_TOP - 0.006), (x, direction * 0.066, 0.33), 0.034, 0.05, FRAME_MATERIAL, radius=0.01)
+        desk.beam((x, direction * 0.05, bracket_low - 0.1), (x, direction * 0.27, bracket_low + 0.012), 0.03, 0.04, FRAME_MATERIAL, radius=0.008)
+    outer = x + side * 0.0575
+    desk.rounded_box((outer, 0.0, 0.118), (0.003, 0.15, 0.07), ACCENT, radius=0.001, segments=1)
+    desk.rounded_box((x + side * 0.0437, 0.0, 0.3), (0.003, 0.014, 0.17), LIGHT, radius=0.001, segments=2)
+    desk.rounded_box((x, 0.0, bracket_low + BRACKET_HEIGHT / 2), (0.07, 0.62, BRACKET_HEIGHT), FRAME_MATERIAL, radius=0.006, segments=3)
 
 
 def build_desk(collection):
     desk = Part('desk')
     top_low = HEIGHT - TOP_THICKNESS
     desk.slab(0, 0, TOP_WIDTH / 2, TOP_DEPTH / 2, TOP_CORNER, [
-        (top_low, TOP_CHAMFER, TOP_MATERIAL),
-        (top_low + TOP_CHAMFER, 0.0, TOP_MATERIAL),
-        (HEIGHT - TOP_CHAMFER, 0.0, TOP_MATERIAL),
-        (HEIGHT, TOP_CHAMFER, TOP_MATERIAL),
-    ], corner=12)
+        (top_low, 0.004, TOP_MATERIAL),
+        (top_low + 0.007, 0.0, ACCENT),
+        (HEIGHT - 0.007, 0.0, TOP_MATERIAL),
+        (HEIGHT, 0.004, TOP_MATERIAL),
+    ], corner=14)
     bracket_low = top_low - BRACKET_HEIGHT
-    foot_top = GLIDE_HEIGHT + FOOT_HEIGHT
     for side in (-1, 1):
-        x = side * LEG_X
-        desk.slab(x, 0, FOOT_WIDTH / 2, FOOT_LENGTH / 2, 0.012, [
-            (GLIDE_HEIGHT, 0.003, FRAME_MATERIAL),
-            (GLIDE_HEIGHT + 0.003, 0.0, FRAME_MATERIAL),
-            (foot_top - 0.003, 0.0, FRAME_MATERIAL),
-            (foot_top, 0.003, FRAME_MATERIAL),
-        ], corner=6)
-        for y in (-FOOT_LENGTH / 2 + 0.05, FOOT_LENGTH / 2 - 0.05):
-            desk.revolve((x, y, 0.0), 'z', [
-                (0.001, 0.0, 'rubber_black'),
-                (0.02, 0.0, 'rubber_black'),
-                (0.02, GLIDE_HEIGHT, 'rubber_black'),
-                (0.001, GLIDE_HEIGHT, 'rubber_black'),
-            ], segments=24)
-        low = foot_top
-        for width, depth, top in COLUMN_STAGES:
-            high = bracket_low if top is None else top
-            desk.rounded_box((x, 0.0, (low + high) / 2), (width, depth, high - low), FRAME_MATERIAL, radius=0.004, segments=3)
-            low = high
-        desk.rounded_box((x, 0.0, bracket_low + BRACKET_HEIGHT / 2), (0.05, 0.58, BRACKET_HEIGHT), FRAME_MATERIAL, radius=0.003, segments=2)
-    desk.rounded_box((0.0, 0.09, bracket_low + BRACKET_HEIGHT / 2), (2 * LEG_X - 0.05, 0.06, BRACKET_HEIGHT), FRAME_MATERIAL, radius=0.003, segments=2)
-    desk.rounded_box((0.22, 0.17, top_low - 0.018), (0.26, 0.1, 0.036), 'plastic_matte_black', radius=0.004, segments=3)
-    desk.rounded_box((0.56, -TOP_DEPTH / 2 + 0.032, top_low - 0.011), (0.15, 0.06, 0.022), 'plastic_matte_black', radius=0.004, segments=3)
-    keypad_front = -TOP_DEPTH / 2 + 0.0025
-    desk.rounded_box((0.515, keypad_front, top_low - 0.011), (0.03, 0.0012, 0.009), 'led_cyan', radius=0.0004, segments=1)
+        add_leg(desk, side, bracket_low)
+    desk.rounded_box((0.0, 0.2, top_low - 0.022), (2 * LEG_X - 0.06, 0.07, 0.044), FRAME_MATERIAL, radius=0.006, segments=3)
+    desk.rounded_box((0.0, 0.275, 0.5), (2 * LEG_X - 0.09, 0.012, 0.3), FRAME_MATERIAL, radius=0.004, segments=2)
+    for index in range(11):
+        desk.rounded_box((-0.4 + index * 0.08, 0.2686, 0.5), (0.03, 0.0012, 0.21), ACCENT, radius=0.0004, segments=1)
+    desk.rounded_box((0.0, 0.268, 0.338), (2 * LEG_X - 0.16, 0.004, 0.008), LIGHT, radius=0.0015, segments=2)
+    desk.rounded_box((0.0, -TOP_DEPTH / 2 + 0.03, top_low - 0.004), (1.36, 0.012, 0.008), LIGHT, radius=0.002, segments=2)
+    desk.rounded_box((0.22, 0.12, top_low - 0.022), (0.28, 0.11, 0.044), ACCENT, radius=0.006, segments=3)
+    desk.rounded_box((0.56, -TOP_DEPTH / 2 + 0.036, top_low - 0.013), (0.16, 0.064, 0.026), ACCENT, radius=0.005, segments=3)
+    keypad_front = -TOP_DEPTH / 2 + 0.0035
+    desk.rounded_box((0.51, keypad_front, top_low - 0.013), (0.034, 0.0012, 0.011), 'led_cyan', radius=0.0004, segments=1)
     for index in range(4):
-        desk.rounded_box((0.548 + index * 0.02, keypad_front, top_low - 0.011), (0.012, 0.0016, 0.009), 'keycap_grey', radius=0.0006, segments=2)
+        desk.rounded_box((0.546 + index * 0.021, keypad_front, top_low - 0.013), (0.013, 0.0016, 0.011), 'keycap_grey', radius=0.0006, segments=2)
+    desk.rounded_box((-0.745, -0.2, top_low - 0.03), (0.018, 0.03, 0.06), ACCENT, radius=0.004, segments=2)
+    desk.rounded_box((-0.745, -0.215, top_low - 0.064), (0.018, 0.1, 0.012), ACCENT, radius=0.004, segments=2)
+    desk.rounded_box((-0.745, -0.262, top_low - 0.054), (0.018, 0.01, 0.03), ACCENT, radius=0.003, segments=2)
     for x in (-0.5, 0.5):
         desk.revolve((x, TOP_DEPTH / 2 - 0.085, HEIGHT), 'z', [
-            (0.001, 0.0004, 'plastic_matte_black'),
-            (0.024, 0.0004, 'plastic_matte_black'),
-            (0.031, 0.0, 'plastic_matte_black'),
+            (0.001, 0.0004, ACCENT),
+            (0.024, 0.0004, ACCENT),
+            (0.031, 0.0, ACCENT),
         ], segments=40)
         desk.revolve((x + 0.008, TOP_DEPTH / 2 - 0.085, HEIGHT), 'z', [
             (0.001, 0.0006, 'rubber_black'),
