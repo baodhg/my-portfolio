@@ -17,6 +17,9 @@ SHAPE_VIEWS = {'front': (0, -1, 0.35), 'back': (0, 1, 0.35), 'side': (1, 0.15, 0
 BEAUTY_VIEW = (0.75, -1.0, 0.5)
 FRAME_MARGIN = 1.08
 BEAUTY_FSTOP = 5.6
+NIGHT_LIGHT = 0.014
+NIGHT_WORLD = 0.004
+VIEWS = os.environ.get('PREVIEW_VIEWS', 'shape,beauty,night').split(',')
 KEY_WATTS_PER_M2 = 30.0
 FILL_WATTS_PER_M2 = 4.0
 RIM_WATTS_PER_M2 = 12.0
@@ -44,7 +47,16 @@ def render(scene, name):
 
 
 def area_light(collection, name, location, target, size, watts_per_m2):
-    studio.add_light(collection, {'name': name, 'location': location, 'target': target, 'size': size, 'watts_per_m2': watts_per_m2})
+    return studio.add_light(collection, {'name': name, 'location': location, 'target': target, 'size': size, 'watts_per_m2': watts_per_m2})
+
+
+def glows(objects):
+    for ob in objects:
+        for slot in ob.material_slots:
+            shader = slot.material.node_tree.nodes['Principled BSDF']
+            if shader.inputs['Emission Strength'].default_value > 0:
+                return True
+    return False
 
 
 def main():
@@ -83,8 +95,9 @@ def main():
     scene.render.resolution_x = 900
     scene.render.resolution_y = 760
     for name, direction in SHAPE_VIEWS.items():
-        aim(scene, camera, centre, direction, sphere_radius)
-        render(scene, name)
+        if 'shape' in VIEWS:
+            aim(scene, camera, centre, direction, sphere_radius)
+            render(scene, name)
 
     extent = max(size) * 12
     floor = bpy.data.meshes.new('floor')
@@ -92,9 +105,11 @@ def main():
     floor.materials.append(materials.get('backdrop'))
     collection.objects.link(bpy.data.objects.new('floor', floor))
     reach = max(size) * 2.4
-    area_light(collection, 'key', centre + Vector((-reach, -reach * 0.6, reach * 1.3)), centre, reach * 0.7, KEY_WATTS_PER_M2)
-    area_light(collection, 'fill', centre + Vector((reach * 1.2, -reach, reach * 0.5)), centre, reach * 1.6, FILL_WATTS_PER_M2)
-    area_light(collection, 'rim', centre + Vector((reach * 0.3, reach * 1.4, reach)), centre, reach, RIM_WATTS_PER_M2)
+    lights = [
+        area_light(collection, 'key', centre + Vector((-reach, -reach * 0.6, reach * 1.3)), centre, reach * 0.7, KEY_WATTS_PER_M2),
+        area_light(collection, 'fill', centre + Vector((reach * 1.2, -reach, reach * 0.5)), centre, reach * 1.6, FILL_WATTS_PER_M2),
+        area_light(collection, 'rim', centre + Vector((reach * 0.3, reach * 1.4, reach)), centre, reach, RIM_WATTS_PER_M2),
+    ]
     background = world.node_tree.nodes['Background']
     background.inputs['Color'].default_value = (0.78, 0.79, 0.82, 1.0)
     background.inputs['Strength'].default_value = 0.12
@@ -107,7 +122,13 @@ def main():
     camera_data.dof.use_dof = True
     camera_data.dof.focus_distance = (camera.location - centre).length
     camera_data.dof.aperture_fstop = BEAUTY_FSTOP
-    render(scene, 'beauty')
+    if 'beauty' in VIEWS:
+        render(scene, 'beauty')
+    if 'night' in VIEWS and glows(built):
+        for light in lights:
+            light.data.energy *= NIGHT_LIGHT
+        background.inputs['Strength'].default_value = NIGHT_WORLD
+        render(scene, 'night')
 
 
 main()

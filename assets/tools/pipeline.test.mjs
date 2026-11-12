@@ -31,7 +31,10 @@ test('the review gallery shows every catalogue item with its size and five views
     assert.ok(html.includes(`${item.builder}-beauty.png`), item.id);
     assert.ok(html.includes(`${item.size.map((metres) => Math.round(metres * 1000)).join(' × ')} mm`), item.id);
   }
-  assert.equal(html.match(/<img /g).length, items.length * 5);
+  const glowing = items.filter((item) => item.glow);
+  assert.ok(glowing.length > 0);
+  for (const item of glowing) assert.ok(html.includes(`${item.builder}-night.png`), item.id);
+  assert.equal(html.match(/<img /g).length, items.length * 5 + glowing.length);
 });
 
 const FLOAT = 5126;

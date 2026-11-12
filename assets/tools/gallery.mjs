@@ -23,6 +23,7 @@ export function galleryHtml(items) {
         `<article id="${item.id}">`,
         `<header><h2>${item.title}</h2><p>${item.group} · ${millimetres(item.size)} mm</p></header>`,
         `<img class="beauty" src="${item.builder}-beauty.png" alt="${item.title}" loading="lazy" />`,
+        ...(item.glow ? [`<img class="beauty night" src="${item.builder}-night.png" alt="${item.title}, lit in the dark" loading="lazy" />`] : []),
         `<div class="views">${views}</div>`,
         '</article>',
       ].join('\n');
@@ -44,6 +45,7 @@ export function galleryHtml(items) {
     'h2 { margin: 0; font-size: 18px; }',
     'header p { margin: 0; color: #5c5d61; font-variant-numeric: tabular-nums; }',
     'img { display: block; width: 100%; height: auto; border-radius: 8px; }',
+    '.night { margin-top: 8px; }',
     '.views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }',
     '@media (max-width: 640px) { .views { grid-template-columns: repeat(2, 1fr); } }',
     '</style>',
