@@ -34,18 +34,17 @@ def at(location, yaw=0.0):
 
 
 STAND = at((0.67, -0.14, TOP), -0.6)
-SHELF = TOP + 0.09
 LAYOUT = [
     ('furniture', desk.build_desk, at((0.0, 0.0, 0.0))),
     ('furniture', furniture.build_pedestal, at((0.62, -1.13, 0.0), -math.pi / 2)),
     ('furniture', furniture.build_cable_tray, at((-0.1, 0.15, 0.6))),
     ('furniture', decor.build_rug, at((-0.1, -1.02, 0.0))),
-    ('furniture', furniture.build_riser, at((0.62, -1.13, TOP), math.pi / 2)),
+    ('furniture', furniture.build_riser, at((0.075, 0.145, TOP)) @ Matrix.Diagonal((0.8, 1.0, 1.0, 1.0))),
     ('furniture', chair.build_chair, at((-0.16, -0.96, 0.008), math.pi - 0.25)),
     ('furniture', decor.build_floor_lamp, at((-1.72, 0.1, 0.0), 1.0)),
     ('furniture', decor.build_snake_plant, at((-1.3, 0.45, 0.0))),
     ('furniture', decor.build_snake_plant, at((1.22, 0.55, 0.0), 1.3)),
-    ('furniture', pc_case.build_pc_case, at((0.62, -1.36, SHELF), -math.pi / 2)),
+    ('furniture', pc_case.build_pc_case, at((0.58, -1.32, TOP), -math.pi / 2)),
     ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 0.98))),
     ('devices', displays.build_curved_monitor, at((0.075, 0.12, TOP))),
     ('devices', displays.build_vertical_monitor, at((-0.7, 0.08, TOP), 0.3)),
@@ -53,9 +52,9 @@ LAYOUT = [
     ('devices', displays.build_macbook, STAND @ laptop_stand.SEAT),
     ('devices', speakers_apart, at((0.135, 0.2, TOP))),
     ('devices', peripherals.build_microphone, at((0.56, 0.26, TOP))),
-    ('devices', peripherals.build_deskmat, at((-0.08, -0.16, TOP))),
+    ('devices', peripherals.build_deskmat, at((-0.08, -0.175, TOP))),
     ('devices', peripherals.build_mouse, at((0.2, -0.18, MAT), 0.1)),
-    ('devices', props.build_books, at((0.62, -0.86, SHELF), -math.pi / 2)),
+    ('devices', props.build_books, at((0.62, -0.84, TOP), -math.pi / 2)),
     ('devices', props.build_mug, at((0.46, -0.6, TOP), -1.2)),
     ('devices', props.build_tumbler, at((-0.42, -0.04, MAT), 2.4)),
     ('devices', props.build_notebook, at((-0.72, -0.24, TOP), 0.2)),
