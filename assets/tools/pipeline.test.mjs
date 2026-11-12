@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { runBlender } from './blender.mjs';
+import { exportLibrary } from './export-library.mjs';
 import { galleryHtml, readCatalog } from './gallery.mjs';
 import { renderPreview } from './preview.mjs';
 
@@ -95,6 +96,27 @@ test('preview bake exports a scene with lightmap coordinates and a complete mani
       for (const mode of manifest.modes) assert.ok(existsSync(join(out, atlas.maps[mode])), atlas.maps[mode]);
     }
     assert.ok(manifest.atlases.flatMap((atlas) => atlas.objects).includes('desk'));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('library export keeps keys and fan rotors as separate named nodes', () => {
+  const out = mkdtempSync(join(tmpdir(), 'library-'));
+  try {
+    assert.equal(exportLibrary(['keyboard_sky', 'pc_case'], out), 0);
+    const keyboard = readGlb(join(out, 'keyboard_sky.glb')).json;
+    const keys = keyboard.nodes.filter((node) => node.extras && typeof node.extras.key === 'string');
+    assert.equal(keys.length, 82);
+    for (const label of ['b', 'a', 'o', 'd', 'h', 'g', 'space', 'enter']) {
+      assert.ok(keys.some((node) => node.extras.key === label), label);
+    }
+    const names = keyboard.materials.map((material) => material.name);
+    for (const name of ['key_glow', 'legend_lit', 'legend_ink']) assert.ok(names.includes(name), name);
+    const pc = readGlb(join(out, 'pc_case.glb')).json;
+    assert.equal(pc.nodes.filter((node) => node.name.startsWith('pc_case_rotor_')).length, 5);
+    const index = JSON.parse(readFileSync(join(out, 'index.json'), 'utf8'));
+    assert.ok(index.find((item) => item.id === 'pc_case').glow);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

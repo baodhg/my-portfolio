@@ -83,16 +83,28 @@ def build_keyboard(collection, name, scheme):
     stem = CASE_HEIGHT + 0.0035
     back = len(KEY_ROWS) * UNIT / 2
     left = -BOARD_UNITS * UNIT / 2
+    front = -BOARD_DEPTH / 2
+    slope = math.tan(TYPING_ANGLE)
+
+    def tilt(co):
+        return Vector((co.x, co.y, co.z + (co.y - front) * slope * min(co.z / 0.004, 1.0)))
+
+    keys_built = []
     for row, keys in enumerate(KEY_ROWS):
         y = back - (row + 0.5) * UNIT
         x = left + (KNOB_UNITS * UNIT if row == 0 else 0.0)
-        for label, units, tone in keys:
+        for column, (label, units, tone) in enumerate(keys):
             span = units * UNIT
             cap, legend = scheme['tones'][tone]
-            add_keycap(board, x + span / 2, y, span - CAP_GAP, UNIT - CAP_GAP, stem, ROW_HEIGHTS[row], cap)
+            key = Part('{}_key_{}_{}'.format(name, row, column))
+            add_keycap(key, x + span / 2, y, span - CAP_GAP, UNIT - CAP_GAP, stem, ROW_HEIGHTS[row], cap)
             if label:
                 size = 0.0056 if len(label) == 1 else 0.003
-                board.text(label, Matrix.Translation((x + span / 2, y, stem + ROW_HEIGHTS[row] + 0.00006)), size, legend)
+                key.text(label, Matrix.Translation((x + span / 2, y, stem + ROW_HEIGHTS[row] + 0.00006)), size, legend)
+            key.deform_since(set(), tilt)
+            ob = key.finish(collection)
+            ob['key'] = label.lower() if label else 'space'
+            keys_built.append(ob)
             x += span
     board.revolve((left + KNOB_UNITS * UNIT / 2, back - UNIT / 2, CASE_HEIGHT), 'z', [
         (0.001, 0.0, scheme['knob']),
@@ -101,10 +113,8 @@ def build_keyboard(collection, name, scheme):
         (0.0112, 0.013, scheme['knob']),
         (0.001, 0.013, scheme['knob']),
     ], segments=40)
-    front = -BOARD_DEPTH / 2
-    slope = math.tan(TYPING_ANGLE)
-    board.deform_since(mark, lambda co: Vector((co.x, co.y, co.z + (co.y - front) * slope * min(co.z / 0.004, 1.0))))
-    return [board.finish(collection)]
+    board.deform_since(mark, tilt)
+    return [board.finish(collection)] + keys_built
 
 
 def build_keyboard_ice(collection):

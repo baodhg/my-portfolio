@@ -15,7 +15,8 @@
     "assets": "node assets/tools/build-assets.mjs",
     "assets:preview": "node assets/tools/build-assets.mjs --preview",
     "test:unit": "node --experimental-strip-types --test \"assets/tools/blender.test.mjs\" \"src/**/*.test.ts\"",
-    "gallery": "node assets/tools/gallery.mjs"
+    "gallery": "node assets/tools/gallery.mjs",
+    "library": "node assets/tools/export-library.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

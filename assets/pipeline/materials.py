@@ -73,6 +73,7 @@ LIBRARY = {
     'screen_tall': {'color': '#000000', 'roughness': 0.34, 'specular': 0.08, 'surface': 'screen', 'screen': 'terminal', 'strength': 2.4},
 }
 
+DETAIL = True
 SURFACES = {
     'plain': None,
     'gloss': {'smudge_scale': 4.0, 'smudge': 0.06},
@@ -120,7 +121,7 @@ def get(name):
         light_screen(material, spec)
     elif spec['surface'] == 'printed':
         print_surface(material, spec)
-    elif SURFACES.get(spec['surface']) is not None:
+    elif DETAIL and SURFACES.get(spec['surface']) is not None:
         add_surface_detail(material, SURFACES[spec['surface']], spec['roughness'], color)
     return material
 
