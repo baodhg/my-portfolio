@@ -1,28 +1,32 @@
 import { CanvasTexture, CircleGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 import type { Object3D } from 'three';
 
-import { planRoutine, poseAt } from './mascot.ts';
-import type { Beat } from './mascot.ts';
+import { createBrain } from './mascot.ts';
+import type { Attention, BrainOptions, Terrain } from './mascot.ts';
 
 export interface Mascot {
-  update(seconds: number, night: number): void;
+  update(deltaSeconds: number, night: number, attention: Attention): void;
 }
 
-export interface MascotOptions {
-  ground?: number;
+export interface MascotOptions extends BrainOptions {
   contactShadow?: boolean;
 }
 
 const BODY = 'mascot';
 const PART = /^mascot_(leg|arm|eye)_/;
-const LEG_SWING = 0.5;
+const LEG_SWING = 0.55;
 const ARM_RAISE = 1.1;
 const NIGHT_GLOW = 0.22;
 const SHADOW_RADIUS = 0.05;
 const SHADOW_OPACITY = 0.38;
-const SHADOW_FADE_HEIGHT = 0.03;
+const SHADOW_FADE_HEIGHT = 0.12;
+const SHOWCASE_RADIUS = 0.13;
 
-function softDisc(): Mesh {
+export const SHOWCASE_FLOOR: Terrain = {
+  probe: (x, z) => (Math.hypot(x, z) <= SHOWCASE_RADIUS ? { ground: 0, top: 0 } : { ground: null, top: -1 }),
+};
+
+function softDisc(): Mesh<CircleGeometry, MeshBasicMaterial> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const context = canvas.getContext('2d');
@@ -39,22 +43,7 @@ function softDisc(): Mesh {
   return disc;
 }
 
-export const SHOWCASE: Beat[] = [
-  { kind: 'go', to: [0.09, 0.02] },
-  { kind: 'watch', at: [0.3, 0.6], seconds: 2.4, face: 'focus' },
-  { kind: 'rest', seconds: 0.9, face: 'wow' },
-  { kind: 'go', to: [0.02, 0.07] },
-  { kind: 'cheer', seconds: 1.7, face: 'happy' },
-  { kind: 'go', to: [-0.08, 0.0] },
-  { kind: 'rest', seconds: 1.4, face: 'wink' },
-  { kind: 'go', to: [-0.02, -0.06] },
-  { kind: 'rest', seconds: 2.2, face: 'sleepy' },
-  { kind: 'go', to: [0, 0] },
-  { kind: 'watch', at: [0, 1], seconds: 1.8, face: 'idle' },
-];
-
-export function createMascot(root: Object3D, beats: Beat[], options: MascotOptions = {}): Mascot | null {
-  const ground = options.ground ?? 0;
+export function createMascot(root: Object3D, options: MascotOptions): Mascot | null {
   const parts: Object3D[] = [];
   root.traverse((node) => {
     if (node.name === BODY || PART.test(node.name)) parts.push(node);
@@ -68,7 +57,6 @@ export function createMascot(root: Object3D, beats: Beat[], options: MascotOptio
   const legs = parts.filter((node) => node.name.startsWith('mascot_leg_'));
   const arms = parts.filter((node) => node.name.startsWith('mascot_arm_'));
   const eyes = parts.filter((node) => node.name.startsWith('mascot_eye_'));
-  const routine = planRoutine(beats);
   const skins = new Set<MeshStandardMaterial>();
   for (const part of parts) {
     if (part instanceof Mesh && part.material instanceof MeshStandardMaterial && part.material.name === 'mascot_body') skins.add(part.material);
@@ -76,19 +64,22 @@ export function createMascot(root: Object3D, beats: Beat[], options: MascotOptio
   for (const skin of skins) skin.emissive.copy(skin.color);
   const shadow = options.contactShadow ? softDisc() : null;
   if (shadow) root.add(shadow);
+  const brain = createBrain(options);
 
   return {
-    update(seconds, night) {
-      const pose = poseAt(routine, seconds);
-      mover.position.set(pose.x, ground + pose.lift, pose.z);
-      for (const skin of skins) skin.emissiveIntensity = NIGHT_GLOW * night;
-      if (shadow) {
-        shadow.position.set(pose.x, ground + 0.0006, pose.z);
-        const fade = Math.max(0, 1 - pose.lift / SHADOW_FADE_HEIGHT);
-        (shadow.material as MeshBasicMaterial).opacity = SHADOW_OPACITY * fade * (1 - 0.6 * night);
-      }
+    update(deltaSeconds, night, attention) {
+      const pose = brain.step(deltaSeconds, attention);
+      mover.position.set(pose.x, pose.y, pose.z);
       mover.rotation.y = pose.yaw;
       tilt.rotation.x = pose.pitch;
+      const spread = 1 / Math.sqrt(pose.squash);
+      tilt.scale.set(spread, pose.squash, spread);
+      for (const skin of skins) skin.emissiveIntensity = NIGHT_GLOW * night;
+      if (shadow) {
+        shadow.position.set(pose.x, pose.ground + 0.0006, pose.z);
+        const fade = Math.max(0, 1 - (pose.y - pose.ground) / SHADOW_FADE_HEIGHT);
+        shadow.material.opacity = SHADOW_OPACITY * fade * (1 - 0.6 * night);
+      }
       legs.forEach((leg, index) => {
         leg.rotation.x = pose.stride * LEG_SWING * (index % 2 === 0 ? 1 : -1);
       });

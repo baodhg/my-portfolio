@@ -7,7 +7,9 @@ import {
   NoColorSpace,
   PMREMGenerator,
   PerspectiveCamera,
+  Raycaster,
   Scene,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
@@ -17,6 +19,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+import type { Attention } from '../library/mascot.ts';
 import { createMascot } from '../library/mascotRig.ts';
 import type { Mascot } from '../library/mascotRig.ts';
 import { clearGlass, createRig } from '../library/rig.ts';
@@ -24,7 +27,7 @@ import { frameFor } from './framing.ts';
 import { applyBakedLighting } from './lightmapMaterial.ts';
 import type { NightMixUniform } from './lightmapMaterial.ts';
 import { assetUrl, loadManifest } from './manifest.ts';
-import { DESK_ROUTINE, DESK_SURFACE } from './mascotRoute.ts';
+import { besideKeyboard, centreOf, createTerrain, findStart } from './terrain.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
 
@@ -37,6 +40,9 @@ const ORBIT_AZIMUTH = Math.PI / 5;
 const ORBIT_POLAR_UP = 0.3;
 const ORBIT_POLAR_DOWN = 0.12;
 const MAX_EMISSIVE = 2.5;
+const POINTER_IDLE_MS = 3000;
+const POINTER_SAMPLE_MS = 90;
+const MASCOT_ROAM = 0.9;
 const MASCOT_MODEL = `${import.meta.env.BASE_URL}library/mascot.glb`;
 
 type LightmapPair = Record<Mode, Texture>;
@@ -109,11 +115,22 @@ function bakedCopy(
   return copy;
 }
 
-async function loadMascot(scene: Scene): Promise<Mascot | null> {
+async function loadMascot(scene: Scene, room: Object3D, focus: Vector3): Promise<Mascot | null> {
+  const keys: Object3D[] = [];
+  const seats: Object3D[] = [];
+  room.traverse((node) => {
+    if (typeof node.userData.key === 'string') keys.push(node);
+    if (exportedName(node).startsWith('chair')) seats.push(node);
+  });
+  const terrain = createTerrain(room);
+  const watchSpots = besideKeyboard(keys);
+  const start = findStart(terrain, watchSpots, { x: focus.x, z: focus.z });
+  const seat = centreOf(seats);
+  if (!start) return null;
   try {
     const gltf = await new GLTFLoader().loadAsync(MASCOT_MODEL);
     scene.add(gltf.scene);
-    return createMascot(gltf.scene, DESK_ROUTINE, { ground: DESK_SURFACE, contactShadow: true });
+    return createMascot(gltf.scene, { terrain, start, roamRadius: MASCOT_ROAM, watchSpots, perches: seat ? [seat] : [], contactShadow: true });
   } catch {
     return null;
   }
@@ -178,7 +195,36 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     return own;
   });
 
-  const mascot = await loadMascot(scene);
+  const mascot = await loadMascot(scene, gltf.scene, target);
+  const pointer = new Vector2();
+  const pointerRay = new Raycaster();
+  let pointerMovedAt = -Infinity;
+  let pointerSampledAt = -Infinity;
+  let attention: Attention = null;
+  canvas.addEventListener('pointermove', (event) => {
+    pointer.set((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
+    pointerMovedAt = performance.now();
+  });
+  canvas.addEventListener('pointerleave', () => {
+    pointerMovedAt = -Infinity;
+  });
+  function noticePointer(now: number): void {
+    if (now - pointerMovedAt > POINTER_IDLE_MS) {
+      attention = null;
+      return;
+    }
+    if (now - pointerSampledAt < POINTER_SAMPLE_MS) return;
+    pointerSampledAt = now;
+    pointerRay.setFromCamera(pointer, camera);
+    const hit = pointerRay.intersectObject(gltf.scene, true)[0];
+    if (!hit) {
+      attention = null;
+      return;
+    }
+    const material: unknown = hit.object instanceof Mesh ? hit.object.material : null;
+    const onScreen = material instanceof MeshStandardMaterial && material.name.startsWith('screen_');
+    attention = { kind: onScreen ? 'screen' : 'point', x: hit.point.x, z: hit.point.z };
+  }
 
   const viewDirection = home.clone().sub(target).normalize();
   function resize(): void {
@@ -214,7 +260,10 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     background.copy(DAY_BACKGROUND).lerp(NIGHT_BACKGROUND, eased);
     scene.environmentIntensity = DAY_ENVIRONMENT + (NIGHT_ENVIRONMENT - DAY_ENVIRONMENT) * eased;
     rig.update(now / 1000, delta, eased);
-    mascot?.update(now / 1000, eased);
+    if (mascot) {
+      noticePointer(now);
+      mascot.update(delta, eased, attention);
+    }
     controls.update();
     renderer.render(scene, camera);
   });

@@ -27,7 +27,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 import type { Mode } from '../scene/manifest.ts';
 import { smoothstep, stepToward } from '../scene/transition.ts';
-import { SHOWCASE, createMascot } from './mascotRig.ts';
+import { SHOWCASE_FLOOR, createMascot } from './mascotRig.ts';
 import type { Mascot } from './mascotRig.ts';
 import { clearGlass, createRig } from './rig.ts';
 import type { Rig } from './rig.ts';
@@ -198,7 +198,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
       spill.color.setRGB(...rig.hue(seconds));
       spill.intensity = rig.glowing ? night * 0.3 * radius * radius : 0;
     }
-    mascot?.update(seconds, night);
+    mascot?.update(delta, night, null);
     controls.update();
     composer.render(delta);
   });
@@ -215,7 +215,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
       prepare(model);
       rig = createRig(model);
       frame(model);
-      mascot = createMascot(model, SHOWCASE);
+      mascot = createMascot(model, { terrain: SHOWCASE_FLOOR, start: { x: 0, y: 0, z: 0 }, roamRadius: 0.11 });
       if (mascot) {
         camera.position.sub(controls.target).multiplyScalar(MASCOT_STAGE).add(controls.target);
         controls.maxDistance *= MASCOT_STAGE;
