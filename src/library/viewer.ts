@@ -27,6 +27,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 import type { Mode } from '../scene/manifest.ts';
 import { smoothstep, stepToward } from '../scene/transition.ts';
+import { SHOWCASE, createMascot } from './mascotRig.ts';
+import type { Mascot } from './mascotRig.ts';
 import { clearGlass, createRig } from './rig.ts';
 import type { Rig } from './rig.ts';
 
@@ -46,6 +48,7 @@ export interface Viewer {
 const LIBRARY_BASE = `${import.meta.env.BASE_URL}library/`;
 const MISSING = 'Library models are missing. Run "npm run library" to export them.';
 const TRANSITION_SECONDS = 1.2;
+const MASCOT_STAGE = 2.2;
 const DAY = { background: new Color('#d3d4d8'), environment: 0.45, sun: 1.5, bloom: 0, threshold: 1 };
 const NIGHT = { background: new Color('#08090c'), environment: 0.04, sun: 0.03, bloom: 0.2, threshold: 1 };
 
@@ -105,6 +108,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
 
   let model: Object3D | null = null;
   let rig: Rig | null = null;
+  let mascot: Mascot | null = null;
   let radius = 1;
   let request = 0;
 
@@ -119,6 +123,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
     });
     model = null;
     rig = null;
+    mascot = null;
   }
 
   function prepare(root: Object3D): void {
@@ -193,6 +198,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
       spill.color.setRGB(...rig.hue(seconds));
       spill.intensity = rig.glowing ? night * 0.3 * radius * radius : 0;
     }
+    mascot?.update(seconds);
     controls.update();
     composer.render(delta);
   });
@@ -209,6 +215,11 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
       prepare(model);
       rig = createRig(model);
       frame(model);
+      mascot = createMascot(model, SHOWCASE);
+      if (mascot) {
+        camera.position.sub(controls.target).multiplyScalar(MASCOT_STAGE).add(controls.target);
+        controls.maxDistance *= MASCOT_STAGE;
+      }
     },
     setMode(next) {
       mode = next;

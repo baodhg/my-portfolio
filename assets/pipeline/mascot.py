@@ -94,7 +94,10 @@ def build_figure(collection, faces, suffix=''):
 
 
 def build_mascot(collection):
-    return build_figure(collection, ('idle',))
+    built = build_figure(collection, FACES)
+    for ob in built:
+        ob.hide_render = ob.get('face', 'idle') != 'idle'
+    return built
 
 
 def build_mascot_faces(collection):
