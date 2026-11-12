@@ -7,18 +7,18 @@ from kit import Part, smooth_table
 SPOKES = 5
 SPOKE_REACH = 0.33
 WHEEL_RADIUS = 0.03
-ACROSS = 14
+ACROSS = 24
 BACK_LOW = 0.5
 BACK_HIGH = 1.36
 BACK_Y = 0.2
 BACK_RECLINE = math.tan(math.radians(9))
-BACK_STEPS = 28
+BACK_STEPS = 48
 BACK_HALF_WIDTH = [(0.0, 0.2), (0.14, 0.24), (0.34, 0.228), (0.52, 0.232), (0.68, 0.282), (0.8, 0.278), (0.9, 0.215), (0.97, 0.15), (1.0, 0.1)]
 BACK_BOLSTER = [(0.0, 0.05), (0.2, 0.085), (0.45, 0.06), (0.7, 0.075), (0.88, 0.04), (1.0, 0.01)]
 BACK_THICKNESS = [(0.0, 0.085), (0.4, 0.08), (0.8, 0.065), (1.0, 0.04)]
 SEAT_FRONT = -0.29
 SEAT_BACK = 0.22
-SEAT_STEPS = 18
+SEAT_STEPS = 32
 SEAT_HALF_WIDTH = [(0.0, 0.19), (0.1, 0.245), (0.75, 0.258), (1.0, 0.225)]
 SEAT_TOP = [(0.0, 0.495), (0.1, 0.548), (0.5, 0.542), (1.0, 0.535)]
 SEAT_BOLSTER = [(0.0, 0.012), (0.2, 0.05), (0.8, 0.055), (1.0, 0.03)]
@@ -77,7 +77,7 @@ def add_backrest(chair):
         shell_ring(back_front, step / BACK_STEPS, lambda point, t: Vector((0.0, smooth_table(BACK_THICKNESS, t) + smooth_table(BACK_BOLSTER, t) * abs(point.x / max(smooth_table(BACK_HALF_WIDTH, t), 1e-6)) ** 3, 0.0)))
         for step in range(BACK_STEPS + 1)
     ]
-    chair.loft(rings, lambda r, c: UPHOLSTERY)
+    chair.loft(rings, lambda r, c: UPHOLSTERY, levels=1)
     for side in (-1, 1):
         path = [back_front(0.04 + 0.92 * step / 30, side * TRIM_AT) + Vector((0.0, -0.0025, 0.0)) for step in range(31)]
         chair.tube(path, 0.0045, TRIM, sides=10)
@@ -90,7 +90,7 @@ def add_seat(chair):
         shell_ring(seat_top, step / SEAT_STEPS, lambda point, t: Vector((0.0, 0.0, SEAT_LOW + 0.03 * (1.0 - min(t / 0.12, 1.0)) - point.z)))
         for step in range(SEAT_STEPS + 1)
     ]
-    chair.loft(rings, lambda r, c: UPHOLSTERY)
+    chair.loft(rings, lambda r, c: UPHOLSTERY, levels=1)
     for side in (-1, 1):
         path = [seat_top(0.06 + 0.9 * step / 20, side * TRIM_AT) + Vector((0.0, 0.0, 0.0025)) for step in range(21)]
         chair.tube(path, 0.0045, TRIM, sides=10)

@@ -28,7 +28,14 @@ LAPTOP_LID = 0.005
 LAPTOP_OPEN = math.radians(110)
 LAPTOP_CORNER = 0.011
 KEY_PITCH = 0.019
+ROW_PITCH = 0.0182
+WELL_MARGIN = 0.014
 KEY_GAP = 0.0028
+TRACKPAD = (0.131, 0.08)
+TRACKPAD_FRONT = 0.007
+SCREEN_CORNER = 0.0075
+NOTCH = (0.026, 0.0054)
+NOTCH_CORNER = 0.0018
 KEY_ROWS = [
     [1.5] + [1.0] * 12 + [1.0],
     [1.0] * 13 + [1.5],
@@ -144,16 +151,16 @@ def build_vertical_monitor(collection):
 
 def add_keyboard(part, top_z):
     well_width = 14.5 * KEY_PITCH
-    well_depth = len(KEY_ROWS) * KEY_PITCH
-    well_back = LAPTOP_DEPTH / 2 - 0.026
+    well_depth = len(KEY_ROWS) * ROW_PITCH
+    well_back = LAPTOP_DEPTH / 2 - WELL_MARGIN
     part.rounded_box((0.0, well_back - well_depth / 2, top_z + 0.0001), (well_width + 0.004, well_depth + 0.004, 0.0004), 'plastic_matte_black', radius=0.0001, segments=1)
     for row, widths in enumerate(KEY_ROWS):
         scale = 14.5 / sum(widths)
-        y = well_back - (row + 0.5) * KEY_PITCH
+        y = well_back - (row + 0.5) * ROW_PITCH
         x = -well_width / 2
         for units, label in zip(widths, KEY_LABELS[row]):
             span = units * scale * KEY_PITCH
-            part.rounded_box((x + span / 2, y, top_z + 0.0008), (span - KEY_GAP, KEY_PITCH - KEY_GAP, 0.001), 'key_black', radius=0.0004, segments=2)
+            part.rounded_box((x + span / 2, y, top_z + 0.0008), (span - KEY_GAP, ROW_PITCH - KEY_GAP, 0.001), 'key_black', radius=0.0004, segments=2)
             if label:
                 size = LEGEND_SIZE if len(label) == 1 else WORD_SIZE
                 part.text(label, Matrix.Translation((x + span / 2, y, top_z + 0.00135)), size, 'legend_white')
@@ -171,7 +178,7 @@ def build_macbook(collection):
         (LAPTOP_BASE, 0.0008, aluminium),
     ], corner=10)
     add_keyboard(laptop, LAPTOP_BASE)
-    laptop.rounded_box((0.0, -LAPTOP_DEPTH / 2 + 0.05, LAPTOP_BASE + 0.0001), (0.131, 0.082, 0.0004), 'glass_trackpad', radius=0.0001, segments=1)
+    laptop.rounded_box((0.0, -LAPTOP_DEPTH / 2 + TRACKPAD_FRONT + TRACKPAD[1] / 2, LAPTOP_BASE + 0.0001), (TRACKPAD[0], TRACKPAD[1], 0.0004), 'glass_trackpad', radius=0.0001, segments=1)
     hinge = Vector((0.0, LAPTOP_DEPTH / 2 - 0.004, LAPTOP_BASE + 0.0045))
     mark = laptop.mark()
     laptop.slab(0, -LAPTOP_DEPTH / 2, LAPTOP_WIDTH / 2, LAPTOP_DEPTH / 2, LAPTOP_CORNER, [
@@ -190,14 +197,17 @@ def build_macbook(collection):
     near = -LAPTOP_DEPTH + bezel + 0.0012
     far = -0.011
     screen_z = inner - 0.0003
+    outline = rounded_rect(0.0, (near + far) / 2, half_w, (far - near) / 2, SCREEN_CORNER, corner=6)
     laptop.poly(
-        [(-half_w, near, screen_z), (half_w, near, screen_z), (half_w, far, screen_z), (-half_w, far, screen_z)],
+        [(x, y, screen_z) for x, y in outline],
         'screen_code',
         outward=(0, 0, -1),
-        uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)],
+        uv=[((x + half_w) / (2 * half_w), (far - y) / (far - near)) for x, y in outline],
     )
     notch_z = screen_z - 0.0002
-    laptop.poly([(-0.016, near, notch_z), (0.016, near, notch_z), (0.016, near + 0.006, notch_z), (-0.016, near + 0.006, notch_z)], 'bezel_black', outward=(0, 0, -1))
+    notch = [(x, y) for x, y in rounded_rect(0.0, near, NOTCH[0] / 2, NOTCH[1], NOTCH_CORNER, corner=5) if y > near]
+    notch += [(-NOTCH[0] / 2, near - 0.001), (NOTCH[0] / 2, near - 0.001)]
+    laptop.poly([(x, y, notch_z) for x, y in notch], 'bezel_black', outward=(0, 0, -1))
     laptop.transform_since(mark, Matrix.Translation(hinge) @ Matrix.Rotation(-LAPTOP_OPEN, 4, 'X'))
     laptop.tube([(-LAPTOP_WIDTH / 2 + 0.03, hinge.y, hinge.z - 0.001), (LAPTOP_WIDTH / 2 - 0.03, hinge.y, hinge.z - 0.001)], 0.0042, 'plastic_matte_black', sides=24)
     return [laptop.finish(collection)]

@@ -3,7 +3,8 @@ from kit import Part, smooth_path
 X_HEIGHT = 0.11
 SLANT = 0.22
 TUBE = 0.0075
-SIGN_LOW = 1.05
+SIGN_LOW = 0.42
+WALL_GAP = 0.022
 PANEL_MARGIN = 0.075
 PANEL_THICKNESS = 0.006
 BOWL = [(0.55, 0.9), (0.3, 1.0), (0.05, 0.75), (0.0, 0.4), (0.12, 0.08), (0.35, 0.03), (0.58, 0.35)]
@@ -50,20 +51,13 @@ def build_neon_sign(collection):
         (PANEL_THICKNESS / 2, 0.001, 'glass_clear'),
     ], corner=8)
     for side in (-1, 1):
-        x = side * (panel_w / 2 - 0.045)
-        sign.tube([(x, 0.014, 0.012), (x, 0.014, SIGN_LOW + panel_h - 0.03)], 0.009, 'steel_painted_black', sides=24)
-        sign.revolve((x, 0.014, 0.0), 'z', [
-            (0.001, 0.0, 'steel_painted_black'),
-            (0.085, 0.0, 'steel_painted_black'),
-            (0.09, 0.004, 'steel_painted_black'),
-            (0.09, 0.01, 'steel_painted_black'),
-            (0.084, 0.014, 'steel_painted_black'),
-            (0.001, 0.014, 'steel_painted_black'),
-        ], segments=48)
-        for z in (SIGN_LOW + 0.04, SIGN_LOW + panel_h - 0.04):
-            sign.tube([(x, -PANEL_THICKNESS / 2 - 0.004, z), (x, 0.024, z)], 0.006, 'steel_brushed', sides=16)
+        x = side * (panel_w / 2 - 0.03)
+        for z in (SIGN_LOW + 0.03, SIGN_LOW + panel_h - 0.03):
+            sign.tube([(x, -PANEL_THICKNESS / 2 - 0.005, z), (x, WALL_GAP, z)], 0.007, 'steel_brushed', sides=20)
+            sign.tube([(x, -PANEL_THICKNESS / 2 - 0.008, z), (x, -PANEL_THICKNESS / 2 - 0.004, z)], 0.0095, 'steel_brushed', sides=24)
     start = path[0]
-    post_x = -panel_w / 2 + 0.045
-    cable = smooth_path([start, (start.x - 0.02, 0.0, start.z - 0.06), (post_x, 0.03, SIGN_LOW - 0.15), (post_x, 0.03, 0.4), (post_x, 0.035, 0.12), (post_x - 0.005, 0.06, 0.03), (post_x - 0.03, 0.14, 0.018)], steps=6)
+    drop_x = -panel_w / 2 + 0.06
+    cable = smooth_path([start, (start.x - 0.015, -0.006, start.z - 0.05), (drop_x, 0.006, SIGN_LOW - 0.02), (drop_x, WALL_GAP - 0.004, SIGN_LOW - 0.12), (drop_x, WALL_GAP - 0.004, 0.06), (drop_x, WALL_GAP - 0.004, 0.0)], steps=6)
     sign.tube(cable, 0.003, 'rubber_black', sides=10)
+    sign.rounded_box((drop_x, WALL_GAP - 0.006, SIGN_LOW - 0.2), (0.016, 0.012, 0.045), 'plastic_matte_black', radius=0.004, segments=3)
     return [sign.finish(collection)]
