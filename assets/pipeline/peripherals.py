@@ -51,7 +51,10 @@ def build_keyboard(collection):
     ], corner=8)
     plate_w = BOARD_UNITS * UNIT + 0.002
     plate_d = len(KEY_ROWS) * UNIT + 0.002
-    board.rounded_box((0.0, 0.0, CASE_HEIGHT + 0.0002), (plate_w, plate_d, 0.0006), 'plastic_matte_black', radius=0.0002, segments=1)
+    board.rounded_box((0.0, 0.0, CASE_HEIGHT + 0.0002), (plate_w, plate_d, 0.0006), 'key_glow', radius=0.0002, segments=1)
+    board.rounded_box((-0.09, BOARD_DEPTH / 2 - 0.001, 0.012), (0.012, 0.004, 0.0048), 'plastic_matte_black', radius=0.0015, segments=2)
+    for side in (-1, 1):
+        board.rounded_box((side * (BOARD_WIDTH / 2 - 0.0004), 0.0, 0.0105), (0.0012, BOARD_DEPTH - 0.04, 0.003), 'keycap_grey', radius=0.0004, segments=1)
     stem = CASE_HEIGHT + 0.0035
     back = len(KEY_ROWS) * UNIT / 2
     for row, keys in enumerate(KEY_ROWS):
@@ -126,15 +129,18 @@ def build_mouse(collection):
         (0.0105, 0.0036, 'rubber_black'),
         (0.004, 0.0036, 'rubber_black'),
     ], segments=32)
-    for step in range(10):
-        t = 0.8 + 0.19 * step / 9
-        y = -MOUSE_LENGTH / 2 + MOUSE_LENGTH * t
-        mouse.rounded_box((0.0, y, MOUSE_LIFT +smooth_table(MOUSE_HEIGHT, t) - 0.0002), (0.0012, 0.0036, 0.0012), 'plastic_matte_black', radius=0.0003, segments=1)
+    seam = Vector((0.0, 0.0, 0.0003))
+    centre = [mouse_ring(0.86 + 0.13 * step / 8)[6] + seam for step in range(9)]
+    mouse.tube(centre, 0.0006, 'plastic_matte_black', sides=6)
+    mouse.tube([point + seam for point in mouse_ring(0.5)[1:12]], 0.0006, 'plastic_matte_black', sides=6)
+    for column in (2, 10):
+        mouse.tube([mouse_ring(0.5 + 0.49 * step / 14)[column] + seam for step in range(15)], 0.0006, 'plastic_matte_black', sides=6)
+    mouse.tube([point + seam for point in mouse_ring(0.1)[4:9]], 0.0014, 'led_pink', sides=8)
     for index, t in enumerate((0.42, 0.58)):
         y = -MOUSE_LENGTH / 2 + MOUSE_LENGTH * t
         half = smooth_table(MOUSE_WIDTH, t) / 2
         mouse.rounded_box((-half + 0.0012, y, 0.019), (0.004, 0.017, 0.0065), 'keycap_grey', radius=0.0018, segments=3)
-    mouse.rounded_box((0.0, -MOUSE_LENGTH / 2 + MOUSE_LENGTH * 0.6, MOUSE_LIFT +smooth_table(MOUSE_HEIGHT, 0.6) - 0.0004), (0.006, 0.01, 0.0016), 'plastic_matte_black', radius=0.0006, segments=2)
+    mouse.rounded_box((0.0, -MOUSE_LENGTH / 2 + MOUSE_LENGTH * 0.6, MOUSE_LIFT + smooth_table(MOUSE_HEIGHT, 0.6) - 0.0004), (0.006, 0.01, 0.0016), 'plastic_matte_black', radius=0.0006, segments=2)
     return [mouse.finish(collection)]
 
 
