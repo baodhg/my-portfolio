@@ -296,6 +296,8 @@ class Part:
         for face in self.bm.faces:
             face.material_index = face[self.slot_layer]
         self.bm.faces.layers.int.remove(self.slot_layer)
+        for layer in [layer for layer in self.bm.loops.layers.uv.values() if layer.name != 'base']:
+            self.bm.loops.layers.uv.remove(layer)
         bmesh.ops.recalc_face_normals(self.bm, faces=list(self.bm.faces))
         if facing is not None:
             viewpoint = Vector(facing)

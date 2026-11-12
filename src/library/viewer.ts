@@ -27,7 +27,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 import type { Mode } from '../scene/manifest.ts';
 import { smoothstep, stepToward } from '../scene/transition.ts';
-import { cycleHue, hueToRgb, keyAmounts, typingStrokes } from './animation.ts';
+import { clearGlass, createRig } from './rig.ts';
+import type { Rig } from './rig.ts';
 
 export interface LibraryItem {
   id: string;
@@ -42,33 +43,8 @@ export interface Viewer {
   mode(): Mode;
 }
 
-interface Light {
-  material: MeshStandardMaterial;
-  offset: number;
-  day: number;
-  night: number;
-}
-
-interface Key {
-  node: Object3D;
-  rest: Vector3;
-  label: string;
-  legend: Light | null;
-}
-
 const LIBRARY_BASE = `${import.meta.env.BASE_URL}library/`;
-const RGB_MATERIALS = new Set(['led_pink', 'led_cyan', 'key_glow', 'legend_lit', 'legend_ink']);
-const NIGHT_LEGEND = 1.5;
-const LED_INTENSITY = 1.3;
-const RGB_PERIOD = 7;
-const KEY_WAVE = 0.9;
-const KEY_TRAVEL = 0.0024;
-const KEY_TILT = (5 * Math.PI) / 180;
-const PRESS_DIRECTION = new Vector3(0, -Math.cos(KEY_TILT), -Math.sin(KEY_TILT));
-const PRESS_FLASH = 2.5;
-const FAN_TURNS_PER_SECOND = 2.2;
-const TYPING = typingStrokes('baodhg builds in code ', 0.15);
-const TYPING_LOOP = TYPING.length * 0.15 + 1.4;
+const MISSING = 'Library models are missing. Run "npm run library" to export them.';
 const TRANSITION_SECONDS = 1.2;
 const DAY = { background: new Color('#d3d4d8'), environment: 0.45, sun: 1.5, bloom: 0, threshold: 1 };
 const NIGHT = { background: new Color('#08090c'), environment: 0.04, sun: 0.03, bloom: 0.2, threshold: 1 };
@@ -77,17 +53,12 @@ const mix = (from: number, to: number, amount: number): number => from + (to - f
 
 export async function loadLibrary(): Promise<LibraryItem[]> {
   const response = await fetch(`${LIBRARY_BASE}index.json`, { cache: 'no-cache' });
-  if (!response.ok) throw new Error('Library models are missing. Run "npm run library" to export them.');
+  if (!response.ok) throw new Error(MISSING);
   try {
     return (await response.json()) as LibraryItem[];
   } catch {
-    throw new Error('Library models are missing. Run "npm run library" to export them.');
+    throw new Error(MISSING);
   }
-}
-
-function asLight(material: MeshStandardMaterial, offset: number): Light {
-  const day = Math.min(material.emissiveIntensity, LED_INTENSITY);
-  return { material, offset, day, night: material.name === 'legend_ink' ? NIGHT_LEGEND : day };
 }
 
 export function createViewer(canvas: HTMLCanvasElement): Viewer {
@@ -133,11 +104,8 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
   composer.addPass(new OutputPass());
 
   let model: Object3D | null = null;
-  let lights: Light[] = [];
-  let keys: Key[] = [];
-  let rotors: Object3D[] = [];
+  let rig: Rig | null = null;
   let radius = 1;
-  let glowing = false;
   let request = 0;
 
   function clear(): void {
@@ -150,48 +118,15 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
       for (const material of materials) if (material instanceof MeshStandardMaterial) material.dispose();
     });
     model = null;
-    lights = [];
-    keys = [];
-    rotors = [];
+    rig = null;
   }
 
   function prepare(root: Object3D): void {
-    const shared = new Map<string, Light>();
     root.traverse((node) => {
-      if (node.name.startsWith('pc_case_rotor_')) rotors.push(node);
       if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
-      const material = node.material;
-      node.castShadow = material.name !== 'glass_clear';
       node.receiveShadow = true;
-      if (material.name === 'glass_clear') {
-        const glass = material.clone();
-        glass.transparent = true;
-        glass.opacity = 0.08;
-        glass.roughness = 0.04;
-        glass.depthWrite = false;
-        node.material = glass;
-        return;
-      }
-      if (!RGB_MATERIALS.has(material.name) || typeof node.parent?.userData.key === 'string') return;
-      if (!shared.has(material.uuid)) shared.set(material.uuid, asLight(material, shared.size * 0.21));
-    });
-    lights = [...shared.values()];
-    const bounds = new Box3().setFromObject(root);
-    const width = Math.max(bounds.max.x - bounds.min.x, 1e-6);
-    root.traverse((node) => {
-      const label: unknown = node.userData.key;
-      if (typeof label !== 'string') return;
-      let legend: Light | null = null;
-      for (const child of node.children) {
-        if (child instanceof Mesh && child.material instanceof MeshStandardMaterial && child.material.name.startsWith('legend')) {
-          const own = child.material.clone();
-          own.name = child.material.name;
-          child.material = own;
-          const centre = new Box3().setFromObject(child).getCenter(new Vector3());
-          legend = asLight(own, ((centre.x - bounds.min.x) / width) * KEY_WAVE);
-        }
-      }
-      keys.push({ node, rest: node.position.clone(), label, legend });
+      node.castShadow = node.material.name !== 'glass_clear';
+      if (node.material.name === 'glass_clear') node.material = clearGlass(node.material);
     });
   }
 
@@ -240,7 +175,6 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
   let mode: Mode = 'day';
   let progress = 0;
   let last = performance.now();
-  const colour = new Color();
   renderer.setAnimationLoop((now) => {
     const delta = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -251,27 +185,14 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
     scene.environmentIntensity = mix(DAY.environment, NIGHT.environment, night);
     sun.intensity = mix(DAY.sun, NIGHT.sun, night);
     bloom.strength = mix(DAY.bloom, NIGHT.bloom, night);
-    bloom.enabled = bloom.strength > 0.01;
     bloom.threshold = mix(DAY.threshold, NIGHT.threshold, night);
-
-    for (const light of lights) {
-      light.material.emissive.setRGB(...hueToRgb(cycleHue(seconds, light.offset, RGB_PERIOD)));
-      light.material.emissiveIntensity = mix(light.day, light.night, night);
+    bloom.enabled = bloom.strength > 0.01;
+    spill.intensity = 0;
+    if (rig) {
+      rig.update(seconds, delta, night);
+      spill.color.setRGB(...rig.hue(seconds));
+      spill.intensity = rig.glowing ? night * 0.3 * radius * radius : 0;
     }
-    const amounts = keyAmounts(TYPING, TYPING_LOOP, seconds);
-    for (const key of keys) {
-      const amount = amounts.get(key.label) ?? 0;
-      key.node.position.copy(key.rest).addScaledVector(PRESS_DIRECTION, KEY_TRAVEL * amount);
-      if (!key.legend) continue;
-      key.legend.material.emissive.setRGB(...hueToRgb(cycleHue(seconds, key.legend.offset, RGB_PERIOD)));
-      key.legend.material.emissiveIntensity = mix(key.legend.day, key.legend.night, night) * (1 + PRESS_FLASH * amount);
-    }
-    rotors.forEach((rotor, index) => {
-      rotor.rotation.y += delta * Math.PI * 2 * FAN_TURNS_PER_SECOND * (index % 2 === 0 ? 1 : -1.12);
-    });
-    spill.color.copy(colour.setRGB(...hueToRgb(cycleHue(seconds, 0, RGB_PERIOD))));
-    spill.intensity = glowing ? night * 0.3 * radius * radius : 0;
-
     controls.update();
     composer.render(delta);
   });
@@ -286,8 +207,8 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
       scene.add(model);
       model.updateMatrixWorld(true);
       prepare(model);
+      rig = createRig(model);
       frame(model);
-      glowing = lights.length > 0 || keys.length > 0;
     },
     setMode(next) {
       mode = next;

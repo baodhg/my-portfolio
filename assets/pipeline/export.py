@@ -8,20 +8,22 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bake
+import materials
 import scene_setup
 import studio
 
 MODES = ['day', 'night']
 SAMPLES = int(os.environ.get('BAKE_SAMPLES', '128'))
+GROUP_SIZES = {'furniture': 2048, 'devices': 2048, 'keyboard': 512}
 PREVIEW_SIZE = 128
 PREVIEW_SAMPLES = 8
 
 
 def atlases_of(built):
-    return [
-        {'name': 'backdrop', 'objects': [built['backdrop']], 'size': 2048, 'unwrap': 'polar'},
-        {'name': 'furniture', 'objects': built['furniture'], 'size': 1024, 'unwrap': 'tiles'},
-    ]
+    atlases = [{'name': 'backdrop', 'objects': [built['backdrop']], 'size': 1024, 'unwrap': 'polar'}]
+    for name, objects in built['groups'].items():
+        atlases.append({'name': name, 'objects': objects, 'size': GROUP_SIZES[name], 'unwrap': 'tiles'})
+    return atlases
 
 
 def three_position(vector):
@@ -38,6 +40,7 @@ def file_digest(paths):
 
 def build_assets(out_dir, preview=False):
     os.makedirs(out_dir, exist_ok=True)
+    materials.DETAIL = False
     built = scene_setup.build_scene()
     scene = built['scene']
     atlases = atlases_of(built)
@@ -81,6 +84,7 @@ def build_assets(out_dir, preview=False):
         export_texcoords=True,
         export_normals=True,
         export_materials='EXPORT',
+        export_extras=True,
         export_cameras=False,
         export_lights=False,
         export_animations=False,

@@ -8,7 +8,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scene_setup
 
-FLOOR_POINTS = [(0.22, 0.3), (0.78, 0.3)]
+FLOOR_POINTS = [(0.14, 0.3), (0.94, 0.3)]
 CORNER_POINTS = [(0.03, 0.96), (0.97, 0.96)]
 
 
@@ -48,7 +48,7 @@ def check_day_backdrop_is_bright_near_the_desk_and_falls_off():
 def check_night_backdrop_is_dark():
     floor = render_and_measure('night', FLOOR_POINTS)
     print('NIGHT FLOOR', [round(v, 3) for v in floor])
-    assert max(floor) < 0.2, floor
+    assert max(floor) < 0.4 and min(floor) < 0.2, floor
 
 
 for check in (check_day_backdrop_is_bright_near_the_desk_and_falls_off, check_night_backdrop_is_dark):

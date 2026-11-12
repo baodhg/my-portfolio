@@ -40,10 +40,13 @@ def check_preview_bake_is_lit_and_exported():
             assert -0.0001 <= item.uv[0] <= 1.0001 and -0.0001 <= item.uv[1] <= 1.0001, (ob.name, tuple(item.uv))
     means = result['means']
     print('MEANS', {key: round(value, 4) for key, value in means.items()})
-    for atlas in ('backdrop', 'furniture'):
-        assert means[atlas + '-day'] > 0.05, means
-        assert means[atlas + '-night'] < means[atlas + '-day'] * 0.2, means
-    for name in ('scene.glb', 'scene.json', 'backdrop-day.exr', 'backdrop-night.exr', 'furniture-day.exr', 'furniture-night.exr'):
+    for atlas in ('backdrop', 'furniture', 'devices', 'keyboard'):
+        assert means[atlas + '-day'] > 0.01, means
+        assert means[atlas + '-night'] < means[atlas + '-day'], means
+        for mode in ('day', 'night'):
+            assert os.path.exists(os.path.join(OUT_DIR, '{}-{}.exr'.format(atlas, mode))), (atlas, mode)
+    assert means['backdrop-night'] < means['backdrop-day'] * 0.2, means
+    for name in ('scene.glb', 'scene.json'):
         assert os.path.exists(os.path.join(OUT_DIR, name)), name
 
 

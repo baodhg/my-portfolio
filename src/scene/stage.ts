@@ -17,6 +17,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+import { clearGlass, createRig } from '../library/rig.ts';
 import { frameFor } from './framing.ts';
 import { applyBakedLighting } from './lightmapMaterial.ts';
 import type { NightMixUniform } from './lightmapMaterial.ts';
@@ -32,6 +33,7 @@ const NIGHT_ENVIRONMENT = 0.02;
 const ORBIT_AZIMUTH = Math.PI / 5;
 const ORBIT_POLAR_UP = 0.3;
 const ORBIT_POLAR_DOWN = 0.12;
+const MAX_EMISSIVE = 2.5;
 
 type LightmapPair = Record<Mode, Texture>;
 
@@ -91,8 +93,13 @@ function bakedCopy(
   const key = `${material.uuid}:${maps.day.uuid}`;
   let copy = copies.get(key);
   if (!copy) {
-    copy = material.clone();
-    applyBakedLighting(copy, maps.day, maps.night, nightMix);
+    if (material.name === 'glass_clear') {
+      copy = clearGlass(material);
+    } else {
+      copy = material.clone();
+      copy.emissiveIntensity = Math.min(copy.emissiveIntensity, MAX_EMISSIVE);
+      applyBakedLighting(copy, maps.day, maps.night, nightMix);
+    }
     copies.set(key, copy);
   }
   return copy;
@@ -149,6 +156,13 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
       : bakedCopy(current, maps, nightMix, copies);
   });
   scene.add(gltf.scene);
+  gltf.scene.updateMatrixWorld(true);
+  const rig = createRig(gltf.scene, (mesh, material) => {
+    const maps = lightmapsFor(mesh, lightmaps);
+    const own = material.clone();
+    applyBakedLighting(own, maps.day, maps.night, nightMix);
+    return own;
+  });
 
   const viewDirection = home.clone().sub(target).normalize();
   function resize(): void {
@@ -183,6 +197,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     nightMix.value = eased;
     background.copy(DAY_BACKGROUND).lerp(NIGHT_BACKGROUND, eased);
     scene.environmentIntensity = DAY_ENVIRONMENT + (NIGHT_ENVIRONMENT - DAY_ENVIRONMENT) * eased;
+    rig.update(now / 1000, delta, eased);
     controls.update();
     renderer.render(scene, camera);
   });

@@ -75,8 +75,8 @@ def add_speaker(part, x, powered):
     part.rounded_box((x, -depth / 2 + 0.03, 0.02), (width - 0.04, 0.014, 0.026), 'rubber_black', radius=0.005, segments=3)
 
 
-def build_speakers(collection):
+def build_speakers(collection, spacing=SPACING):
     speakers = Part('speakers')
-    add_speaker(speakers, -SPACING / 2, True)
-    add_speaker(speakers, SPACING / 2, False)
+    add_speaker(speakers, -spacing / 2, True)
+    add_speaker(speakers, spacing / 2, False)
     return [speakers.finish(collection)]

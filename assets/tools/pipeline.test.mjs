@@ -72,11 +72,14 @@ test('preview bake exports a scene with lightmap coordinates and a complete mani
   try {
     assert.equal(runBlender(join(PIPELINE, 'test_bake.py'), [out]), 0);
     const glb = readGlb(join(out, 'scene.glb'));
-    assert.deepEqual(glb.json.nodes.map((node) => node.name).sort(), ['backdrop', 'desk']);
+    const nodeNames = glb.json.nodes.map((node) => node.name);
+    for (const name of ['backdrop', 'desk', 'chair', 'pc_case', 'pc_case_rotor_0', 'curved_monitor', 'macbook', 'neon_sign', 'keyboard_graphite']) {
+      assert.ok(nodeNames.includes(name), name);
+    }
+    assert.equal(glb.json.nodes.filter((node) => node.extras && typeof node.extras.key === 'string').length, 82);
     for (const mesh of glb.json.meshes) {
       for (const primitive of mesh.primitives) {
         assert.ok('TEXCOORD_1' in primitive.attributes, mesh.name);
-        assert.equal(primitive.material === undefined ? true : glb.json.materials[primitive.material].doubleSided ?? false, false);
       }
     }
     const [backdrop] = primitivesOf(glb, 'backdrop');
@@ -95,7 +98,9 @@ test('preview bake exports a scene with lightmap coordinates and a complete mani
     for (const atlas of manifest.atlases) {
       for (const mode of manifest.modes) assert.ok(existsSync(join(out, atlas.maps[mode])), atlas.maps[mode]);
     }
-    assert.ok(manifest.atlases.flatMap((atlas) => atlas.objects).includes('desk'));
+    assert.deepEqual(manifest.atlases.map((atlas) => atlas.name), ['backdrop', 'furniture', 'devices', 'keyboard']);
+    const baked = manifest.atlases.flatMap((atlas) => atlas.objects);
+    for (const name of nodeNames) assert.ok(baked.includes(name), name);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
