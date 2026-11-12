@@ -215,7 +215,7 @@ def build_microphone(collection):
     mic.tube([(0.0, 0.0, 0.014), (0.0, 0.0, 0.16)], 0.014, metal, sides=32)
     shoulder = Vector((0.0, 0.0, 0.14))
     elbow = Vector((-0.02, -0.2, 0.66))
-    wrist = Vector((-0.36, -0.34, 0.34))
+    wrist = Vector((-0.3, -0.34, 0.34))
     for joint, radius in ((shoulder, 0.022), (elbow, 0.019), (wrist, 0.016)):
         mic.tube([joint - Vector((0, 0, 0.022)), joint + Vector((0, 0, 0.022))], radius, 'plastic_matte_black', sides=32)
     mic.beam(shoulder, elbow, 0.03, 0.024, metal, radius=0.007)
