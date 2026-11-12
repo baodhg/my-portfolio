@@ -13,6 +13,26 @@ const DOWN = new Vector3(0, -1, 0);
 const SEARCH_STEP = 0.1;
 const SEARCH_REACH = 1.6;
 
+function isKey(node: Object3D): boolean {
+  for (let current: Object3D | null = node; current; current = current.parent) {
+    if (typeof current.userData.key === 'string') return true;
+  }
+  return false;
+}
+
+export function keyTops(keys: Object3D[]): Record<string, Spot> {
+  const tops: Record<string, Spot> = {};
+  const box = new Box3();
+  const centre = new Vector3();
+  for (const key of keys) {
+    const label: unknown = key.userData.key;
+    if (typeof label !== 'string') continue;
+    box.setFromObject(key).getCenter(centre);
+    tops[label] = { x: centre.x, y: box.max.y, z: centre.z };
+  }
+  return tops;
+}
+
 export function createTerrain(root: Object3D): Terrain {
   root.updateMatrixWorld(true);
   const solid = root.clone(true);
@@ -42,7 +62,7 @@ export function createTerrain(root: Object3D): Terrain {
         if (top === -Infinity && y <= BARRIER_LIMIT) top = y;
         const facing = hit.face ? normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).y : 0;
         if (facing > 0.5 && y <= WALK_MAX && inside === 0 && above - y >= HEADROOM) {
-          ground = y;
+          if (!isKey(hit.object)) ground = y;
           break;
         }
         if (facing > 0.3) inside += 1;

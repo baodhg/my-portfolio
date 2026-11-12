@@ -2,10 +2,10 @@ import { CanvasTexture, CircleGeometry, Group, Mesh, MeshBasicMaterial, MeshStan
 import type { Object3D } from 'three';
 
 import { createBrain } from './mascot.ts';
-import type { Attention, BrainOptions, Terrain } from './mascot.ts';
+import type { Attention, BrainOptions, Pose, Terrain } from './mascot.ts';
 
 export interface Mascot {
-  update(deltaSeconds: number, night: number, attention: Attention): void;
+  update(deltaSeconds: number, night: number, attention: Attention, sink?: number): Pose;
 }
 
 export interface MascotOptions extends BrainOptions {
@@ -21,6 +21,9 @@ const SHADOW_RADIUS = 0.05;
 const SHADOW_OPACITY = 0.38;
 const SHADOW_FADE_HEIGHT = 0.12;
 const SHOWCASE_RADIUS = 0.13;
+const GATHER_RATE = 1 / 0.12;
+const GATHERED_SPREAD = 0.2;
+const GATHERED_DEPTH = 0.5;
 
 export const SHOWCASE_FLOOR: Terrain = {
   probe: (x, z) => (Math.hypot(x, z) <= SHOWCASE_RADIUS ? { ground: 0, top: 0 } : { ground: null, top: -1 }),
@@ -65,11 +68,14 @@ export function createMascot(root: Object3D, options: MascotOptions): Mascot | n
   const shadow = options.contactShadow ? softDisc() : null;
   if (shadow) root.add(shadow);
   const brain = createBrain(options);
+  const stance = legs.map((leg) => leg.position.x);
+  let gather = 0;
 
   return {
-    update(deltaSeconds, night, attention) {
+    update(deltaSeconds, night, attention, sink = 0) {
       const pose = brain.step(deltaSeconds, attention);
-      mover.position.set(pose.x, pose.y, pose.z);
+      mover.position.set(pose.x, pose.y - sink, pose.z);
+      gather += Math.sign(pose.gather - gather) * Math.min(Math.abs(pose.gather - gather), GATHER_RATE * deltaSeconds);
       mover.rotation.y = pose.yaw;
       tilt.rotation.x = pose.pitch;
       const spread = 1 / Math.sqrt(pose.squash);
@@ -82,6 +88,8 @@ export function createMascot(root: Object3D, options: MascotOptions): Mascot | n
       }
       legs.forEach((leg, index) => {
         leg.rotation.x = pose.stride * LEG_SWING * (index % 2 === 0 ? 1 : -1);
+        leg.position.x = (stance[index] ?? 0) * (1 - gather * (1 - GATHERED_SPREAD));
+        leg.scale.z = 1 - gather * (1 - GATHERED_DEPTH);
       });
       for (const arm of arms) {
         const side = arm.name.endsWith('_l') ? -1 : 1;
@@ -89,6 +97,7 @@ export function createMascot(root: Object3D, options: MascotOptions): Mascot | n
         arm.rotation.z = Math.max(0, pose.arms) * ARM_RAISE * side;
       }
       for (const eye of eyes) eye.visible = eye.userData.face === pose.face;
+      return pose;
     },
   };
 }

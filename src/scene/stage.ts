@@ -27,7 +27,10 @@ import { frameFor } from './framing.ts';
 import { applyBakedLighting } from './lightmapMaterial.ts';
 import type { NightMixUniform } from './lightmapMaterial.ts';
 import { assetUrl, loadManifest } from './manifest.ts';
-import { besideKeyboard, centreOf, createTerrain, findStart } from './terrain.ts';
+import { createTerminal } from './terminal.ts';
+import type { Terminal } from './terminal.ts';
+import { besideKeyboard, centreOf, createTerrain, findStart, keyTops } from './terrain.ts';
+import { SESSIONS, responseSeconds } from './transcript.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
 
@@ -43,6 +46,7 @@ const MAX_EMISSIVE = 2.5;
 const POINTER_IDLE_MS = 3000;
 const POINTER_SAMPLE_MS = 90;
 const MASCOT_ROAM = 0.9;
+const TYPING_IDLE_SECONDS = 7;
 const MASCOT_MODEL = `${import.meta.env.BASE_URL}library/mascot.glb`;
 
 type LightmapPair = Record<Mode, Texture>;
@@ -115,7 +119,7 @@ function bakedCopy(
   return copy;
 }
 
-async function loadMascot(scene: Scene, room: Object3D, focus: Vector3): Promise<Mascot | null> {
+async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal: Terminal | null): Promise<Mascot | null> {
   const keys: Object3D[] = [];
   const seats: Object3D[] = [];
   room.traverse((node) => {
@@ -127,10 +131,13 @@ async function loadMascot(scene: Scene, room: Object3D, focus: Vector3): Promise
   const start = findStart(terrain, watchSpots, { x: focus.x, z: focus.z });
   const seat = centreOf(seats);
   if (!start) return null;
+  const typing = terminal
+    ? { keys: keyTops(keys), lines: SESSIONS.map((session) => session.prompt), screen: terminal.place, watchSeconds: responseSeconds(SESSIONS) + 1, idleSeconds: TYPING_IDLE_SECONDS }
+    : undefined;
   try {
     const gltf = await new GLTFLoader().loadAsync(MASCOT_MODEL);
     scene.add(gltf.scene);
-    return createMascot(gltf.scene, { terrain, start, roamRadius: MASCOT_ROAM, watchSpots, perches: seat ? [seat] : [], contactShadow: true });
+    return createMascot(gltf.scene, { terrain, start, roamRadius: MASCOT_ROAM, watchSpots, perches: seat ? [seat] : [], typing, contactShadow: true });
   } catch {
     return null;
   }
@@ -195,7 +202,11 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     return own;
   });
 
-  const mascot = await loadMascot(scene, gltf.scene, target);
+  const terminal = createTerminal(gltf.scene);
+  const mascot = await loadMascot(scene, gltf.scene, target, terminal);
+  const heldKeys = new Map<string, number>();
+  let pressing: string | null = null;
+  if (mascot) rig.press(heldKeys);
   const pointer = new Vector2();
   const pointerRay = new Raycaster();
   let pointerMovedAt = -Infinity;
@@ -262,7 +273,11 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     rig.update(now / 1000, delta, eased);
     if (mascot) {
       noticePointer(now);
-      mascot.update(delta, eased, attention);
+      pressing = mascot.update(delta, eased, attention, rig.keyDepth(pressing)).pressing;
+      heldKeys.clear();
+      if (pressing) heldKeys.set(pressing, 1);
+      terminal?.hold(pressing);
+      terminal?.update(delta);
     }
     controls.update();
     renderer.render(scene, camera);

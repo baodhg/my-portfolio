@@ -7,6 +7,8 @@ import type { Rgb } from './animation.ts';
 export interface Rig {
   update(seconds: number, deltaSeconds: number, night: number): void;
   hue(seconds: number): Rgb;
+  press(held: ReadonlyMap<string, number> | null): void;
+  keyDepth(label: string | null): number;
   glowing: boolean;
 }
 
@@ -39,6 +41,8 @@ const FAN_TURNS_PER_SECOND = 2.2;
 const STROKE_SECONDS = 0.15;
 const TYPING = typingStrokes('baodhg builds in code ', STROKE_SECONDS);
 const TYPING_LOOP = TYPING.length * STROKE_SECONDS + 1.4;
+const PRESS_DOWN_RATE = 1 / 0.04;
+const PRESS_UP_RATE = 1 / 0.11;
 
 const mix = (from: number, to: number, amount: number): number => from + (to - from) * amount;
 
@@ -87,17 +91,31 @@ export function createRig(root: Object3D, ownMaterial: OwnMaterial = cloneOf): R
     keys.push({ node, rest: node.position.clone(), label, legend });
   });
 
+  let held: ReadonlyMap<string, number> | null = null;
+  const depths = new Map<string, number>();
+
   return {
     glowing: lights.length > 0 || keys.length > 0,
+    press(next) {
+      held = next;
+    },
+    keyDepth: (label) => (label === null ? 0 : (depths.get(label) ?? 0) * KEY_TRAVEL),
     hue: (seconds) => hueToRgb(cycleHue(seconds, 0, RGB_PERIOD)),
     update(seconds, deltaSeconds, night) {
       for (const light of lights) {
         light.material.emissive.setRGB(...hueToRgb(cycleHue(seconds, light.offset, RGB_PERIOD)));
         light.material.emissiveIntensity = mix(light.day, light.night, night);
       }
-      const amounts = keyAmounts(TYPING, TYPING_LOOP, seconds);
+      const typed = held ? null : keyAmounts(TYPING, TYPING_LOOP, seconds);
       for (const key of keys) {
-        const amount = amounts.get(key.label) ?? 0;
+        let amount = typed?.get(key.label) ?? 0;
+        if (held) {
+          const before = depths.get(key.label) ?? 0;
+          const wanted = held.get(key.label) ?? 0;
+          const rate = wanted > before ? PRESS_DOWN_RATE : PRESS_UP_RATE;
+          amount = before + Math.sign(wanted - before) * Math.min(Math.abs(wanted - before), rate * deltaSeconds);
+          depths.set(key.label, amount);
+        }
         key.node.position.copy(key.rest).addScaledVector(PRESS_DIRECTION, KEY_TRAVEL * amount);
         if (!key.legend) continue;
         key.legend.material.emissive.setRGB(...hueToRgb(cycleHue(seconds, key.legend.offset, RGB_PERIOD)));
