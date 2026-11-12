@@ -5,10 +5,11 @@ from mathutils import Matrix
 from kit import Part, smooth_path
 
 BOOKS = [
-    {'size': (0.24, 0.17, 0.03), 'cover': 'cover_navy', 'turn': 0.0, 'shift': (0.0, 0.0)},
-    {'size': (0.215, 0.152, 0.024), 'cover': 'cover_rust', 'turn': math.radians(7), 'shift': (-0.004, 0.006)},
-    {'size': (0.19, 0.135, 0.018), 'cover': 'cover_sand', 'turn': math.radians(-5), 'shift': (0.006, -0.004)},
+    {'size': (0.24, 0.17, 0.03), 'cover': 'cover_navy', 'turn': 0.0, 'shift': (0.0, 0.0), 'title': 'LIGHT & SHADOW', 'author': 'a field guide', 'ink': 'legend_white'},
+    {'size': (0.215, 0.152, 0.024), 'cover': 'cover_rust', 'turn': math.radians(7), 'shift': (-0.004, 0.006), 'title': 'TYPOGRAPHY', 'author': 'notes and rules', 'ink': 'legend_white'},
+    {'size': (0.19, 0.135, 0.018), 'cover': 'cover_sand', 'turn': math.radians(-5), 'shift': (0.006, -0.004), 'title': 'BUILT IN CODE', 'author': 'baodhg', 'ink': 'legend_dark'},
 ]
+SPINE = Matrix(((0.0, 0.0, -1.0, 0.0), (-1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
 BOARD = 0.0022
 MUG_RADIUS = 0.041
 MUG_HEIGHT = 0.095
@@ -23,6 +24,9 @@ def add_book(part, book, low):
         part.rounded_box((0.0, 0.0, z), (width, depth, BOARD), book['cover'], radius=0.001, segments=2)
     part.rounded_box((-width / 2 + BOARD / 2, 0.0, height / 2), (BOARD, depth, height), book['cover'], radius=0.001, segments=2)
     part.rounded_box((0.002, 0.0, height / 2), (width - 0.008, depth - 0.008, height - 2 * BOARD), 'paper', radius=0.0008, segments=1)
+    part.text(book['title'], Matrix.Translation((0.0, 0.012, height + 0.0002)), 0.013, book['ink'])
+    part.text(book['author'], Matrix.Translation((0.0, -0.014, height + 0.0002)), 0.006, book['ink'])
+    part.text(book['title'], Matrix.Translation((-width / 2 - 0.0002, 0.0, height / 2)) @ SPINE, min(0.011, height * 0.42), book['ink'])
     part.transform_since(mark, Matrix.Translation((book['shift'][0], book['shift'][1], low)) @ Matrix.Rotation(book['turn'], 4, 'Z'))
 
 

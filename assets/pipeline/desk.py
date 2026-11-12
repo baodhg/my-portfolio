@@ -52,4 +52,19 @@ def build_desk(collection):
     desk.rounded_box((0.0, 0.09, bracket_low + BRACKET_HEIGHT / 2), (2 * LEG_X - 0.05, 0.06, BRACKET_HEIGHT), FRAME_MATERIAL, radius=0.003, segments=2)
     desk.rounded_box((0.22, 0.17, top_low - 0.018), (0.26, 0.1, 0.036), 'plastic_matte_black', radius=0.004, segments=3)
     desk.rounded_box((0.56, -TOP_DEPTH / 2 + 0.032, top_low - 0.011), (0.15, 0.06, 0.022), 'plastic_matte_black', radius=0.004, segments=3)
+    keypad_front = -TOP_DEPTH / 2 + 0.0025
+    desk.rounded_box((0.515, keypad_front, top_low - 0.011), (0.03, 0.0012, 0.009), 'led_cyan', radius=0.0004, segments=1)
+    for index in range(4):
+        desk.rounded_box((0.548 + index * 0.02, keypad_front, top_low - 0.011), (0.012, 0.0016, 0.009), 'keycap_grey', radius=0.0006, segments=2)
+    for x in (-0.5, 0.5):
+        desk.revolve((x, TOP_DEPTH / 2 - 0.085, HEIGHT), 'z', [
+            (0.001, 0.0004, 'plastic_matte_black'),
+            (0.024, 0.0004, 'plastic_matte_black'),
+            (0.031, 0.0, 'plastic_matte_black'),
+        ], segments=40)
+        desk.revolve((x + 0.008, TOP_DEPTH / 2 - 0.085, HEIGHT), 'z', [
+            (0.001, 0.0006, 'rubber_black'),
+            (0.011, 0.0006, 'rubber_black'),
+            (0.011, 0.0004, 'rubber_black'),
+        ], segments=24)
     return [desk.finish(collection)]

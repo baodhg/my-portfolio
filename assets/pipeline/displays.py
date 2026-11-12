@@ -118,6 +118,12 @@ def build_curved_monitor(collection):
     monitor.rounded_box((0.0, back + 0.014, CURVED_CENTRE_Z), (0.38, 0.03, 0.23), 'plastic_matte_black', radius=0.012, segments=4)
     monitor.rounded_box((0.0, back - 0.004, CURVED_CENTRE_Z - CURVED_HEIGHT / 2 + 0.012), (0.05, 0.004, 0.004), 'aluminium_silver', radius=0.0015, segments=2)
     add_monitor_arm(monitor, Vector((0.0, back + 0.029, CURVED_CENTRE_Z)), ARM_POLE_Y)
+    top = CURVED_CENTRE_Z + CURVED_HEIGHT / 2
+    monitor.tube([(-0.23, -0.03, top + 0.02), (0.23, -0.03, top + 0.02)], 0.011, 'steel_painted_black', sides=28)
+    monitor.rounded_box((0.0, -0.034, top + 0.0098), (0.42, 0.008, 0.002), 'lamp_warm', radius=0.0008, segments=1)
+    monitor.rounded_box((0.0, 0.0, top + 0.011), (0.05, 0.05, 0.022), 'plastic_matte_black', radius=0.006, segments=3)
+    monitor.rounded_box((0.0, 0.034, top - 0.012), (0.04, 0.03, 0.05), 'plastic_matte_black', radius=0.008, segments=3)
+    monitor.rounded_box((CURVED_ARC / 2 - 0.05, -0.0565, CURVED_CENTRE_Z - CURVED_HEIGHT / 2 + 0.005), (0.006, 0.0006, 0.0014), 'led_cyan', radius=0.0002, segments=1)
     return [monitor.finish(collection)]
 
 
@@ -135,6 +141,7 @@ def build_vertical_monitor(collection):
         outward=(0, -1, 0),
         uv=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)],
     )
+    monitor.rounded_box((PORTRAIT_WIDTH / 2 - 0.03, front, PORTRAIT_LOW + 0.003), (0.006, 0.0006, 0.0014), 'led_cyan', radius=0.0002, segments=1)
     back = PORTRAIT_THICKNESS / 2
     monitor.rounded_box((0.0, back + 0.011, centre_z), (0.2, 0.024, 0.3), 'plastic_matte_black', radius=0.01, segments=4)
     monitor.rounded_box((0.0, back + 0.03, centre_z), (0.11, 0.014, 0.11), 'aluminium_silver', radius=0.004, segments=3)
@@ -178,6 +185,12 @@ def build_macbook(collection):
         (LAPTOP_BASE, 0.0008, aluminium),
     ], corner=10)
     add_keyboard(laptop, LAPTOP_BASE)
+    well_centre = LAPTOP_DEPTH / 2 - WELL_MARGIN - len(KEY_ROWS) * ROW_PITCH / 2
+    for side in (-1, 1):
+        laptop.rounded_box((side * (14.5 * KEY_PITCH / 2 + 0.0105), well_centre, LAPTOP_BASE + 0.0001), (0.007, len(KEY_ROWS) * ROW_PITCH * 0.86, 0.0003), 'plastic_matte_black', radius=0.0001, segments=1)
+    for side, ports in ((-1, [(0.085, 0.014), (0.062, 0.009), (0.045, 0.009)]), (1, [(0.085, 0.016), (0.058, 0.009), (0.03, 0.02)])):
+        for y, span in ports:
+            laptop.rounded_box((side * (LAPTOP_WIDTH / 2 - 0.0002), y, 0.0058), (0.0008, span, 0.0034), 'plastic_matte_black', radius=0.0003, segments=1)
     laptop.rounded_box((0.0, -LAPTOP_DEPTH / 2 + TRACKPAD_FRONT + TRACKPAD[1] / 2, LAPTOP_BASE + 0.0001), (TRACKPAD[0], TRACKPAD[1], 0.0004), 'glass_trackpad', radius=0.0001, segments=1)
     hinge = Vector((0.0, LAPTOP_DEPTH / 2 - 0.004, LAPTOP_BASE + 0.0045))
     mark = laptop.mark()

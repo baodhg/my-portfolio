@@ -86,7 +86,7 @@ def build_floor_lamp(collection):
     lamp.rounded_box((0.0, 0.004, post_low + post_height / 2), (0.024, 0.014, post_height), 'steel_painted_black', radius=0.004, segments=3)
     diffuser_low = post_low + 0.07
     diffuser_height = post_height - 0.09
-    lamp.rounded_box((0.0, -0.005, diffuser_low + diffuser_height / 2), (0.018, 0.012, diffuser_height), 'lamp_diffuser', radius=0.0055, segments=5)
+    lamp.rounded_box((0.0, -0.005, diffuser_low + diffuser_height / 2), (0.018, 0.012, diffuser_height), 'lamp_warm', radius=0.0055, segments=5)
     lamp.rounded_box((0.0, 0.013, 0.32), (0.018, 0.006, 0.05), 'plastic_matte_black', radius=0.002, segments=2)
     lamp.tube(smooth_path(LAMP_CABLE), 0.0032, 'rubber_black', sides=10)
     end = LAMP_CABLE[-1]
@@ -124,6 +124,15 @@ def build_snake_plant(collection):
         (POT_RADIUS - 0.012, POT_HEIGHT - 0.004, 'ceramic_white'),
         (POT_RADIUS - 0.014, POT_HEIGHT - 0.03, 'soil'),
         (0.001, POT_HEIGHT - 0.026, 'soil'),
+    ], segments=64)
+    plant.revolve((0.0, 0.0, 0.0), 'z', [
+        (0.1, 0.0, 'ceramic_white'),
+        (0.136, 0.0, 'ceramic_white'),
+        (0.142, 0.004, 'ceramic_white'),
+        (0.142, 0.015, 'ceramic_white'),
+        (0.136, 0.015, 'ceramic_white'),
+        (0.13, 0.006, 'ceramic_white'),
+        (0.1, 0.006, 'ceramic_white'),
     ], segments=64)
     rng = random.Random(7)
     tallest = PLANT_HEIGHT - (POT_HEIGHT - 0.03)

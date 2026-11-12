@@ -143,6 +143,8 @@ def build_deskmat(collection):
         outward=(0, 0, 1),
         uv=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)],
     )
+    stitch = rounded_rect(0.0, 0.0, MAT_WIDTH / 2 - 0.0022, MAT_DEPTH / 2 - 0.0022, 0.0045, corner=8)
+    mat.tube([(x, y, MAT_THICKNESS - 0.0003) for x, y in stitch], 0.0009, 'fabric_dark', sides=6, closed=True)
     return [mat.finish(collection)]
 
 
@@ -226,6 +228,14 @@ def build_microphone(collection):
         (0.031, 0.036, 'foam_black'),
         (0.004, 0.036, 'foam_black'),
     ], segments=40)
+    ring = [(MIC_RADIUS, 0.0, 'led_pink'), (MIC_RADIUS + 0.0016, 0.0, 'led_pink'), (MIC_RADIUS + 0.0016, 0.005, 'led_pink'), (MIC_RADIUS, 0.005, 'led_pink'), (MIC_RADIUS, 0.0, 'led_pink')]
+    mic.revolve(body_front + Vector((0.0, 0.012, 0.0)), 'y', ring, segments=40, cap=False)
+    mic.revolve(body_back, 'y', [
+        (0.001, 0.0, 'plastic_matte_black'),
+        (0.012, 0.0, 'plastic_matte_black'),
+        (0.012, 0.008, 'plastic_matte_black'),
+        (0.001, 0.008, 'plastic_matte_black'),
+    ], segments=24)
     cable = smooth_path([body_back, body_back + Vector((0.0, 0.03, 0.01)), wrist + Vector((0.01, 0.03, 0.03)), wrist + Vector((0.02, 0.0, 0.012))], steps=6)
     mic.tube(cable, 0.003, 'rubber_black', sides=10)
     return [mic.finish(collection)]
