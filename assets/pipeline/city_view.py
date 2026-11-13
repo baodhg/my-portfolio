@@ -9,12 +9,31 @@ from mathutils import Vector
 
 OUT_DIR = sys.argv[sys.argv.index('--') + 1]
 SAMPLES = int(os.environ.get('VIEW_SAMPLES', '96'))
+PERCENT = int(os.environ.get('VIEW_PERCENT', '100'))
 RESOLUTION = (4096, 2304)
 LONGITUDE = math.radians(80.0)
 LATITUDE = (math.radians(-45.0), math.radians(45.0))
 RIVER_FAR = 360.0
 HAZE_REACH = 9000.0
+STREET = 62.0
+BRIDGE_X = -175.0
 CABLE_HUES = [(1.0, 0.12, 0.5), (0.15, 0.35, 1.0)]
+FEATURES = [
+    ('setback', 60.0, 450.0, 46.0, 40.0, 212.0),
+    ('chamfer', -330.0, 520.0, 44.0, 44.0, 220.0),
+    ('twin', -215.0, 650.0, 40.0, 34.0, 172.0),
+    ('round', 190.0, 480.0, 42.0, 42.0, 184.0),
+    ('slab', 310.0, 590.0, 62.0, 24.0, 152.0),
+    ('slab', -480.0, 650.0, 58.0, 22.0, 166.0),
+    ('setback', 440.0, 700.0, 42.0, 38.0, 176.0),
+    ('setback', -640.0, 520.0, 38.0, 36.0, 142.0),
+    ('round', 600.0, 560.0, 36.0, 36.0, 128.0),
+    ('chamfer', -30.0, 760.0, 38.0, 38.0, 158.0),
+    ('bundle', -850.0, 1400.0, 72.0, 72.0, 420.0),
+    ('setback', 1150.0, 2500.0, 74.0, 74.0, 440.0),
+]
+LOTUS = (-90.0, 480.0, 262.0)
+BUNDLE_STEPS = ((0.64, 0.84, 0.7), (0.9, 1.0, 0.86), (0.72, 0.8, 0.62))
 
 
 def hazed(tree, shader, haze, reach=HAZE_REACH):
@@ -48,7 +67,7 @@ def plain(name, color, roughness, haze, metallic=0.0, emission=None):
     return material
 
 
-def facade(name, glass, frame, haze, night, window=(3.2, 3.6)):
+def facade(name, glass, frame, haze, night, window, mortar=0.28, metal=0.85, lit=(0.94, 0.988), glow=(0.3, 1.3)):
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     tree = material.node_tree
@@ -63,17 +82,17 @@ def facade(name, glass, frame, haze, night, window=(3.2, 3.6)):
     tree.links.new(along.outputs[0], join.inputs['X'])
     tree.links.new(split.outputs['Z'], join.inputs['Y'])
 
-    def bricks(first, second, mortar, bias):
+    def bricks(first, second, joint, bias, scale=1.0):
         node = tree.nodes.new('ShaderNodeTexBrick')
-        node.inputs['Scale'].default_value = 1.0
+        node.inputs['Scale'].default_value = scale
         node.inputs['Brick Width'].default_value = window[0]
         node.inputs['Row Height'].default_value = window[1]
-        node.inputs['Mortar Size'].default_value = 0.28
+        node.inputs['Mortar Size'].default_value = mortar
         node.inputs['Mortar Smooth'].default_value = 0.0
         node.inputs['Bias'].default_value = bias
         node.inputs['Color1'].default_value = (*first, 1.0)
         node.inputs['Color2'].default_value = (*second, 1.0)
-        node.inputs['Mortar'].default_value = (*mortar, 1.0)
+        node.inputs['Mortar'].default_value = (*joint, 1.0)
         node.offset = 0.0
         tree.links.new(join.outputs[0], node.inputs['Vector'])
         return node
@@ -82,23 +101,27 @@ def facade(name, glass, frame, haze, night, window=(3.2, 3.6)):
     tree.links.new(panes.outputs['Color'], shader.inputs['Base Color'])
     rough = tree.nodes.new('ShaderNodeMapRange')
     rough.inputs['To Min'].default_value = 0.07
-    rough.inputs['To Max'].default_value = 0.55
+    rough.inputs['To Max'].default_value = 0.6
     tree.links.new(panes.outputs['Fac'], rough.inputs['Value'])
     tree.links.new(rough.outputs[0], shader.inputs['Roughness'])
-    shader.inputs['Metallic'].default_value = 0.85
+    shine = tree.nodes.new('ShaderNodeMapRange')
+    shine.inputs['To Min'].default_value = metal
+    shine.inputs['To Max'].default_value = 0.0
+    tree.links.new(panes.outputs['Fac'], shine.inputs['Value'])
+    tree.links.new(shine.outputs[0], shader.inputs['Metallic'])
     if night:
-        lit = bricks((1.0, 0.78, 0.48), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.94)
-        cool = bricks((0.6, 0.8, 1.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.988)
-        cool.inputs['Scale'].default_value = 1.37
+        dark = (0.0, 0.0, 0.0)
+        warm = bricks((1.0, 0.78, 0.48), dark, dark, lit[0])
+        cool = bricks((0.6, 0.8, 1.0), dark, dark, lit[1], 1.37)
         both = tree.nodes.new('ShaderNodeMixRGB')
         both.blend_type = 'ADD'
         both.inputs['Fac'].default_value = 1.0
-        tree.links.new(lit.outputs['Color'], both.inputs[1])
+        tree.links.new(warm.outputs['Color'], both.inputs[1])
         tree.links.new(cool.outputs['Color'], both.inputs[2])
         info = tree.nodes.new('ShaderNodeObjectInfo')
         level = tree.nodes.new('ShaderNodeMapRange')
-        level.inputs['To Min'].default_value = 0.3
-        level.inputs['To Max'].default_value = 1.3
+        level.inputs['To Min'].default_value = glow[0]
+        level.inputs['To Max'].default_value = glow[1]
         tree.links.new(info.outputs['Random'], level.inputs['Value'])
         tree.links.new(both.outputs[0], shader.inputs['Emission Color'])
         tree.links.new(level.outputs[0], shader.inputs['Emission Strength'])
@@ -113,51 +136,6 @@ def assign(ob, material):
     ob.material_slots[0].material = material
 
 
-def box(collection, name, centre, size, material, mesh):
-    ob = bpy.data.objects.new(name, mesh)
-    ob.location = centre
-    ob.scale = (size[0] / 2, size[1] / 2, size[2] / 2)
-    assign(ob, material)
-    collection.objects.link(ob)
-    return ob
-
-
-def rod(collection, start, end, radius, material):
-    start, end = Vector(start), Vector(end)
-    mesh = bpy.data.meshes.new('rod')
-    bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=radius, radius2=radius, depth=(end - start).length)
-    bm.to_mesh(mesh)
-    bm.free()
-    ob = bpy.data.objects.new('rod', mesh)
-    ob.location = (start + end) / 2
-    ob.rotation_euler = (end - start).to_track_quat('Z', 'Y').to_euler()
-    ob.active_material = material
-    collection.objects.link(ob)
-    return ob
-
-
-def lofted(collection, name, rings, material):
-    mesh = bpy.data.meshes.new(name)
-    bm = bmesh.new()
-    loops = []
-    for centre, rx, ry, z in rings:
-        loops.append([bm.verts.new((centre[0] + rx * math.cos(2 * math.pi * i / 40), centre[1] + ry * math.sin(2 * math.pi * i / 40), z)) for i in range(40)])
-    for low, high in zip(loops, loops[1:]):
-        for i in range(40):
-            bm.faces.new([low[i], low[(i + 1) % 40], high[(i + 1) % 40], high[i]])
-    bm.faces.new(loops[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    bm.to_mesh(mesh)
-    bm.free()
-    for polygon in mesh.polygons:
-        polygon.use_smooth = True
-    ob = bpy.data.objects.new(name, mesh)
-    ob.active_material = material
-    collection.objects.link(ob)
-    return ob
-
-
 def unit_cube():
     mesh = bpy.data.meshes.new('block')
     bm = bmesh.new()
@@ -167,200 +145,457 @@ def unit_cube():
     return mesh
 
 
+def unit_wedge():
+    mesh = bpy.data.meshes.new('wedge')
+    mesh.from_pydata(
+        [(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0), (-1, 0, 1), (1, 0, 1)],
+        [],
+        [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4), (3, 2, 1, 0)],
+    )
+    mesh.update()
+    return mesh
+
+
+def crown_meshes():
+    shape = random.Random(3)
+    meshes = []
+    for index in range(4):
+        mesh = bpy.data.meshes.new('crown_{}'.format(index))
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+        for vert in bm.verts:
+            vert.co *= 1.0 + shape.uniform(-0.16, 0.16)
+        bm.to_mesh(mesh)
+        bm.free()
+        for polygon in mesh.polygons:
+            polygon.use_smooth = True
+        meshes.append(mesh)
+    return meshes
+
+
+class Site:
+    def __init__(self, collection):
+        self.collection = collection
+        self.cube = unit_cube()
+        self.wedge = unit_wedge()
+        self.crowns = crown_meshes()
+
+    def place(self, name, mesh, location, scale, material, turn=0.0):
+        ob = bpy.data.objects.new(name, mesh)
+        ob.location = location
+        ob.scale = scale
+        ob.rotation_euler = (0.0, 0.0, turn)
+        assign(ob, material)
+        self.collection.objects.link(ob)
+        return ob
+
+    def block(self, x, y, low, high, width, depth, material):
+        return self.place('block', self.cube, (x, y, (low + high) / 2), (width / 2, depth / 2, (high - low) / 2), material)
+
+    def roof(self, x, y, base, width, depth, rise, material, turn=0.0):
+        return self.place('roof', self.wedge, (x, y, base), (width / 2, depth / 2, rise), material, turn)
+
+    def prism(self, x, y, low, high, radius_x, radius_y, sides, material, top=1.0, turn=0.0, smooth=False):
+        mesh = bpy.data.meshes.new('prism')
+        ring = [(math.cos(turn + 2 * math.pi * i / sides), math.sin(turn + 2 * math.pi * i / sides)) for i in range(sides)]
+        verts = [(radius_x * cx, radius_y * cy, 0.0) for cx, cy in ring] + [(radius_x * top * cx, radius_y * top * cy, high - low) for cx, cy in ring]
+        faces = [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)]
+        faces.append(tuple(range(sides, 2 * sides)))
+        faces.append(tuple(reversed(range(sides))))
+        mesh.from_pydata(verts, [], faces)
+        mesh.update()
+        if smooth:
+            for polygon in list(mesh.polygons)[:sides]:
+                polygon.use_smooth = True
+        ob = bpy.data.objects.new('prism', mesh)
+        ob.location = (x, y, low)
+        ob.active_material = material
+        self.collection.objects.link(ob)
+        return ob
+
+    def rod(self, start, end, radius, material):
+        start, end = Vector(start), Vector(end)
+        mesh = bpy.data.meshes.new('rod')
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=radius, radius2=radius, depth=(end - start).length)
+        bm.to_mesh(mesh)
+        bm.free()
+        ob = bpy.data.objects.new('rod', mesh)
+        ob.location = (start + end) / 2
+        ob.rotation_euler = (end - start).to_track_quat('Z', 'Y').to_euler()
+        ob.active_material = material
+        self.collection.objects.link(ob)
+        return ob
+
+    def lofted(self, name, rings, material):
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        loops = []
+        for centre, rx, ry, z in rings:
+            loops.append([bm.verts.new((centre[0] + rx * math.cos(2 * math.pi * i / 48), centre[1] + ry * math.sin(2 * math.pi * i / 48), z)) for i in range(48)])
+        for low, high in zip(loops, loops[1:]):
+            for i in range(48):
+                bm.faces.new([low[i], low[(i + 1) % 48], high[(i + 1) % 48], high[i]])
+        bm.faces.new(loops[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        bm.to_mesh(mesh)
+        bm.free()
+        for polygon in mesh.polygons:
+            polygon.use_smooth = True
+        ob = bpy.data.objects.new(name, mesh)
+        ob.active_material = material
+        self.collection.objects.link(ob)
+        return ob
+
+
 def build(mode):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     night = mode == 'night'
     scene = bpy.context.scene
-    collection = scene.collection
+    site = Site(scene.collection)
     rng = random.Random(81)
-    haze = (0.03, 0.026, 0.03) if night else (0.56, 0.7, 0.88)
     extras = random.Random(7)
-    cube = unit_cube()
-    glasses = [(0.2, 0.34, 0.5), (0.28, 0.4, 0.48), (0.14, 0.24, 0.38), (0.4, 0.45, 0.5), (0.2, 0.32, 0.36), (0.5, 0.42, 0.32)]
-    frames = [(0.75, 0.77, 0.8), (0.2, 0.22, 0.25), (0.55, 0.52, 0.48)]
-    facades = [facade('facade_{}'.format(index), glass, frames[index % 3], haze, night, (2.6 + index * 0.35, 3.3 + (index % 2) * 0.5)) for index, glass in enumerate(glasses)]
-    concrete = plain('concrete', (0.62, 0.62, 0.6), 0.8, haze)
-    crown_light = plain('crown_light', (0.9, 0.86, 0.78), 0.5, haze, emission=((1.0, 0.8, 0.5), 14.0 if night else 0.0))
-    leds = [plain('led_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=(hue, 9.0 if night else 0.0)) for index, hue in enumerate([(0.1, 0.9, 0.8), (1.0, 0.1, 0.15), (0.15, 0.35, 1.0), (1.0, 0.2, 0.7), (1.0, 0.75, 0.3)])]
-    street = [plain('street_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=(hue, 40.0)) for index, hue in enumerate([(1.0, 0.7, 0.35), (1.0, 0.6, 0.3), (1.0, 0.82, 0.55), (1.0, 0.75, 0.4), (0.3, 0.8, 1.0), (1.0, 0.3, 0.6)])]
-    hotel = plain('hotel', (0.55, 0.47, 0.36), 0.7, haze, emission=((1.0, 0.55, 0.18), 0.3 if night else 0.0))
+    sparks = random.Random(11)
+    haze = (0.03, 0.026, 0.03) if night else (0.56, 0.7, 0.88)
+
+    def glow(hue, strength):
+        return (hue, strength if night else 0.0)
+
+    curtain = [
+        facade('curtain_{}'.format(index), glass, frame, haze, night, (2.4 + index * 0.3, 3.6 + (index % 2) * 0.4), mortar=0.22)
+        for index, (glass, frame) in enumerate([
+            ((0.16, 0.3, 0.46), (0.7, 0.72, 0.75)),
+            ((0.22, 0.36, 0.44), (0.18, 0.2, 0.23)),
+            ((0.1, 0.2, 0.34), (0.55, 0.57, 0.6)),
+            ((0.3, 0.38, 0.44), (0.82, 0.82, 0.8)),
+            ((0.14, 0.28, 0.32), (0.25, 0.27, 0.3)),
+            ((0.42, 0.34, 0.24), (0.5, 0.44, 0.36)),
+        ])
+    ]
+    ribbon = [
+        facade('ribbon_{}'.format(index), (0.08, 0.12, 0.16), tuple(c * 0.78 for c in wall), haze, night, (36.0, 3.4), mortar=1.25, metal=0.6, lit=(0.8, 0.96), glow=(0.25, 0.9))
+        for index, wall in enumerate([(0.78, 0.77, 0.74), (0.66, 0.62, 0.56), (0.84, 0.84, 0.86)])
+    ]
+    punched = [
+        facade('punched_{}'.format(index), (0.07, 0.09, 0.11), tuple(c * 0.72 for c in wall), haze, night, (3.0, 3.3), mortar=1.5, metal=0.4, lit=(0.78, 0.95), glow=(0.25, 0.8))
+        for index, wall in enumerate([(0.82, 0.76, 0.62), (0.86, 0.85, 0.8), (0.7, 0.78, 0.82), (0.8, 0.62, 0.5), (0.74, 0.74, 0.72), (0.88, 0.82, 0.68)])
+    ]
+    concrete = plain('concrete', (0.6, 0.6, 0.58), 0.8, haze)
+    dark = plain('dark', (0.06, 0.065, 0.07), 0.5, haze)
+    stone = plain('stone', (0.7, 0.66, 0.6), 0.75, haze)
+    tile = plain('tile', (0.42, 0.15, 0.09), 0.8, haze)
+    garden = plain('garden', (0.012, 0.02, 0.012) if night else (0.08, 0.2, 0.06), 0.9, haze)
+    bark = plain('bark', (0.02, 0.016, 0.012) if night else (0.16, 0.11, 0.07), 0.9, haze)
+    crown_light = plain('crown_light', (0.9, 0.86, 0.78), 0.5, haze, emission=glow((1.0, 0.8, 0.5), 14.0))
+    beacon = plain('beacon', (1.0, 0.1, 0.1), 0.4, haze, emission=glow((1.0, 0.08, 0.1), 400.0))
+    leds = [plain('led_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=glow(hue, 9.0)) for index, hue in enumerate([(0.1, 0.9, 0.8), (1.0, 0.1, 0.15), (0.15, 0.35, 1.0), (1.0, 0.2, 0.7), (1.0, 0.75, 0.3)])]
     flags = [plain('flag_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=(hue, 1.8)) for index, hue in enumerate([(0.1, 0.25, 1.0), (1.0, 0.08, 0.12), (0.9, 0.9, 1.0)])]
-    hull = plain('hull', (0.7, 0.7, 0.68), 0.5, haze, emission=((1.0, 0.7, 0.35), 0.8 if night else 0.0))
+    street = [plain('street_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=(hue, 40.0)) for index, hue in enumerate([(1.0, 0.7, 0.35), (1.0, 0.6, 0.3), (1.0, 0.82, 0.55), (1.0, 0.75, 0.4), (0.3, 0.8, 1.0), (1.0, 0.3, 0.6)])]
+    hotel = plain('hotel', (0.62, 0.54, 0.4), 0.7, haze, emission=glow((1.0, 0.55, 0.18), 0.3))
+    hull = plain('hull', (0.8, 0.8, 0.78), 0.5, haze)
+    cabin = plain('cabin', (0.7, 0.7, 0.68), 0.5, haze, emission=glow((1.0, 0.7, 0.35), 1.2))
+    leaves = [plain('leaf_{}'.format(index), (0.01, 0.018, 0.012) if night else tone, 0.9, haze) for index, tone in enumerate([(0.05, 0.16, 0.04), (0.08, 0.2, 0.05), (0.04, 0.12, 0.05), (0.11, 0.2, 0.06)])]
 
     water = bpy.data.materials.new('river')
     water.use_nodes = True
     surface = water.node_tree.nodes['Principled BSDF']
     surface.inputs['Base Color'].default_value = (0.02, 0.03, 0.05, 1.0) if night else (0.12, 0.16, 0.13, 1.0)
     surface.inputs['Roughness'].default_value = 0.06
-    noise = water.node_tree.nodes.new('ShaderNodeTexNoise')
-    noise.inputs['Scale'].default_value = 0.06
-    noise.inputs['Detail'].default_value = 6.0
+    ripple = water.node_tree.nodes.new('ShaderNodeTexNoise')
+    ripple.inputs['Scale'].default_value = 0.06
+    ripple.inputs['Detail'].default_value = 6.0
     bump = water.node_tree.nodes.new('ShaderNodeBump')
     bump.inputs['Strength'].default_value = 0.55 if night else 0.3
     bump.inputs['Distance'].default_value = 1.0
-    water.node_tree.links.new(noise.outputs['Fac'], bump.inputs['Height'])
+    water.node_tree.links.new(ripple.outputs['Fac'], bump.inputs['Height'])
     water.node_tree.links.new(bump.outputs[0], surface.inputs['Normal'])
     hazed(water.node_tree, surface.outputs[0], haze)
-    box(collection, 'river', (0.0, RIVER_FAR / 2, -1.0), (9000.0, RIVER_FAR, 2.0), water, cube)
-    ground = plain('ground', (0.02, 0.02, 0.022) if night else (0.15, 0.15, 0.16), 0.9, haze)
-    box(collection, 'far_bank', (0.0, RIVER_FAR + 3000.0, 0.0), (9000.0, 6000.0, 3.0), ground, cube)
-    lawn = plain('lawn', (0.02, 0.04, 0.025) if night else (0.16, 0.3, 0.12), 0.9, haze)
-    box(collection, 'near_bank', (0.0, -400.0, 0.5), (9000.0, 800.0, 3.0), lawn, cube)
-    promenade = plain('promenade', (0.1, 0.1, 0.11) if night else (0.6, 0.58, 0.54), 0.7, haze)
-    box(collection, 'walk', (0.0, -14.0, 1.2), (9000.0, 16.0, 2.0), promenade, cube)
+    site.block(0.0, RIVER_FAR / 2, -2.0, 0.0, 9000.0, RIVER_FAR, water)
+    asphalt = plain('asphalt', (0.02, 0.02, 0.022) if night else (0.13, 0.13, 0.14), 0.9, haze)
+    site.block(0.0, RIVER_FAR + 3000.0, -1.5, 1.5, 9000.0, 6000.0, asphalt)
+    site.block(0.0, RIVER_FAR + 3.0, -1.5, 3.2, 9000.0, 6.0, stone)
+    site.block(0.0, RIVER_FAR + 22.0, 1.5, 2.0, 9000.0, 30.0, stone)
+    lawn = plain('lawn', (0.02, 0.04, 0.025) if night else (0.14, 0.27, 0.1), 0.9, haze)
+    site.block(0.0, -400.0, -1.0, 2.0, 9000.0, 800.0, lawn)
+    promenade = plain('promenade', (0.1, 0.1, 0.11) if night else (0.56, 0.54, 0.5), 0.7, haze)
+    site.block(0.0, -14.0, 0.2, 2.2, 9000.0, 16.0, promenade)
+    site.block(0.0, -3.0, 0.2, 3.4, 9000.0, 1.2, stone)
 
-    leaves = [plain('leaf_{}'.format(index), (0.01, 0.018, 0.012) if night else tone, 0.9, haze) for index, tone in enumerate([(0.05, 0.16, 0.04), (0.08, 0.2, 0.05), (0.04, 0.12, 0.05), (0.11, 0.2, 0.06)])]
-    crown = bpy.data.meshes.new('crown')
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
-    bm.to_mesh(crown)
-    bm.free()
-    for polygon in crown.polygons:
-        polygon.use_smooth = True
-    for _ in range(420):
-        tree = bpy.data.objects.new('tree', crown)
-        size = rng.uniform(5.0, 10.0)
-        tree.location = (rng.uniform(-700.0, 700.0), rng.uniform(-330.0, -30.0), 2.0 + size * 0.8)
-        tree.scale = (size * rng.uniform(0.8, 1.3), size * rng.uniform(0.8, 1.3), size * rng.uniform(0.9, 1.5))
-        assign(tree, rng.choice(leaves))
-        collection.objects.link(tree)
-    for _ in range(260):
-        tree = bpy.data.objects.new('tree', crown)
-        size = rng.uniform(5.0, 9.0)
-        tree.location = (rng.uniform(-1600.0, 1600.0), RIVER_FAR + rng.uniform(8.0, 40.0), 2.0 + size * 0.8)
-        tree.scale = (size, size, size)
-        assign(tree, rng.choice(leaves))
-        collection.objects.link(tree)
+    def tree(x, y, base, size):
+        site.block(x, y, base, base + size * 0.7, size * 0.12, size * 0.12, bark)
+        tone = rng.choice(leaves)
+        for _ in range(3):
+            radius = size * rng.uniform(0.45, 0.7)
+            site.place('leafage', rng.choice(site.crowns), (x + rng.uniform(-0.45, 0.45) * size, y + rng.uniform(-0.45, 0.45) * size, base + size * rng.uniform(0.7, 1.15)), (radius, radius, radius * rng.uniform(0.75, 1.0)), tone, rng.uniform(0.0, 6.28))
 
-    lamp = plain('lamp', (1.0, 0.8, 0.5), 0.4, haze, emission=((1.0, 0.72, 0.4), 25.0 if night else 0.0))
-    if night:
-        for index in range(90):
-            x = -900.0 + index * 20.0
-            box(collection, 'lamp', (x, -8.0, 7.0), (0.7, 0.7, 0.7), lamp, cube)
-            box(collection, 'lamp', (x * 1.8, RIVER_FAR + 6.0, 6.0), (0.9, 0.9, 0.9), lamp, cube)
+    for _ in range(380):
+        tree(rng.uniform(-700.0, 700.0), rng.uniform(-330.0, -30.0), 2.0, rng.uniform(6.0, 12.0))
+    for index in range(150):
+        tree(-1800.0 + index * 24.0 + rng.uniform(-4.0, 4.0), RIVER_FAR + rng.uniform(14.0, 30.0), 2.0, rng.uniform(6.0, 9.0))
 
-    def tower(x, y, width, depth, height, material=None):
-        chosen = material or rng.choice(facades)
-        lit, striped, hue = rng.random() < 0.5, rng.random() < 0.3, rng.choice(leds)
-        if height < 90:
-            box(collection, 'tower', (x, y, height / 2), (width, depth, height), chosen, cube)
-            if lit:
-                box(collection, 'plant', (x, y, height + 1.5), (width * 0.4, depth * 0.4, 3.0), concrete, cube)
-            return
-        shoulder = height * 0.84
-        box(collection, 'podium', (x, y, 8.0), (width * 1.5, depth * 1.5, 16.0), chosen, cube)
-        box(collection, 'tower', (x, y, shoulder / 2), (width, depth, shoulder), chosen, cube)
-        box(collection, 'upper', (x, y, (shoulder + height) / 2), (width * 0.72, depth * 0.72, height - shoulder), chosen, cube)
-        box(collection, 'cap', (x, y, height + 1.5), (width * 0.74, depth * 0.74, 3.0), crown_light if lit else concrete, cube)
-        box(collection, 'plant', (x, y, height + 6.0), (width * 0.3, depth * 0.3, 6.0), concrete, cube)
-        if lit:
-            box(collection, 'band', (x, y, shoulder + 1.0), (width * 1.02, depth * 1.02, 2.0), crown_light, cube)
-        if night and striped:
+    def crest(x, y, top, width, depth, lit):
+        site.block(x, y, top, top + 1.4, width + 1.6, depth + 1.6, crown_light if lit else concrete)
+        site.block(x, y, top + 1.4, top + 5.5, width * 0.34, depth * 0.34, concrete)
+
+    def strips(x, y, width, depth, top, hue):
+        if night:
             for edge in (-1.0, 1.0):
-                box(collection, 'strip', (x + edge * width / 2, y - depth / 2, shoulder / 2), (1.4, 1.4, shoulder), hue, cube)
+                site.block(x + edge * width / 2, y - depth / 2, 0.0, top, 1.4, 1.4, hue)
 
-    for _ in range(950):
-        x = rng.uniform(-1900.0, 1900.0)
-        y = RIVER_FAR + rng.uniform(60.0, 2600.0)
-        core = math.exp(-((x + 80.0) / 420.0) ** 2) * math.exp(-((y - RIVER_FAR - 420.0) / 520.0) ** 2)
-        height = rng.uniform(12.0, 45.0) + core * rng.uniform(40.0, 210.0) * rng.random() ** 0.6
-        tower(x, y, rng.uniform(18.0, 46.0), rng.uniform(18.0, 46.0), height)
-    for x, y, height in [(-330.0, 520.0, 206.0), (-180.0, 610.0, 165.0), (130.0, 470.0, 195.0), (260.0, 560.0, 150.0), (-470.0, 640.0, 170.0), (420.0, 700.0, 160.0), (-640.0, 520.0, 130.0)]:
-        tower(x, y, rng.uniform(34.0, 46.0), rng.uniform(30.0, 42.0), height)
-    for index, (width, base, top) in enumerate(((64.0, 0.0, 300.0), (48.0, 300.0, 370.0), (30.0, 370.0, 410.0))):
-        box(collection, 'landmark', (-850.0, 1400.0, (base + top) / 2), (width, width, top - base), flags[index] if night else facades[1], cube)
-    rod(collection, (-850.0, 1400.0, 410.0), (-850.0, 1400.0, 462.0), 1.2, concrete)
-    for _ in range(14):
-        box(collection, 'hotel', (extras.uniform(-1500.0, 1500.0), RIVER_FAR + extras.uniform(50.0, 130.0), 0.0), (extras.uniform(60.0, 110.0), 30.0, extras.uniform(36.0, 60.0)), hotel, cube)
-    for _ in range(7):
-        box(collection, 'boat', (extras.uniform(-700.0, 700.0), extras.uniform(110.0, 330.0), 2.0), (extras.uniform(18.0, 34.0), 7.0, 5.0), hull, cube)
-    if night:
-        for _ in range(2600):
-            size = extras.uniform(1.0, 2.2)
-            box(collection, 'light', (extras.uniform(-2200.0, 2200.0), RIVER_FAR + 4.0 + 1500.0 * extras.random() ** 2, extras.uniform(3.0, 16.0)), (size, size, size), extras.choice(street), cube)
-        for index in range(46):
-            for edge in (-12.5, 12.5):
-                box(collection, 'deck_light', (-175.0 + edge, -60.0 + index * 11.0, 18.0), (0.9, 0.9, 0.9), leds[2], cube)
-    tapered = facades[0]
-    lofted(collection, 'bank_tower', [((40.0, 430.0), 30.0, 22.0, 0.0), ((40.0, 430.0), 28.0, 21.0, 120.0), ((40.0, 430.0), 22.0, 17.0, 190.0), ((40.0, 430.0), 14.0, 11.0, 206.0)], tapered)
+    def podium(x, y, width, depth, material):
+        site.block(x, y, 0.0, 17.0, width * 1.5, depth * 1.45, material)
+        site.block(x, y, 17.0, 18.0, width * 1.5 + 1.2, depth * 1.45 + 1.2, concrete)
+        site.block(x, y - depth * 0.5, 18.0, 18.6, width * 1.2, depth * 0.3, garden)
 
-    lotus = facades[2]
+    def setback(x, y, width, depth, height, material, lit, striped, hue):
+        podium(x, y, width, depth, rng.choice(punched))
+        for share, low, high in ((1.0, 0.0, 0.56), (0.82, 0.56, 0.78), (0.62, 0.78, 0.92), (0.4, 0.92, 1.0)):
+            site.block(x, y, low * height, high * height, width * share, depth * share, material)
+            site.block(x, y, high * height, high * height + 1.5, width * share + 2.0, depth * share + 2.0, crown_light if lit and share < 1.0 else concrete)
+            for fin in range(5):
+                site.block(x + (fin - 2) * width * share * 0.22, y - depth * share / 2 - 0.5, low * height, high * height + 3.0, 0.9, 1.0, concrete)
+        site.rod((x, y, height), (x, y, height * 1.17), max(0.6, width * 0.02), concrete)
+        site.block(x, y, height * 1.17, height * 1.17 + 2.0, 2.0, 2.0, beacon)
+        if striped:
+            strips(x, y, width, depth, height * 0.56, hue)
+
+    def slab(x, y, width, depth, height, material, lit, striped, hue):
+        podium(x, y, width * 0.8, depth * 1.6, rng.choice(punched))
+        site.block(x, y, 0.0, height, width, depth, material)
+        site.block(x, y - depth / 2 - 0.3, 0.0, height + 7.0, width * 0.13, 1.4, dark)
+        level = 22.0
+        while level < height - 4.0:
+            for side in (-1.0, 1.0):
+                site.block(x + side * width * 0.29, y - depth / 2 - 1.0, level, level + 0.5, width * 0.3, 2.2, concrete)
+            level += 7.0
+        for side in (-1.0, 1.0):
+            site.block(x + side * (width / 2 - 0.6), y, height, height + 8.0, 1.2, depth, concrete)
+        site.block(x, y, height + 7.0, height + 8.0, width, depth, crown_light if lit else concrete)
+        if striped:
+            strips(x, y, width, depth, height, hue)
+
+    def round_tower(x, y, width, depth, height, material, lit, striped, hue):
+        radius = width / 2
+        site.prism(x, y, 0.0, 14.0, radius * 1.5, radius * 1.5, 32, rng.choice(punched), smooth=True)
+        site.prism(x, y, 0.0, height * 0.9, radius, radius, 36, material, smooth=True)
+        level = 30.0
+        while level < height * 0.9:
+            site.prism(x, y, level, level + 1.0, radius + 0.7, radius + 0.7, 36, concrete, smooth=True)
+            level += 24.0
+        site.prism(x, y, height * 0.9, height, radius, radius, 36, material, top=0.62, smooth=True)
+        site.prism(x, y, height, height + 3.5, radius * 0.6, radius * 0.6, 24, crown_light if lit else concrete, smooth=True)
+        site.rod((x, y, height + 3.5), (x, y, height + 22.0), 0.5, concrete)
+        if striped and night:
+            site.prism(x, y, height * 0.9 - 2.0, height * 0.9, radius + 0.9, radius + 0.9, 36, hue, smooth=True)
+
+    def chamfer(x, y, width, depth, height, material, lit, striped, hue):
+        radius = width * 0.6
+        turn = math.pi / 8
+        site.block(x, y, 0.0, 16.0, width * 1.5, depth * 1.5, rng.choice(punched))
+        site.prism(x, y, 0.0, height * 0.8, radius, radius, 8, material, turn=turn)
+        level = 40.0
+        while level < height * 0.8:
+            site.prism(x, y, level, level + 1.2, radius + 0.8, radius + 0.8, 8, concrete, turn=turn)
+            level += 32.0
+        site.prism(x, y, height * 0.8, height, radius, radius, 8, material, top=0.36, turn=turn)
+        site.prism(x, y, height, height + 5.0, radius * 0.34, radius * 0.34, 8, crown_light if lit else concrete, turn=turn)
+        site.rod((x, y, height + 5.0), (x, y, height * 1.14), 0.7, concrete)
+        site.block(x, y, height * 1.14, height * 1.14 + 2.0, 2.0, 2.0, beacon)
+        if striped and night:
+            site.prism(x, y, height * 0.8 - 2.0, height * 0.8, radius + 1.0, radius + 1.0, 8, hue, turn=turn)
+
+    def twin(x, y, width, depth, height, material, lit, striped, hue):
+        site.block(x, y, 0.0, 20.0, width * 2.6, depth * 1.5, rng.choice(punched))
+        site.block(x, y, 20.0, 21.0, width * 2.6 + 1.2, depth * 1.5 + 1.2, concrete)
+        for side, share in ((-1.0, 1.0), (1.0, 0.9)):
+            centre = x + side * width * 0.72
+            site.block(centre, y, 0.0, height * share, width * 0.86, depth, material)
+            crest(centre, y, height * share, width * 0.86, depth, lit)
+            if striped:
+                strips(centre, y, width * 0.86, depth, height * share, hue)
+        site.block(x, y, height * 0.6, height * 0.65, width * 0.7, depth * 0.5, dark)
+
+    def bundle(x, y, width, depth, height, material, lit, striped, hue):
+        cell = width / 3
+        site.block(x, y, 0.0, 22.0, width * 1.5, depth * 1.5, rng.choice(punched))
+        for row, shares in enumerate(BUNDLE_STEPS):
+            for column, share in enumerate(shares):
+                tube = flags[(row + column) % 3] if night and share > 0.7 else material
+                site.block(x + (column - 1) * cell, y + (row - 1) * cell, 0.0, height * share, cell - 0.8, cell - 0.8, tube)
+                site.block(x + (column - 1) * cell, y + (row - 1) * cell, height * share, height * share + 1.4, cell * 0.8, cell * 0.8, concrete)
+        site.rod((x, y, height), (x, y, height * 1.13), 1.2, concrete)
+        site.block(x, y, height * 1.13, height * 1.13 + 2.5, 2.5, 2.5, beacon)
+
+    kinds = {'setback': setback, 'slab': slab, 'round': round_tower, 'chamfer': chamfer, 'twin': twin, 'bundle': bundle}
+
+    def tall(kind, x, y, width, depth, height):
+        material, lit, striped, hue = rng.choice(curtain), rng.random() < 0.6, rng.random() < 0.35, rng.choice(leds)
+        kinds[kind](x, y, width, depth, height, material, lit, striped, hue)
+
+    def middle(x, y, width, depth, height, near):
+        material = rng.choice(curtain + ribbon + ribbon + punched)
+        lit, stepped, tank = rng.random() < 0.25, rng.random() < 0.4, rng.random() < 0.5
+        base = rng.choice(punched)
+        if not near:
+            site.block(x, y, 0.0, height, width, depth, material)
+            return
+        if stepped:
+            site.block(x, y, 0.0, 12.0, width * 1.25, depth * 1.25, base)
+            site.block(x, y, 0.0, height * 0.8, width, depth, material)
+            site.block(x, y, height * 0.8, height, width * 0.7, depth * 0.7, material)
+            crest(x, y, height, width * 0.7, depth * 0.7, lit)
+        else:
+            site.block(x, y, 0.0, height, width, depth, material)
+            site.block(x, y, height, height + 1.2, width + 1.4, depth + 1.4, crown_light if lit else concrete)
+            site.block(x + width * 0.2, y, height + 1.2, height + 4.6, width * 0.3, depth * 0.4, concrete)
+        if tank:
+            site.prism(x - width * 0.25, y, height + 1.2, height + 5.0, 2.2, 2.2, 12, concrete, smooth=True)
+
+    def low(x, y, width, depth, height, near):
+        wall = rng.choice(punched)
+        pitched, halves = rng.random() < 0.55, rng.random() < 0.5
+        if not near:
+            site.block(x, y, 0.0, height, width, depth, wall)
+            return
+        parts = ((-0.26, 0.48), (0.26, 0.48)) if halves else ((0.0, 1.0),)
+        for offset, share in parts:
+            rise = height * (1.0 if offset <= 0.0 else 0.78)
+            site.block(x + offset * width, y, 0.0, rise, width * share, depth, wall)
+            if pitched:
+                site.roof(x + offset * width, y, rise, width * share + 1.0, depth + 1.0, 3.2, tile)
+            else:
+                site.block(x + offset * width, y, rise, rise + 0.9, width * share + 0.8, depth + 0.8, concrete)
+
+    for kind, x, y, width, depth, height in FEATURES:
+        tall(kind, x, y, width, depth, height)
+
     rings = []
-    for step in range(25):
-        share = step / 24
-        z = 262.0 * share
+    for step in range(33):
+        share = step / 32
         swell = 1.0 + 0.16 * math.sin(math.pi * min(1.0, share / 0.75))
         tip = 1.0 if share < 0.72 else 1.0 - 0.8 * ((share - 0.72) / 0.28) ** 1.4
-        rings.append(((-90.0, 480.0), 27.0 * swell * tip, 21.0 * swell * tip, z))
-    lofted(collection, 'lotus_tower', rings, lotus)
-    lofted(collection, 'helipad', [((-58.0, 468.0), 17.0, 17.0, 189.0), ((-58.0, 468.0), 17.0, 17.0, 192.0)], concrete)
-    rod(collection, (-90.0, 480.0, 262.0), (-90.0, 480.0, 300.0), 0.7, concrete)
-    beacon = plain('beacon', (1.0, 0.1, 0.1), 0.4, haze, emission=((1.0, 0.08, 0.1), 400.0 if night else 0.0))
-    box(collection, 'beacon', (-90.0, 480.0, 301.0), (2.4, 2.4, 2.4), beacon, cube)
+        rings.append(((LOTUS[0], LOTUS[1]), 27.0 * swell * tip, 21.0 * swell * tip, LOTUS[2] * share))
+    site.lofted('lotus_tower', rings, curtain[2])
+    for step in range(4, 23, 3):
+        centre, rx, ry, z = rings[step]
+        site.prism(centre[0], centre[1], z, z + 1.0, rx + 0.6, ry + 0.6, 48, concrete, smooth=True)
+    site.block(LOTUS[0], LOTUS[1], 0.0, 15.0, 80.0, 62.0, punched[1])
+    site.prism(LOTUS[0] + 34.0, LOTUS[1] - 14.0, 188.0, 190.5, 17.0, 17.0, 32, concrete, smooth=True)
+    site.block(LOTUS[0] + 22.0, LOTUS[1] - 9.0, 184.0, 188.0, 22.0, 6.0, concrete)
+    site.rod((LOTUS[0], LOTUS[1], LOTUS[2]), (LOTUS[0], LOTUS[1], LOTUS[2] + 40.0), 0.7, concrete)
+    site.block(LOTUS[0], LOTUS[1], LOTUS[2] + 40.0, LOTUS[2] + 42.0, 2.4, 2.4, beacon)
 
-    tall = facades[1]
-    for width, height in ((70.0, 210.0), (56.0, 300.0), (42.0, 370.0), (28.0, 425.0), (14.0, 461.0)):
-        box(collection, 'supertall', (1150.0, 2500.0, height / 2), (width, width, height), tall, cube)
-    rod(collection, (1150.0, 2500.0, 461.0), (1150.0, 2500.0, 520.0), 1.2, concrete)
+    taken = [(x, y, max(width, depth)) for _, x, y, width, depth, _ in FEATURES] + [(LOTUS[0], LOTUS[1], 80.0)]
+    columns = int(3800.0 / STREET)
+    for row in range(40):
+        y = RIVER_FAR + 150.0 + row * STREET
+        near = row < 14
+        for column in range(columns):
+            x = -1900.0 + column * STREET
+            width, depth = rng.uniform(30.0, 48.0), rng.uniform(30.0, 48.0)
+            core = math.exp(-((x + 80.0) / 420.0) ** 2) * math.exp(-((y - RIVER_FAR - 420.0) / 520.0) ** 2)
+            second = math.exp(-((x + 850.0) / 300.0) ** 2) * math.exp(-((y - 1400.0) / 300.0) ** 2)
+            height = rng.uniform(10.0, 36.0) + core * rng.uniform(40.0, 190.0) * rng.random() ** 0.6 + second * rng.uniform(20.0, 130.0)
+            kind, keep = rng.choice(('setback', 'slab', 'round', 'chamfer', 'setback', 'slab')), rng.random() < 0.9
+            if not keep or column % 7 == 3 or row % 6 == 4 or abs(x - BRIDGE_X) < 34.0:
+                continue
+            if any(abs(x - fx) < 40.0 + reach and abs(y - fy) < 40.0 + reach for fx, fy, reach in taken):
+                continue
+            if height > 96.0 and near:
+                tall(kind, x, y, width * 0.85, depth * 0.5 if kind == 'slab' else depth * 0.85, height)
+            elif height > 30.0:
+                middle(x, y, width, depth, height, near)
+            else:
+                low(x, y, width, depth, height, near)
+
+    for _ in range(16):
+        x, width, height = extras.uniform(-1500.0, 1500.0), extras.uniform(60.0, 110.0), extras.uniform(16.0, 28.0)
+        if abs(x - BRIDGE_X) < 90.0:
+            continue
+        y = RIVER_FAR + 80.0
+        site.block(x, y, 0.0, height, width, 30.0, hotel)
+        site.roof(x, y, height, width + 2.0, 32.0, 6.0, tile)
+        for bay in range(int(width / 9.0)):
+            site.block(x - width / 2 + 4.5 + bay * 9.0, y - 15.6, 0.0, height, 1.2, 1.2, stone)
+    for _ in range(8):
+        x, y, length = extras.uniform(-700.0, 700.0), extras.uniform(110.0, 330.0), extras.uniform(20.0, 38.0)
+        site.block(x, y, 0.0, 2.4, length, 7.0, hull)
+        site.block(x - length * 0.1, y, 2.4, 5.4, length * 0.55, 5.4, cabin)
+        site.block(x - length * 0.1, y, 5.4, 5.8, length * 0.6, 6.0, hull)
+    if night:
+        lamp = plain('lamp', (1.0, 0.8, 0.5), 0.4, haze, emission=((1.0, 0.72, 0.4), 25.0))
+        for index in range(90):
+            x = -900.0 + index * 20.0
+            site.block(x, -8.0, 6.6, 7.4, 0.7, 0.7, lamp)
+            site.block(x * 1.8, RIVER_FAR + 8.0, 5.6, 6.4, 0.9, 0.9, lamp)
+        for _ in range(2600):
+            size = sparks.uniform(1.0, 2.2)
+            x, y, z = sparks.uniform(-2200.0, 2200.0), RIVER_FAR + 4.0 + 1500.0 * sparks.random() ** 2, sparks.uniform(3.0, 16.0)
+            site.block(x, y, z, z + size, size, size, sparks.choice(street))
+        for index in range(46):
+            for edge in (-12.5, 12.5):
+                site.block(BRIDGE_X + edge, -60.0 + index * 11.0, 17.6, 18.5, 0.9, 0.9, leds[2])
 
     steel = plain('bridge', (0.9, 0.9, 0.9), 0.4, haze)
-    pylon = plain('pylon', (0.92, 0.92, 0.92), 0.4, haze, emission=((1.0, 0.1, 0.5), 5.0 if night else 0.0))
-    span = -175.0
-    box(collection, 'deck', (span, RIVER_FAR / 2, 16.0), (24.0, RIVER_FAR + 160.0, 2.4), steel, cube)
+    pylon = plain('pylon', (0.92, 0.92, 0.92), 0.4, haze, emission=glow((1.0, 0.1, 0.5), 5.0))
+    site.block(BRIDGE_X, RIVER_FAR / 2, 14.8, 17.2, 24.0, RIVER_FAR + 160.0, steel)
+    for edge in (-12.0, 12.0):
+        site.block(BRIDGE_X + edge, RIVER_FAR / 2, 17.2, 18.4, 0.5, RIVER_FAR + 160.0, steel)
     for y in (40.0, 140.0, 300.0):
-        box(collection, 'pier', (span, y, 7.0), (8.0, 8.0, 16.0), concrete, cube)
-    foot, top = Vector((span, 150.0, 16.0)), Vector((span, 208.0, 128.0))
-    rod(collection, foot, top, 3.4, pylon)
+        site.block(BRIDGE_X, y, -1.0, 14.8, 9.0, 7.0, concrete)
+        site.block(BRIDGE_X, y, -1.0, 2.0, 16.0, 12.0, concrete)
+    foot, top = Vector((BRIDGE_X, 150.0, 16.0)), Vector((BRIDGE_X, 208.0, 128.0))
+    site.rod(foot, top, 3.4, pylon)
+    site.rod(top, top + (top - foot).normalized() * 8.0, 1.6, pylon)
     for index in range(16):
-        anchor = Vector((span, 20.0 + index * 8.0 if index < 12 else 240.0 + (index - 12) * 24.0, 17.5))
+        anchor = Vector((BRIDGE_X, 20.0 + index * 8.0 if index < 12 else 240.0 + (index - 12) * 24.0, 17.5))
         hook = foot.lerp(top, 0.45 + 0.55 * (index % 12) / 11)
-        hue = CABLE_HUES[index % len(CABLE_HUES)]
-        cable = plain('cable_{}'.format(index), (0.9, 0.9, 0.9), 0.4, haze, emission=(hue, 7.0 if night else 0.0))
-        rod(collection, anchor, hook, 0.28, cable)
+        cable = plain('cable_{}'.format(index), (0.9, 0.9, 0.9), 0.4, haze, emission=glow(CABLE_HUES[index % len(CABLE_HUES)], 7.0))
+        site.rod(anchor, hook, 0.28, cable)
 
     world = bpy.data.worlds.new('sky')
     world.use_nodes = True
     scene.world = world
-    background = world.node_tree.nodes['Background']
+    nodes, links = world.node_tree.nodes, world.node_tree.links
+    background = nodes['Background']
+    coords = nodes.new('ShaderNodeTexCoord')
     if night:
-        coords = world.node_tree.nodes.new('ShaderNodeTexCoord')
-        split = world.node_tree.nodes.new('ShaderNodeSeparateXYZ')
-        rise = world.node_tree.nodes.new('ShaderNodeMapRange')
+        split = nodes.new('ShaderNodeSeparateXYZ')
+        rise = nodes.new('ShaderNodeMapRange')
         rise.inputs['From Min'].default_value = 0.0
         rise.inputs['From Max'].default_value = 0.7
         rise.interpolation_type = 'SMOOTHERSTEP'
-        glow = world.node_tree.nodes.new('ShaderNodeMixRGB')
-        glow.inputs[1].default_value = (0.05, 0.032, 0.026, 1.0)
-        glow.inputs[2].default_value = (0.004, 0.005, 0.012, 1.0)
-        world.node_tree.links.new(coords.outputs['Generated'], split.inputs[0])
-        world.node_tree.links.new(split.outputs['Z'], rise.inputs['Value'])
-        world.node_tree.links.new(rise.outputs[0], glow.inputs['Fac'])
-        world.node_tree.links.new(glow.outputs[0], background.inputs['Color'])
+        dusk = nodes.new('ShaderNodeMixRGB')
+        dusk.inputs[1].default_value = (0.05, 0.032, 0.026, 1.0)
+        dusk.inputs[2].default_value = (0.004, 0.005, 0.012, 1.0)
+        links.new(coords.outputs['Generated'], split.inputs[0])
+        links.new(split.outputs['Z'], rise.inputs['Value'])
+        links.new(rise.outputs[0], dusk.inputs['Fac'])
+        links.new(dusk.outputs[0], background.inputs['Color'])
         background.inputs['Strength'].default_value = 1.0
     else:
-        sky = world.node_tree.nodes.new('ShaderNodeTexSky')
+        sky = nodes.new('ShaderNodeTexSky')
         for name, value in (('sun_elevation', math.radians(34.0)), ('sun_rotation', math.radians(215.0)), ('air_density', 1.6), ('dust_density', 3.0), ('aerosol_density', 3.0)):
             if hasattr(sky, name):
                 setattr(sky, name, value)
-        coords = world.node_tree.nodes.new('ShaderNodeTexCoord')
-        stretch = world.node_tree.nodes.new('ShaderNodeMapping')
+        stretch = nodes.new('ShaderNodeMapping')
         stretch.inputs['Scale'].default_value = (1.0, 1.0, 4.5)
-        puffs = world.node_tree.nodes.new('ShaderNodeTexNoise')
+        puffs = nodes.new('ShaderNodeTexNoise')
         puffs.inputs['Scale'].default_value = 2.2
         puffs.inputs['Detail'].default_value = 9.0
         puffs.inputs['Roughness'].default_value = 0.62
-        cover = world.node_tree.nodes.new('ShaderNodeValToRGB')
+        cover = nodes.new('ShaderNodeValToRGB')
         cover.color_ramp.elements[0].position = 0.5
         cover.color_ramp.elements[1].position = 0.72
         cover.color_ramp.elements[1].color = (0.85, 0.85, 0.85, 1.0)
-        clouds = world.node_tree.nodes.new('ShaderNodeMixRGB')
+        clouds = nodes.new('ShaderNodeMixRGB')
         clouds.inputs[2].default_value = (4.0, 4.0, 4.2, 1.0)
-        world.node_tree.links.new(coords.outputs['Generated'], stretch.inputs['Vector'])
-        world.node_tree.links.new(stretch.outputs[0], puffs.inputs['Vector'])
-        world.node_tree.links.new(puffs.outputs['Fac'], cover.inputs['Fac'])
-        world.node_tree.links.new(cover.outputs['Color'], clouds.inputs['Fac'])
-        world.node_tree.links.new(sky.outputs['Color'], clouds.inputs[1])
-        world.node_tree.links.new(clouds.outputs[0], background.inputs['Color'])
+        links.new(coords.outputs['Generated'], stretch.inputs['Vector'])
+        links.new(stretch.outputs[0], puffs.inputs['Vector'])
+        links.new(puffs.outputs['Fac'], cover.inputs['Fac'])
+        links.new(cover.outputs['Color'], clouds.inputs['Fac'])
+        links.new(sky.outputs['Color'], clouds.inputs[1])
+        links.new(clouds.outputs[0], background.inputs['Color'])
         background.inputs['Strength'].default_value = 0.3
 
     data = bpy.data.cameras.new('camera')
@@ -374,13 +609,14 @@ def build(mode):
     camera = bpy.data.objects.new('camera', data)
     camera.location = (60.0, -230.0, 118.0)
     camera.rotation_euler = (math.pi / 2, 0.0, 0.0)
-    collection.objects.link(camera)
+    scene.collection.objects.link(camera)
     scene.camera = camera
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
     scene.cycles.samples = SAMPLES * (2 if night else 1)
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = RESOLUTION
+    scene.render.resolution_percentage = PERCENT
     scene.view_settings.view_transform = 'AgX'
     scene.view_settings.exposure = 0.4 if night else -2.0
     if not night:
@@ -392,9 +628,9 @@ def build(mode):
     scene.render.image_settings.quality = 90
     scene.render.filepath = os.path.join(OUT_DIR, mode + '.jpg')
     bpy.ops.render.render(write_still=True)
-    print('RENDERED', mode)
+    print('RENDERED', mode, len(scene.collection.objects))
 
 
 os.makedirs(OUT_DIR, exist_ok=True)
-for each in ('day', 'night'):
+for each in os.environ.get('VIEW_MODES', 'day,night').split(','):
     build(each)
