@@ -29,7 +29,7 @@ RESOLUTION = (1920, 1080)
 TOP = desk.HEIGHT
 MAT = TOP + 0.0042
 MASCOT_PREVIEW = (-0.28, -0.31, MAT)
-PROJECTOR_STANDS = [(-1.4, -1.1), (-1.2, -1.1), (-1.0, -1.1)]
+PROJECTOR_STANDS = [(-1.28, -0.52), (-1.28, -0.82), (-1.28, -1.12)]
 
 
 def speakers_apart(collection):
@@ -104,7 +104,7 @@ def render_scene(mode, path, samples=256, scale=100):
     scene = build_scene(mode)['scene']
     place(scene.collection, mascot.build_mascot, at(MASCOT_PREVIEW, math.pi))
     for x, y in PROJECTOR_STANDS:
-        place(scene.collection, projector.build_projector, at((x, y, TOP), math.pi))
+        place(scene.collection, projector.build_projector, at((x, y, TOP), math.pi / 2))
     studio.use_cycles(scene, samples)
     scene.view_settings.view_transform = 'AgX'
     scene.render.resolution_percentage = scale

@@ -73,6 +73,12 @@ function tint(hex: string, alpha: number): string {
   return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }
 
+function shade(hex: string, light: number, alpha: number): string {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channel = (shift: number): number => Math.round(((value >> shift) & 255) * light);
+  return `rgba(${channel(16)}, ${channel(8)}, ${channel(0)}, ${alpha})`;
+}
+
 export function drawGlass(context: CanvasRenderingContext2D, story: Story): void {
   const width = context.canvas.width;
   const height = context.canvas.height;
@@ -81,15 +87,15 @@ export function drawGlass(context: CanvasRenderingContext2D, story: Story): void
   context.beginPath();
   context.roundRect(3, 3, width - 6, height - 6, radius);
   const body = context.createLinearGradient(0, 0, width * 0.4, height);
-  body.addColorStop(0, 'rgba(52, 58, 78, 0.62)');
-  body.addColorStop(0.5, 'rgba(26, 30, 44, 0.7)');
-  body.addColorStop(1, 'rgba(14, 16, 26, 0.78)');
+  body.addColorStop(0, shade(story.accent, 0.78, 0.62));
+  body.addColorStop(0.55, shade(story.accent, 0.5, 0.66));
+  body.addColorStop(1, shade(story.accent, 0.32, 0.74));
   context.fillStyle = body;
   context.fill();
   context.save();
   context.clip();
   const wash = context.createRadialGradient(width * 0.2, height * 0.1, 0, width * 0.2, height * 0.1, width * 0.75);
-  wash.addColorStop(0, tint(story.accent, 0.3));
+  wash.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
   wash.addColorStop(1, tint(story.accent, 0));
   context.fillStyle = wash;
   context.fillRect(0, 0, width, height);
@@ -98,6 +104,8 @@ export function drawGlass(context: CanvasRenderingContext2D, story: Story): void
   sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
   context.fillStyle = sheen;
   context.fillRect(0, 0, width, height * 0.42);
+  context.fillStyle = 'rgba(255, 255, 255, 0.05)';
+  for (let line = 0; line < height; line += 6) context.fillRect(0, line, width, 2);
   context.restore();
   const edge = context.createLinearGradient(0, 0, width, height);
   edge.addColorStop(0, 'rgba(255, 255, 255, 0.75)');

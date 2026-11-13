@@ -85,6 +85,7 @@ interface Unit {
   chips: Chip[];
   tag: Layer;
   centre: Vector3;
+  apex: Vector3;
   power: number;
   seconds: number;
   settled: boolean;
@@ -92,13 +93,13 @@ interface Unit {
 
 const MODEL = `${import.meta.env.BASE_URL}library/projector.glb`;
 const DESK_TOP = 0.73;
-const STANDS: [number, number][] = [[-1.4, 1.1], [-1.2, 1.1], [-1.0, 1.1]];
+const STANDS: [number, number][] = [[-1.28, 0.52], [-1.28, 0.82], [-1.28, 1.12]];
+const FACING = Math.PI / 2;
+const HOVER = new Vector3(0.1, 0.5, 0);
 const FALLBACK_LENS = new Vector3(0, 0.056, 0.058);
-const PANEL_CENTRES: [number, number, number][] = [[-3.55, 1.85, -0.9], [-2.55, 1.85, -0.9], [-1.55, 1.85, -0.9]];
-const SPAN = 0.9;
+const SPAN = 0.62;
 const RISE = (SPAN * PANEL_HEIGHT) / PANEL_WIDTH;
 const UNIT = SPAN / PANEL_WIDTH;
-const PANEL_YAW = -0.5;
 const WARM_SECONDS = 0.7;
 const STANDBY_GLOW = 0.55;
 const LENS_GLOW = 3.6;
@@ -106,8 +107,11 @@ const NIGHT_BAND = 0.5;
 const CLICK_SLOP = 6;
 const TAG_SPAN = 0.15;
 const TAG_LIFT = 0.19;
-const THUMB_SPAN = 0.37;
-const DEPTH = { shadow: -0.05, halo: -0.025, content: 0.012, chips: 0.04, thumbnail: 0.075 };
+const THUMB_SPAN = 0.255;
+const DEPTH = { shadow: -0.035, halo: -0.018, content: 0.008, chips: 0.028, thumbnail: 0.05 };
+
+const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new Vector3(((x ?? 0) * SPAN) / 2, ((y ?? 0) * RISE) / 2, 0));
+const corner = new Vector3();
 
 const BEAM_VERTEX = `
 attribute float along;
@@ -207,11 +211,10 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
   const story = STORIES[index];
   const project = PROJECTS[index];
   const stand = STANDS[index];
-  const spot = PANEL_CENTRES[index];
-  if (!story || !project || !stand || !spot) return null;
+  if (!story || !project || !stand) return null;
   const root = model.clone(true);
   root.position.set(stand[0], DESK_TOP, stand[1]);
-  root.rotation.y = Math.PI;
+  root.rotation.y = FACING;
   scene.add(root);
   root.updateMatrixWorld(true);
   const accent = new Color(story.accent);
@@ -222,10 +225,9 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
     band.color.copy(accent);
     band.emissive.copy(accent);
   }
-  const centre = new Vector3(...spot);
+  const centre = new Vector3(stand[0], DESK_TOP, stand[1]).add(HOVER);
   const stage = new Group();
   stage.position.copy(centre);
-  stage.rotation.y = PANEL_YAW;
   stage.visible = false;
   scene.add(stage);
 
@@ -270,15 +272,16 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
   if (tagContext) drawTag(tagContext, story, index);
   const tag = layerOf(textureOf(tagCanvas), TAG_SPAN, (TAG_SPAN * TAG_HEIGHT) / TAG_WIDTH, 8);
   tag.position.set(stand[0], DESK_TOP + TAG_LIFT, stand[1]);
-  tag.rotation.set(-0.25, PANEL_YAW, 0, 'YXZ');
+  tag.rotation.order = 'YXZ';
   tag.visible = true;
   scene.add(tag);
 
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => stage.localToWorld(new Vector3(((x ?? 0) * SPAN) / 2, ((y ?? 0) * RISE) / 2, 0)));
+  const apex = lensOf(root);
+  const corners = CORNERS.map((corner) => stage.localToWorld(corner.clone()));
   const beamUniforms: BeamUniforms = { tint: { value: accent }, strength: { value: 0 }, clock: { value: 0 } };
-  const beam = beamOf(lensOf(root), corners, beamUniforms);
+  const beam = beamOf(apex, corners, beamUniforms);
   scene.add(beam);
-  return { root, story, lens, band, beam, beamUniforms, stage, shadow, halo, glass, content, contentTexture, contentContext, thumbnail, thumbnailHome, chips, tag, centre, power: 0, seconds: 0, settled: false };
+  return { root, story, lens, band, beam, beamUniforms, stage, shadow, halo, glass, content, contentTexture, contentContext, thumbnail, thumbnailHome, chips, tag, centre, apex, power: 0, seconds: 0, settled: false };
 }
 
 async function fontsReady(): Promise<void> {
@@ -337,6 +340,7 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
         if (unit.band) unit.band.emissiveIntensity = NIGHT_BAND * night + 0.6 * glow;
         unit.tag.material.opacity = 0.92 - 0.3 * glow;
         unit.tag.position.y = DESK_TOP + TAG_LIFT + 0.004 * Math.sin(clock * 1.3 + index * 1.7);
+        unit.tag.rotation.set(-0.25, Math.atan2(camera.position.x - unit.tag.position.x, camera.position.z - unit.tag.position.z), 0);
         const visible = glow > 0.001;
         unit.stage.visible = visible;
         unit.beam.visible = visible;
@@ -347,6 +351,15 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
         unit.beamUniforms.strength.value = (0.3 - 0.08 * night) * glow;
         unit.beamUniforms.clock.value = clock;
         unit.stage.scale.setScalar(0.94 + 0.06 * glow);
+        unit.stage.position.y = unit.centre.y + 0.006 * Math.sin(clock * 1.1 + index);
+        unit.stage.rotation.y = Math.atan2(camera.position.x - unit.centre.x, camera.position.z - unit.centre.z);
+        unit.stage.updateMatrixWorld(true);
+        const positions = unit.beam.geometry.getAttribute('position');
+        CORNERS.forEach((local, order) => {
+          unit.stage.localToWorld(corner.copy(local));
+          positions.setXYZ(order + 1, corner.x, corner.y, corner.z);
+        });
+        positions.needsUpdate = true;
         for (const layer of [unit.shadow, unit.halo, unit.glass, unit.content]) layer.visible = true;
         unit.shadow.material.opacity = (0.5 - 0.3 * night) * glow;
         unit.halo.material.opacity = (0.3 + 0.35 * night) * glow;
