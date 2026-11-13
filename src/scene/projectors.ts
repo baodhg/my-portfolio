@@ -48,6 +48,7 @@ import { smoothstep, stepToward } from './transition.ts';
 export interface Projectors {
   update(deltaSeconds: number, night: number): void;
   focus(): Vector3 | null;
+  viewpoint(): Vector3 | null;
   show(id: string | null): void;
 }
 
@@ -94,8 +95,9 @@ interface Unit {
 const MODEL = `${import.meta.env.BASE_URL}library/projector.glb`;
 const DESK_TOP = 0.73;
 const STANDS: [number, number][] = [[-1.28, 0.52], [-1.28, 0.82], [-1.28, 1.12]];
-const FACING = Math.PI / 2;
-const HOVER = new Vector3(0.1, 0.5, 0);
+const FACING = -Math.PI / 2;
+const HOVER = new Vector3(-0.5, 0.4, 0);
+const VIEWPOINT = new Vector3(-1.55, 0.1, 0);
 const FALLBACK_LENS = new Vector3(0, 0.056, 0.058);
 const SPAN = 0.62;
 const RISE = (SPAN * PANEL_HEIGHT) / PANEL_WIDTH;
@@ -302,6 +304,7 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   const pointer = new Vector2();
   const pressed = new Vector2();
   let active = -1;
+  const eye = new Vector3();
   let clock = 0;
 
   function unitAt(event: PointerEvent): number {
@@ -324,6 +327,10 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
 
   return {
     focus: () => units[active]?.centre ?? null,
+    viewpoint: () => {
+      const unit = units[active];
+      return unit ? eye.copy(unit.centre).add(VIEWPOINT) : null;
+    },
     show(id) {
       active = units.findIndex((unit) => unit.story.id === id);
     },
@@ -339,6 +346,7 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
         if (unit.lens) unit.lens.emissiveIntensity = standby + (LENS_GLOW - standby) * glow;
         if (unit.band) unit.band.emissiveIntensity = NIGHT_BAND * night + 0.6 * glow;
         unit.tag.material.opacity = 0.92 - 0.3 * glow;
+        unit.tag.visible = active < 0;
         unit.tag.position.y = DESK_TOP + TAG_LIFT + 0.004 * Math.sin(clock * 1.3 + index * 1.7);
         unit.tag.rotation.set(-0.25, Math.atan2(camera.position.x - unit.tag.position.x, camera.position.z - unit.tag.position.z), 0);
         const visible = glow > 0.001;
@@ -352,7 +360,7 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
         unit.beamUniforms.clock.value = clock;
         unit.stage.scale.setScalar(0.94 + 0.06 * glow);
         unit.stage.position.y = unit.centre.y + 0.006 * Math.sin(clock * 1.1 + index);
-        unit.stage.rotation.y = Math.atan2(camera.position.x - unit.centre.x, camera.position.z - unit.centre.z);
+        unit.stage.rotation.y = FACING;
         unit.stage.updateMatrixWorld(true);
         const positions = unit.beam.geometry.getAttribute('position');
         CORNERS.forEach((local, order) => {

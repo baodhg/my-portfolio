@@ -45,7 +45,6 @@ const ORBIT_AZIMUTH = Math.PI / 5;
 const ORBIT_POLAR_UP = 0.3;
 const ORBIT_POLAR_DOWN = 0.12;
 const MAX_EMISSIVE = 2.5;
-const FOCUS_DISTANCE = 1.7;
 const FOCUS_SECONDS = 1.1;
 const POINTER_IDLE_MS = 3000;
 const POINTER_SAMPLE_MS = 90;
@@ -278,6 +277,8 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
 
   const focusPoint = target.clone();
   let focusBlend = 0;
+  const freeView = new Vector3();
+  const focusSeat = new Vector3();
   let mode: Mode = 'day';
   let progress = 0;
   let last = performance.now();
@@ -309,11 +310,18 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     focusBlend = stepToward(focusBlend, showing ? 1 : 0, delta, FOCUS_SECONDS);
     if (focusBlend > 0 || before > 0) {
       const amount = smoothstep(focusBlend);
-      const direction = camera.position.clone().sub(controls.target).normalize();
-      const distance = baseDistance + (FOCUS_DISTANCE - baseDistance) * amount;
+      if (before === 0) freeView.copy(camera.position);
+      const seat = projectors?.viewpoint();
+      if (seat) focusSeat.copy(seat);
+      const focusing = focusBlend > 0;
+      controls.minAzimuthAngle = focusing ? -Infinity : homeAzimuth - ORBIT_AZIMUTH;
+      controls.maxAzimuthAngle = focusing ? Infinity : homeAzimuth + ORBIT_AZIMUTH;
+      controls.minPolarAngle = focusing ? 0.2 : homePolar - ORBIT_POLAR_UP;
+      controls.maxPolarAngle = focusing ? Math.PI / 2 : homePolar + ORBIT_POLAR_DOWN;
+      controls.minDistance = focusing ? 0.6 : baseDistance * 0.7;
+      controls.enabled = !focusing;
       controls.target.lerpVectors(target, focusPoint, amount);
-      controls.minDistance = Math.min(baseDistance * 0.7, distance * 0.9);
-      camera.position.copy(controls.target).addScaledVector(direction, distance);
+      camera.position.lerpVectors(freeView, focusSeat, amount);
     }
     controls.update();
     renderer.render(scene, camera);

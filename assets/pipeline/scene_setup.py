@@ -104,7 +104,7 @@ def render_scene(mode, path, samples=256, scale=100):
     scene = build_scene(mode)['scene']
     place(scene.collection, mascot.build_mascot, at(MASCOT_PREVIEW, math.pi))
     for x, y in PROJECTOR_STANDS:
-        place(scene.collection, projector.build_projector, at((x, y, TOP), math.pi / 2))
+        place(scene.collection, projector.build_projector, at((x, y, TOP), -math.pi / 2))
     studio.use_cycles(scene, samples)
     scene.view_settings.view_transform = 'AgX'
     scene.render.resolution_percentage = scale
