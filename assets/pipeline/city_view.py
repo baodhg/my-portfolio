@@ -9,9 +9,9 @@ from mathutils import Vector
 
 OUT_DIR = sys.argv[sys.argv.index('--') + 1]
 SAMPLES = int(os.environ.get('VIEW_SAMPLES', '96'))
-RESOLUTION = (2400, 1600)
-LONGITUDE = math.radians(75.0)
-LATITUDE = (math.radians(-60.0), math.radians(40.0))
+RESOLUTION = (4096, 1664)
+LONGITUDE = math.radians(80.0)
+LATITUDE = (math.radians(-55.0), math.radians(10.0))
 RIVER_FAR = 360.0
 HAZE_REACH = 9000.0
 CABLE_HUES = [(1.0, 0.2, 0.3), (1.0, 0.6, 0.15), (1.0, 0.9, 0.3), (0.3, 0.9, 0.6), (0.25, 0.6, 1.0), (0.7, 0.5, 1.0)]
@@ -87,8 +87,8 @@ def facade(name, glass, frame, haze, night, window=(3.2, 3.6)):
     tree.links.new(rough.outputs[0], shader.inputs['Roughness'])
     shader.inputs['Metallic'].default_value = 0.85
     if night:
-        lit = bricks((1.0, 0.78, 0.48), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.72)
-        cool = bricks((0.6, 0.8, 1.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.92)
+        lit = bricks((1.0, 0.78, 0.48), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.86)
+        cool = bricks((0.6, 0.8, 1.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.975)
         cool.inputs['Scale'].default_value = 1.37
         both = tree.nodes.new('ShaderNodeMixRGB')
         both.blend_type = 'ADD'
@@ -98,7 +98,7 @@ def facade(name, glass, frame, haze, night, window=(3.2, 3.6)):
         info = tree.nodes.new('ShaderNodeObjectInfo')
         level = tree.nodes.new('ShaderNodeMapRange')
         level.inputs['To Min'].default_value = 0.6
-        level.inputs['To Max'].default_value = 2.6
+        level.inputs['To Max'].default_value = 1.6
         tree.links.new(info.outputs['Random'], level.inputs['Value'])
         tree.links.new(both.outputs[0], shader.inputs['Emission Color'])
         tree.links.new(level.outputs[0], shader.inputs['Emission Strength'])
@@ -223,7 +223,7 @@ def build(mode):
         assign(tree, leaf)
         collection.objects.link(tree)
 
-    lamp = plain('lamp', (1.0, 0.8, 0.5), 0.4, haze, emission=((1.0, 0.72, 0.4), 60.0 if night else 0.0))
+    lamp = plain('lamp', (1.0, 0.8, 0.5), 0.4, haze, emission=((1.0, 0.72, 0.4), 25.0 if night else 0.0))
     if night:
         for index in range(90):
             x = -900.0 + index * 20.0
@@ -277,8 +277,8 @@ def build(mode):
         anchor = Vector((span, 20.0 + index * 8.0 if index < 12 else 240.0 + (index - 12) * 24.0, 17.5))
         hook = foot.lerp(top, 0.45 + 0.55 * (index % 12) / 11)
         hue = CABLE_HUES[index % len(CABLE_HUES)]
-        cable = plain('cable_{}'.format(index), (0.9, 0.9, 0.9), 0.4, haze, emission=(hue, 14.0 if night else 0.0))
-        rod(collection, anchor, hook, 0.5 if night else 0.28, cable)
+        cable = plain('cable_{}'.format(index), (0.9, 0.9, 0.9), 0.4, haze, emission=(hue, 3.0 if night else 0.0))
+        rod(collection, anchor, hook, 0.28, cable)
 
     world = bpy.data.worlds.new('sky')
     world.use_nodes = True
@@ -322,7 +322,7 @@ def build(mode):
             holder.latitude_min, holder.latitude_max = LATITUDE
     data.clip_end = 20000
     camera = bpy.data.objects.new('camera', data)
-    camera.location = (-60.0, -230.0, 96.0)
+    camera.location = (-610.0, -60.0, 340.0)
     camera.rotation_euler = (math.pi / 2, 0.0, 0.0)
     collection.objects.link(camera)
     scene.camera = camera
