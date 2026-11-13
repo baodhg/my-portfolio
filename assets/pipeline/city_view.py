@@ -9,9 +9,9 @@ from mathutils import Vector
 
 OUT_DIR = sys.argv[sys.argv.index('--') + 1]
 SAMPLES = int(os.environ.get('VIEW_SAMPLES', '96'))
-RESOLUTION = (4096, 1664)
+RESOLUTION = (4096, 2304)
 LONGITUDE = math.radians(80.0)
-LATITUDE = (math.radians(-55.0), math.radians(10.0))
+LATITUDE = (math.radians(-45.0), math.radians(45.0))
 RIVER_FAR = 360.0
 HAZE_REACH = 9000.0
 CABLE_HUES = [(1.0, 0.2, 0.3), (1.0, 0.6, 0.15), (1.0, 0.9, 0.3), (0.3, 0.9, 0.6), (0.25, 0.6, 1.0), (0.7, 0.5, 1.0)]
@@ -277,7 +277,7 @@ def build(mode):
         anchor = Vector((span, 20.0 + index * 8.0 if index < 12 else 240.0 + (index - 12) * 24.0, 17.5))
         hook = foot.lerp(top, 0.45 + 0.55 * (index % 12) / 11)
         hue = CABLE_HUES[index % len(CABLE_HUES)]
-        cable = plain('cable_{}'.format(index), (0.9, 0.9, 0.9), 0.4, haze, emission=(hue, 3.0 if night else 0.0))
+        cable = plain('cable_{}'.format(index), (0.9, 0.9, 0.9), 0.4, haze, emission=(hue, 7.0 if night else 0.0))
         rod(collection, anchor, hook, 0.28, cable)
 
     world = bpy.data.worlds.new('sky')
@@ -322,7 +322,7 @@ def build(mode):
             holder.latitude_min, holder.latitude_max = LATITUDE
     data.clip_end = 20000
     camera = bpy.data.objects.new('camera', data)
-    camera.location = (-610.0, -60.0, 340.0)
+    camera.location = (60.0, -230.0, 118.0)
     camera.rotation_euler = (math.pi / 2, 0.0, 0.0)
     collection.objects.link(camera)
     scene.camera = camera

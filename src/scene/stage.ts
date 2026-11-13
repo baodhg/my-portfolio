@@ -282,7 +282,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     background.copy(DAY_BACKGROUND).lerp(NIGHT_BACKGROUND, eased);
     scene.environmentIntensity = DAY_ENVIRONMENT + (NIGHT_ENVIRONMENT - DAY_ENVIRONMENT) * eased;
     rig.update(now / 1000, delta, eased);
-    weather?.update(delta, eased);
+    weather?.update(delta, eased, camera);
     projectors?.update(delta, eased);
     if (mascot) {
       noticePointer(now);
