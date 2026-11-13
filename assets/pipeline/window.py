@@ -2,8 +2,8 @@ from kit import Part, smooth_path
 
 OPENING_WIDTH = 1.6
 OPENING_HEIGHT = 2.1
-FRAME = 0.05
-FRAME_DEPTH = 0.09
+FRAME = 0.075
+FRAME_DEPTH = 0.22
 MULLION = 0.03
 COLUMNS = 3
 ROWS = 3
@@ -21,12 +21,14 @@ def build_window(collection):
         frame.rounded_box((0.0, 0.0, middle + direction * (OPENING_HEIGHT / 2 - FRAME / 2)), (OPENING_WIDTH, FRAME_DEPTH, FRAME), STEEL, radius=0.004, segments=2)
     for column in range(1, COLUMNS):
         x = -OPENING_WIDTH / 2 + OPENING_WIDTH * column / COLUMNS
-        frame.rounded_box((x, 0.0, middle), (MULLION, FRAME_DEPTH * 0.8, OPENING_HEIGHT - FRAME), STEEL, radius=0.002, segments=1)
+        frame.rounded_box((x, 0.0, middle), (MULLION, 0.06, OPENING_HEIGHT - FRAME), STEEL, radius=0.002, segments=1)
     for row in range(1, ROWS):
         z = OPENING_HEIGHT * row / ROWS
-        frame.rounded_box((0.0, 0.0, z), (OPENING_WIDTH - FRAME, FRAME_DEPTH * 0.8, MULLION), STEEL, radius=0.002, segments=1)
+        frame.rounded_box((0.0, 0.0, z), (OPENING_WIDTH - FRAME, 0.06, MULLION), STEEL, radius=0.002, segments=1)
+    frame.rounded_box((0.0, -0.03, 0.02), (OPENING_WIDTH + 0.16, FRAME_DEPTH + 0.12, 0.04), STEEL, radius=0.006, segments=2)
+    frame.rounded_box((0.0, 0.0, OPENING_HEIGHT + 0.02), (OPENING_WIDTH + 0.08, FRAME_DEPTH + 0.04, 0.04), STEEL, radius=0.006, segments=2)
     glass = Part('window_glass')
-    glass.rounded_box((0.0, 0.012, middle), (OPENING_WIDTH - FRAME, 0.006, OPENING_HEIGHT - FRAME), 'glass_clear', radius=0.0005, segments=1)
+    glass.rounded_box((0.0, 0.05, middle), (OPENING_WIDTH - FRAME, 0.006, OPENING_HEIGHT - FRAME), 'glass_clear', radius=0.0005, segments=1)
     pane = glass.finish(collection)
     pane.visible_shadow = False
     return [frame.finish(collection), pane]

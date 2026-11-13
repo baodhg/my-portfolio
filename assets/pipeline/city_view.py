@@ -9,7 +9,9 @@ from mathutils import Vector
 
 OUT_DIR = sys.argv[sys.argv.index('--') + 1]
 SAMPLES = int(os.environ.get('VIEW_SAMPLES', '96'))
-RESOLUTION = (960, 1260)
+RESOLUTION = (2400, 1600)
+LONGITUDE = math.radians(75.0)
+LATITUDE = (math.radians(-60.0), math.radians(40.0))
 RIVER_FAR = 360.0
 HAZE_REACH = 9000.0
 CABLE_HUES = [(1.0, 0.2, 0.3), (1.0, 0.6, 0.15), (1.0, 0.9, 0.3), (0.3, 0.9, 0.6), (0.25, 0.6, 1.0), (0.7, 0.5, 1.0)]
@@ -290,15 +292,38 @@ def build(mode):
         for name, value in (('sun_elevation', math.radians(34.0)), ('sun_rotation', math.radians(215.0)), ('air_density', 1.6), ('dust_density', 3.0), ('aerosol_density', 3.0)):
             if hasattr(sky, name):
                 setattr(sky, name, value)
-        world.node_tree.links.new(sky.outputs['Color'], background.inputs['Color'])
+        coords = world.node_tree.nodes.new('ShaderNodeTexCoord')
+        stretch = world.node_tree.nodes.new('ShaderNodeMapping')
+        stretch.inputs['Scale'].default_value = (1.0, 1.0, 4.5)
+        puffs = world.node_tree.nodes.new('ShaderNodeTexNoise')
+        puffs.inputs['Scale'].default_value = 2.2
+        puffs.inputs['Detail'].default_value = 9.0
+        puffs.inputs['Roughness'].default_value = 0.62
+        cover = world.node_tree.nodes.new('ShaderNodeValToRGB')
+        cover.color_ramp.elements[0].position = 0.5
+        cover.color_ramp.elements[1].position = 0.72
+        cover.color_ramp.elements[1].color = (0.85, 0.85, 0.85, 1.0)
+        clouds = world.node_tree.nodes.new('ShaderNodeMixRGB')
+        clouds.inputs[2].default_value = (9.0, 9.0, 9.4, 1.0)
+        world.node_tree.links.new(coords.outputs['Generated'], stretch.inputs['Vector'])
+        world.node_tree.links.new(stretch.outputs[0], puffs.inputs['Vector'])
+        world.node_tree.links.new(puffs.outputs['Fac'], cover.inputs['Fac'])
+        world.node_tree.links.new(cover.outputs['Color'], clouds.inputs['Fac'])
+        world.node_tree.links.new(sky.outputs['Color'], clouds.inputs[1])
+        world.node_tree.links.new(clouds.outputs[0], background.inputs['Color'])
         background.inputs['Strength'].default_value = 0.3
 
     data = bpy.data.cameras.new('camera')
-    data.lens = 30
+    data.type = 'PANO'
+    for holder in (data, getattr(data, 'cycles', None)):
+        if holder is not None and hasattr(holder, 'panorama_type'):
+            holder.panorama_type = 'EQUIRECTANGULAR'
+            holder.longitude_min, holder.longitude_max = -LONGITUDE, LONGITUDE
+            holder.latitude_min, holder.latitude_max = LATITUDE
     data.clip_end = 20000
     camera = bpy.data.objects.new('camera', data)
-    camera.location = (60.0, -230.0, 118.0)
-    camera.rotation_euler = (Vector((-80.0, 560.0, 108.0)) - camera.location).to_track_quat('-Z', 'Y').to_euler()
+    camera.location = (-60.0, -230.0, 96.0)
+    camera.rotation_euler = (math.pi / 2, 0.0, 0.0)
     collection.objects.link(camera)
     scene.camera = camera
     scene.render.engine = 'CYCLES'
