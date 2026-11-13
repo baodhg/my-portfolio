@@ -1,4 +1,4 @@
-import { Box3, CanvasTexture, Matrix3, Matrix4, Mesh, PlaneGeometry, SRGBColorSpace, ShaderMaterial, TextureLoader, Vector2, Vector3 } from 'three';
+import { Box3, CanvasTexture, Mesh, PlaneGeometry, SRGBColorSpace, ShaderMaterial, TextureLoader, Vector2, Vector3 } from 'three';
 import type { Camera, Object3D, Texture } from 'three';
 
 export interface Weather {
@@ -21,48 +21,47 @@ interface Bead {
 
 const GLASS_NODE = 'window_glass';
 const VIEW_BASE = `${import.meta.env.BASE_URL}view/`;
-const LONGITUDE = (80 * Math.PI) / 180;
-const LATITUDE = new Vector2((-45 * Math.PI) / 180, (45 * Math.PI) / 180);
-const GAZE = new Vector2((-19 * Math.PI) / 180, (-4 * Math.PI) / 180);
+const DEGREE = Math.PI / 180;
+const LONGITUDE = 80 * DEGREE;
+const LATITUDE = new Vector2(-45 * DEGREE, 45 * DEGREE);
+const GAZE = new Vector2(-19 * DEGREE, 5 * DEGREE);
+const SPAN = new Vector2(46 * DEGREE, 60 * DEGREE);
+const PARALLAX = new Vector2(0.25, 0.2);
+const DAY_HAZE = new Vector3(0.74, 0.8, 0.86);
+const NIGHT_HAZE = new Vector3(0.03, 0.04, 0.08);
 const RAIN_WIDTH = 512;
 const RAIN_HEIGHT = 672;
 const STREAKS = 110;
 const BEADS = 46;
 const BEHIND = 0.02;
-const CLOSENESS = 0.16;
 
 const VERTEX = `
-varying vec3 vWorld;
 varying vec2 vUv;
 void main() {
   vUv = uv;
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vWorld = world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const FRAGMENT = `
 uniform sampler2D dayMap;
 uniform sampler2D nightMap;
 uniform sampler2D rainMap;
 uniform float night;
-uniform vec3 forward;
-uniform vec3 side;
-uniform vec3 centre;
-uniform float closeness;
-uniform mat3 turn;
+uniform vec2 gaze;
+uniform vec2 span;
+uniform vec2 shift;
 uniform float longitude;
 uniform vec2 latitude;
-varying vec3 vWorld;
+uniform vec3 dayHaze;
+uniform vec3 nightHaze;
 varying vec2 vUv;
 void main() {
-  vec3 eye = centre + (cameraPosition - centre) * closeness;
-  vec3 ray = normalize(vWorld - eye);
-  vec3 local = turn * vec3(dot(ray, side), ray.y, dot(ray, forward));
-  float around = atan(local.x, max(local.z, 0.0001));
-  float lift = asin(clamp(local.y, -1.0, 1.0));
-  vec2 at = vec2(0.5 + around / (2.0 * longitude), (lift - latitude.x) / (latitude.y - latitude.x));
+  vec2 angle = gaze + (vUv - 0.5) * span + shift;
+  vec2 at = vec2(0.5 + angle.x / (2.0 * longitude), (angle.y - latitude.x) / (latitude.y - latitude.x));
+  vec2 margin = min(at, 1.0 - at);
+  float inside = smoothstep(0.0, 0.04, min(margin.x, margin.y));
   at = clamp(at, 0.002, 0.998);
   vec3 view = mix(texture2D(dayMap, at).rgb, texture2D(nightMap, at).rgb, night);
+  view = mix(mix(dayHaze, nightHaze, night), view, inside);
   vec4 rain = texture2D(rainMap, vUv);
   view = mix(view, rain.rgb, rain.a * night);
   gl_FragColor = vec4(view, 1.0);
@@ -100,13 +99,13 @@ export function createWeather(room: Object3D, named: (node: Object3D) => string,
     nightMap: { value: viewOf('night.jpg') },
     rainMap: { value: rainMap },
     night: { value: 0 },
-    forward: { value: forward },
-    centre: { value: centre },
-    closeness: { value: CLOSENESS },
-    turn: { value: new Matrix3() },
-    side: { value: side },
+    gaze: { value: GAZE },
+    span: { value: SPAN },
+    shift: { value: new Vector2() },
     longitude: { value: LONGITUDE },
     latitude: { value: LATITUDE },
+    dayHaze: { value: DAY_HAZE },
+    nightHaze: { value: NIGHT_HAZE },
   };
   const view = new Mesh(new PlaneGeometry(sideways ? size.z : size.x, size.y), new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, toneMapped: false }));
   view.position.copy(centre).addScaledVector(forward, BEHIND);
@@ -115,19 +114,17 @@ export function createWeather(room: Object3D, named: (node: Object3D) => string,
   const streaks: Streak[] = Array.from({ length: STREAKS }, () => ({ x: Math.random() * RAIN_WIDTH, offset: Math.random() * RAIN_HEIGHT, speed: 520 + Math.random() * 360, length: 26 + Math.random() * 38 }));
   const beads: Bead[] = Array.from({ length: BEADS }, () => ({ x: Math.random() * RAIN_WIDTH, y: Math.random() * RAIN_HEIGHT, radius: 1.6 + Math.random() * 3.2, slide: Math.random() < 0.22 ? 14 + Math.random() * 30 : 0 }));
   let clock = 0;
-  let aimed = false;
+  let home: Vector2 | null = null;
+  const ray = new Vector3();
+  const angles = new Vector2();
 
   return {
     update(deltaSeconds, night, camera) {
       uniforms.night.value = night;
-      if (!aimed) {
-        const ray = centre.clone().sub(camera.position).normalize();
-        const around = Math.atan2(ray.dot(side), ray.dot(forward));
-        const lift = Math.asin(ray.y);
-        const turn = new Matrix4().makeRotationY(GAZE.x).multiply(new Matrix4().makeRotationX(lift - GAZE.y)).multiply(new Matrix4().makeRotationY(-around));
-        uniforms.turn.value.setFromMatrix4(turn);
-        aimed = true;
-      }
+      ray.copy(centre).sub(camera.position).normalize();
+      angles.set(Math.atan2(ray.dot(side), Math.max(ray.dot(forward), 0.05)), Math.asin(Math.min(1, Math.max(-1, ray.y))));
+      home ??= angles.clone();
+      uniforms.shift.value.copy(angles).sub(home).multiply(PARALLAX);
       if (night < 0.01) return;
       clock += deltaSeconds;
       context.clearRect(0, 0, RAIN_WIDTH, RAIN_HEIGHT);

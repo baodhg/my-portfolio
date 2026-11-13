@@ -14,7 +14,7 @@ LONGITUDE = math.radians(80.0)
 LATITUDE = (math.radians(-45.0), math.radians(45.0))
 RIVER_FAR = 360.0
 HAZE_REACH = 9000.0
-CABLE_HUES = [(1.0, 0.2, 0.3), (1.0, 0.6, 0.15), (1.0, 0.9, 0.3), (0.3, 0.9, 0.6), (0.25, 0.6, 1.0), (0.7, 0.5, 1.0)]
+CABLE_HUES = [(1.0, 0.12, 0.5), (0.15, 0.35, 1.0)]
 
 
 def hazed(tree, shader, haze, reach=HAZE_REACH):
@@ -87,8 +87,8 @@ def facade(name, glass, frame, haze, night, window=(3.2, 3.6)):
     tree.links.new(rough.outputs[0], shader.inputs['Roughness'])
     shader.inputs['Metallic'].default_value = 0.85
     if night:
-        lit = bricks((1.0, 0.78, 0.48), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.86)
-        cool = bricks((0.6, 0.8, 1.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.975)
+        lit = bricks((1.0, 0.78, 0.48), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.94)
+        cool = bricks((0.6, 0.8, 1.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.988)
         cool.inputs['Scale'].default_value = 1.37
         both = tree.nodes.new('ShaderNodeMixRGB')
         both.blend_type = 'ADD'
@@ -97,8 +97,8 @@ def facade(name, glass, frame, haze, night, window=(3.2, 3.6)):
         tree.links.new(cool.outputs['Color'], both.inputs[2])
         info = tree.nodes.new('ShaderNodeObjectInfo')
         level = tree.nodes.new('ShaderNodeMapRange')
-        level.inputs['To Min'].default_value = 0.6
-        level.inputs['To Max'].default_value = 1.6
+        level.inputs['To Min'].default_value = 0.3
+        level.inputs['To Max'].default_value = 1.3
         tree.links.new(info.outputs['Random'], level.inputs['Value'])
         tree.links.new(both.outputs[0], shader.inputs['Emission Color'])
         tree.links.new(level.outputs[0], shader.inputs['Emission Strength'])
@@ -173,12 +173,19 @@ def build(mode):
     scene = bpy.context.scene
     collection = scene.collection
     rng = random.Random(81)
-    haze = (0.03, 0.04, 0.09) if night else (0.62, 0.74, 0.88)
+    haze = (0.03, 0.026, 0.03) if night else (0.56, 0.7, 0.88)
+    extras = random.Random(7)
     cube = unit_cube()
     glasses = [(0.2, 0.34, 0.5), (0.28, 0.4, 0.48), (0.14, 0.24, 0.38), (0.4, 0.45, 0.5), (0.2, 0.32, 0.36), (0.5, 0.42, 0.32)]
     frames = [(0.75, 0.77, 0.8), (0.2, 0.22, 0.25), (0.55, 0.52, 0.48)]
     facades = [facade('facade_{}'.format(index), glass, frames[index % 3], haze, night, (2.6 + index * 0.35, 3.3 + (index % 2) * 0.5)) for index, glass in enumerate(glasses)]
     concrete = plain('concrete', (0.62, 0.62, 0.6), 0.8, haze)
+    crown_light = plain('crown_light', (0.9, 0.86, 0.78), 0.5, haze, emission=((1.0, 0.8, 0.5), 14.0 if night else 0.0))
+    leds = [plain('led_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=(hue, 9.0 if night else 0.0)) for index, hue in enumerate([(0.1, 0.9, 0.8), (1.0, 0.1, 0.15), (0.15, 0.35, 1.0), (1.0, 0.2, 0.7), (1.0, 0.75, 0.3)])]
+    street = [plain('street_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=(hue, 40.0)) for index, hue in enumerate([(1.0, 0.7, 0.35), (1.0, 0.6, 0.3), (1.0, 0.82, 0.55), (1.0, 0.75, 0.4), (0.3, 0.8, 1.0), (1.0, 0.3, 0.6)])]
+    hotel = plain('hotel', (0.55, 0.47, 0.36), 0.7, haze, emission=((1.0, 0.55, 0.18), 0.3 if night else 0.0))
+    flags = [plain('flag_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=(hue, 1.8)) for index, hue in enumerate([(0.1, 0.25, 1.0), (1.0, 0.08, 0.12), (0.9, 0.9, 1.0)])]
+    hull = plain('hull', (0.7, 0.7, 0.68), 0.5, haze, emission=((1.0, 0.7, 0.35), 0.8 if night else 0.0))
 
     water = bpy.data.materials.new('river')
     water.use_nodes = True
@@ -189,38 +196,40 @@ def build(mode):
     noise.inputs['Scale'].default_value = 0.06
     noise.inputs['Detail'].default_value = 6.0
     bump = water.node_tree.nodes.new('ShaderNodeBump')
-    bump.inputs['Strength'].default_value = 0.3
+    bump.inputs['Strength'].default_value = 0.55 if night else 0.3
     bump.inputs['Distance'].default_value = 1.0
     water.node_tree.links.new(noise.outputs['Fac'], bump.inputs['Height'])
     water.node_tree.links.new(bump.outputs[0], surface.inputs['Normal'])
     hazed(water.node_tree, surface.outputs[0], haze)
     box(collection, 'river', (0.0, RIVER_FAR / 2, -1.0), (9000.0, RIVER_FAR, 2.0), water, cube)
-    ground = plain('ground', (0.03, 0.035, 0.04) if night else (0.33, 0.36, 0.32), 0.9, haze)
+    ground = plain('ground', (0.02, 0.02, 0.022) if night else (0.15, 0.15, 0.16), 0.9, haze)
     box(collection, 'far_bank', (0.0, RIVER_FAR + 3000.0, 0.0), (9000.0, 6000.0, 3.0), ground, cube)
     lawn = plain('lawn', (0.02, 0.04, 0.025) if night else (0.16, 0.3, 0.12), 0.9, haze)
     box(collection, 'near_bank', (0.0, -400.0, 0.5), (9000.0, 800.0, 3.0), lawn, cube)
     promenade = plain('promenade', (0.1, 0.1, 0.11) if night else (0.6, 0.58, 0.54), 0.7, haze)
     box(collection, 'walk', (0.0, -14.0, 1.2), (9000.0, 16.0, 2.0), promenade, cube)
 
-    leaf = plain('leaf', (0.015, 0.03, 0.02) if night else (0.1, 0.24, 0.08), 0.85, haze)
+    leaves = [plain('leaf_{}'.format(index), (0.01, 0.018, 0.012) if night else tone, 0.9, haze) for index, tone in enumerate([(0.05, 0.16, 0.04), (0.08, 0.2, 0.05), (0.04, 0.12, 0.05), (0.11, 0.2, 0.06)])]
     crown = bpy.data.meshes.new('crown')
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
     bm.to_mesh(crown)
     bm.free()
+    for polygon in crown.polygons:
+        polygon.use_smooth = True
     for _ in range(420):
         tree = bpy.data.objects.new('tree', crown)
         size = rng.uniform(5.0, 10.0)
         tree.location = (rng.uniform(-700.0, 700.0), rng.uniform(-330.0, -30.0), 2.0 + size * 0.8)
-        tree.scale = (size, size, size * rng.uniform(0.8, 1.2))
-        assign(tree, leaf)
+        tree.scale = (size * rng.uniform(0.8, 1.3), size * rng.uniform(0.8, 1.3), size * rng.uniform(0.9, 1.5))
+        assign(tree, rng.choice(leaves))
         collection.objects.link(tree)
     for _ in range(260):
         tree = bpy.data.objects.new('tree', crown)
         size = rng.uniform(5.0, 9.0)
         tree.location = (rng.uniform(-1600.0, 1600.0), RIVER_FAR + rng.uniform(8.0, 40.0), 2.0 + size * 0.8)
         tree.scale = (size, size, size)
-        assign(tree, leaf)
+        assign(tree, rng.choice(leaves))
         collection.objects.link(tree)
 
     lamp = plain('lamp', (1.0, 0.8, 0.5), 0.4, haze, emission=((1.0, 0.72, 0.4), 25.0 if night else 0.0))
@@ -232,9 +241,23 @@ def build(mode):
 
     def tower(x, y, width, depth, height, material=None):
         chosen = material or rng.choice(facades)
-        box(collection, 'tower', (x, y, height / 2), (width, depth, height), chosen, cube)
-        if height > 70 and rng.random() < 0.6:
-            box(collection, 'crown', (x, y, height + 3.0), (width * 0.6, depth * 0.6, 6.0), concrete, cube)
+        lit, striped, hue = rng.random() < 0.5, rng.random() < 0.3, rng.choice(leds)
+        if height < 90:
+            box(collection, 'tower', (x, y, height / 2), (width, depth, height), chosen, cube)
+            if lit:
+                box(collection, 'plant', (x, y, height + 1.5), (width * 0.4, depth * 0.4, 3.0), concrete, cube)
+            return
+        shoulder = height * 0.84
+        box(collection, 'podium', (x, y, 8.0), (width * 1.5, depth * 1.5, 16.0), chosen, cube)
+        box(collection, 'tower', (x, y, shoulder / 2), (width, depth, shoulder), chosen, cube)
+        box(collection, 'upper', (x, y, (shoulder + height) / 2), (width * 0.72, depth * 0.72, height - shoulder), chosen, cube)
+        box(collection, 'cap', (x, y, height + 1.5), (width * 0.74, depth * 0.74, 3.0), crown_light if lit else concrete, cube)
+        box(collection, 'plant', (x, y, height + 6.0), (width * 0.3, depth * 0.3, 6.0), concrete, cube)
+        if lit:
+            box(collection, 'band', (x, y, shoulder + 1.0), (width * 1.02, depth * 1.02, 2.0), crown_light, cube)
+        if night and striped:
+            for edge in (-1.0, 1.0):
+                box(collection, 'strip', (x + edge * width / 2, y - depth / 2, shoulder / 2), (1.4, 1.4, shoulder), hue, cube)
 
     for _ in range(950):
         x = rng.uniform(-1900.0, 1900.0)
@@ -244,6 +267,20 @@ def build(mode):
         tower(x, y, rng.uniform(18.0, 46.0), rng.uniform(18.0, 46.0), height)
     for x, y, height in [(-330.0, 520.0, 206.0), (-180.0, 610.0, 165.0), (130.0, 470.0, 195.0), (260.0, 560.0, 150.0), (-470.0, 640.0, 170.0), (420.0, 700.0, 160.0), (-640.0, 520.0, 130.0)]:
         tower(x, y, rng.uniform(34.0, 46.0), rng.uniform(30.0, 42.0), height)
+    for index, (width, base, top) in enumerate(((64.0, 0.0, 300.0), (48.0, 300.0, 370.0), (30.0, 370.0, 410.0))):
+        box(collection, 'landmark', (-850.0, 1400.0, (base + top) / 2), (width, width, top - base), flags[index] if night else facades[1], cube)
+    rod(collection, (-850.0, 1400.0, 410.0), (-850.0, 1400.0, 462.0), 1.2, concrete)
+    for _ in range(14):
+        box(collection, 'hotel', (extras.uniform(-1500.0, 1500.0), RIVER_FAR + extras.uniform(50.0, 130.0), 0.0), (extras.uniform(60.0, 110.0), 30.0, extras.uniform(36.0, 60.0)), hotel, cube)
+    for _ in range(7):
+        box(collection, 'boat', (extras.uniform(-700.0, 700.0), extras.uniform(110.0, 330.0), 2.0), (extras.uniform(18.0, 34.0), 7.0, 5.0), hull, cube)
+    if night:
+        for _ in range(2600):
+            size = extras.uniform(1.0, 2.2)
+            box(collection, 'light', (extras.uniform(-2200.0, 2200.0), RIVER_FAR + 4.0 + 1500.0 * extras.random() ** 2, extras.uniform(3.0, 16.0)), (size, size, size), extras.choice(street), cube)
+        for index in range(46):
+            for edge in (-12.5, 12.5):
+                box(collection, 'deck_light', (-175.0 + edge, -60.0 + index * 11.0, 18.0), (0.9, 0.9, 0.9), leds[2], cube)
     tapered = facades[0]
     lofted(collection, 'bank_tower', [((40.0, 430.0), 30.0, 22.0, 0.0), ((40.0, 430.0), 28.0, 21.0, 120.0), ((40.0, 430.0), 22.0, 17.0, 190.0), ((40.0, 430.0), 14.0, 11.0, 206.0)], tapered)
 
@@ -267,12 +304,13 @@ def build(mode):
     rod(collection, (1150.0, 2500.0, 461.0), (1150.0, 2500.0, 520.0), 1.2, concrete)
 
     steel = plain('bridge', (0.9, 0.9, 0.9), 0.4, haze)
+    pylon = plain('pylon', (0.92, 0.92, 0.92), 0.4, haze, emission=((1.0, 0.1, 0.5), 5.0 if night else 0.0))
     span = -175.0
     box(collection, 'deck', (span, RIVER_FAR / 2, 16.0), (24.0, RIVER_FAR + 160.0, 2.4), steel, cube)
     for y in (40.0, 140.0, 300.0):
         box(collection, 'pier', (span, y, 7.0), (8.0, 8.0, 16.0), concrete, cube)
     foot, top = Vector((span, 150.0, 16.0)), Vector((span, 208.0, 128.0))
-    rod(collection, foot, top, 3.4, steel)
+    rod(collection, foot, top, 3.4, pylon)
     for index in range(16):
         anchor = Vector((span, 20.0 + index * 8.0 if index < 12 else 240.0 + (index - 12) * 24.0, 17.5))
         hook = foot.lerp(top, 0.45 + 0.55 * (index % 12) / 11)
@@ -285,8 +323,20 @@ def build(mode):
     scene.world = world
     background = world.node_tree.nodes['Background']
     if night:
-        background.inputs['Color'].default_value = (0.02, 0.03, 0.09, 1.0)
-        background.inputs['Strength'].default_value = 0.6
+        coords = world.node_tree.nodes.new('ShaderNodeTexCoord')
+        split = world.node_tree.nodes.new('ShaderNodeSeparateXYZ')
+        rise = world.node_tree.nodes.new('ShaderNodeMapRange')
+        rise.inputs['From Min'].default_value = 0.0
+        rise.inputs['From Max'].default_value = 0.7
+        rise.interpolation_type = 'SMOOTHERSTEP'
+        glow = world.node_tree.nodes.new('ShaderNodeMixRGB')
+        glow.inputs[1].default_value = (0.05, 0.032, 0.026, 1.0)
+        glow.inputs[2].default_value = (0.004, 0.005, 0.012, 1.0)
+        world.node_tree.links.new(coords.outputs['Generated'], split.inputs[0])
+        world.node_tree.links.new(split.outputs['Z'], rise.inputs['Value'])
+        world.node_tree.links.new(rise.outputs[0], glow.inputs['Fac'])
+        world.node_tree.links.new(glow.outputs[0], background.inputs['Color'])
+        background.inputs['Strength'].default_value = 1.0
     else:
         sky = world.node_tree.nodes.new('ShaderNodeTexSky')
         for name, value in (('sun_elevation', math.radians(34.0)), ('sun_rotation', math.radians(215.0)), ('air_density', 1.6), ('dust_density', 3.0), ('aerosol_density', 3.0)):
@@ -304,7 +354,7 @@ def build(mode):
         cover.color_ramp.elements[1].position = 0.72
         cover.color_ramp.elements[1].color = (0.85, 0.85, 0.85, 1.0)
         clouds = world.node_tree.nodes.new('ShaderNodeMixRGB')
-        clouds.inputs[2].default_value = (9.0, 9.0, 9.4, 1.0)
+        clouds.inputs[2].default_value = (4.0, 4.0, 4.2, 1.0)
         world.node_tree.links.new(coords.outputs['Generated'], stretch.inputs['Vector'])
         world.node_tree.links.new(stretch.outputs[0], puffs.inputs['Vector'])
         world.node_tree.links.new(puffs.outputs['Fac'], cover.inputs['Fac'])
@@ -332,7 +382,12 @@ def build(mode):
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = RESOLUTION
     scene.view_settings.view_transform = 'AgX'
-    scene.view_settings.exposure = 0.4 if night else -0.5
+    scene.view_settings.exposure = 0.4 if night else -2.0
+    if not night:
+        try:
+            scene.view_settings.look = 'AgX - Medium High Contrast'
+        except TypeError:
+            pass
     scene.render.image_settings.file_format = 'JPEG'
     scene.render.image_settings.quality = 90
     scene.render.filepath = os.path.join(OUT_DIR, mode + '.jpg')
