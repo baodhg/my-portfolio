@@ -42,10 +42,10 @@ const TRANSITION_SECONDS = 1.4;
 const DAY_ENVIRONMENT = 0.55;
 const NIGHT_ENVIRONMENT = 0.08;
 const ORBIT_AZIMUTH = Math.PI / 5;
+const ORBIT_LEFT = 1.35;
 const ORBIT_POLAR_UP = 0.3;
-const ORBIT_POLAR_DOWN = 0.12;
+const ORBIT_POLAR_DOWN = 0.42;
 const MAX_EMISSIVE = 2.5;
-const FOCUS_SECONDS = 1.1;
 const POINTER_IDLE_MS = 3000;
 const POINTER_SAMPLE_MS = 90;
 const MASCOT_ROAM = 0.9;
@@ -185,7 +185,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   controls.update();
   const homeAzimuth = controls.getAzimuthalAngle();
   const homePolar = controls.getPolarAngle();
-  controls.minAzimuthAngle = homeAzimuth - ORBIT_AZIMUTH;
+  controls.minAzimuthAngle = homeAzimuth - ORBIT_LEFT;
   controls.maxAzimuthAngle = homeAzimuth + ORBIT_AZIMUTH;
   controls.minPolarAngle = homePolar - ORBIT_POLAR_UP;
   controls.maxPolarAngle = homePolar + ORBIT_POLAR_DOWN;
@@ -251,7 +251,6 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     attention = { kind: onScreen ? 'screen' : 'point', x: hit.point.x, z: hit.point.z };
   }
 
-  let baseDistance = homeDistance;
   const viewDirection = home.clone().sub(target).normalize();
   function resize(): void {
     const width = window.innerWidth;
@@ -265,8 +264,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     camera.fov = framing.verticalFov;
     camera.updateProjectionMatrix();
     const distance = homeDistance * framing.distanceFactor;
-    baseDistance = distance;
-    controls.minDistance = distance * 0.7;
+    controls.minDistance = distance * 0.35;
     controls.maxDistance = distance * 1.25;
     const offset = camera.position.clone().sub(target);
     if (offset.lengthSq() > 0) viewDirection.copy(offset).normalize();
@@ -275,10 +273,6 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   window.addEventListener('resize', resize);
   resize();
 
-  const focusPoint = target.clone();
-  let focusBlend = 0;
-  const freeView = new Vector3();
-  const focusSeat = new Vector3();
   let mode: Mode = 'day';
   let progress = 0;
   let last = performance.now();
@@ -303,25 +297,6 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
       if (pressing) heldKeys.set(pressing, 1);
       terminal?.hold(pressing);
       terminal?.update(delta);
-    }
-    const showing = projectors?.focus() ?? null;
-    if (showing) focusPoint.copy(showing);
-    const before = focusBlend;
-    focusBlend = stepToward(focusBlend, showing ? 1 : 0, delta, FOCUS_SECONDS);
-    if (focusBlend > 0 || before > 0) {
-      const amount = smoothstep(focusBlend);
-      if (before === 0) freeView.copy(camera.position);
-      const seat = projectors?.viewpoint();
-      if (seat) focusSeat.copy(seat);
-      const focusing = focusBlend > 0;
-      controls.minAzimuthAngle = focusing ? -Infinity : homeAzimuth - ORBIT_AZIMUTH;
-      controls.maxAzimuthAngle = focusing ? Infinity : homeAzimuth + ORBIT_AZIMUTH;
-      controls.minPolarAngle = focusing ? 0.2 : homePolar - ORBIT_POLAR_UP;
-      controls.maxPolarAngle = focusing ? Math.PI / 2 : homePolar + ORBIT_POLAR_DOWN;
-      controls.minDistance = focusing ? 0.6 : baseDistance * 0.7;
-      controls.enabled = !focusing;
-      controls.target.lerpVectors(target, focusPoint, amount);
-      camera.position.lerpVectors(freeView, focusSeat, amount);
     }
     controls.update();
     renderer.render(scene, camera);

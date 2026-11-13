@@ -48,7 +48,6 @@ import { smoothstep, stepToward } from './transition.ts';
 export interface Projectors {
   update(deltaSeconds: number, night: number): void;
   focus(): Vector3 | null;
-  viewpoint(): Vector3 | null;
   show(id: string | null): void;
 }
 
@@ -97,7 +96,6 @@ const DESK_TOP = 0.73;
 const STANDS: [number, number][] = [[-1.28, 0.52], [-1.28, 0.82], [-1.28, 1.12]];
 const FACING = -Math.PI / 2;
 const HOVER = new Vector3(-0.5, 0.4, 0);
-const VIEWPOINT = new Vector3(-1.55, 0.1, 0);
 const FALLBACK_LENS = new Vector3(0, 0.056, 0.058);
 const SPAN = 0.62;
 const RISE = (SPAN * PANEL_HEIGHT) / PANEL_WIDTH;
@@ -304,7 +302,6 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   const pointer = new Vector2();
   const pressed = new Vector2();
   let active = -1;
-  const eye = new Vector3();
   let clock = 0;
 
   function unitAt(event: PointerEvent): number {
@@ -327,10 +324,6 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
 
   return {
     focus: () => units[active]?.centre ?? null,
-    viewpoint: () => {
-      const unit = units[active];
-      return unit ? eye.copy(unit.centre).add(VIEWPOINT) : null;
-    },
     show(id) {
       active = units.findIndex((unit) => unit.story.id === id);
     },
