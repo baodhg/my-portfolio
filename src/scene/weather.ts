@@ -26,6 +26,17 @@ const STREAKS = 110;
 const BEADS = 46;
 const BEHIND = 0.03;
 
+const VIEW_BASE = `${import.meta.env.BASE_URL}view/`;
+
+function rendered(canvas: HTMLCanvasElement, file: string, loaded: () => void): void {
+  const image = new Image();
+  image.addEventListener('load', () => {
+    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+    loaded();
+  });
+  image.src = `${VIEW_BASE}${file}`;
+}
+
 function scenery(night: boolean): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = VIEW_WIDTH;
@@ -65,10 +76,15 @@ export function createWeather(room: Object3D, named: (node: Object3D) => string,
   room.add(view);
   const day = scenery(false);
   const dusk = scenery(true);
+  let painted = -1;
+  const repaint = (): void => {
+    painted = -1;
+  };
+  rendered(day, 'day.jpg', repaint);
+  rendered(dusk, 'night.jpg', repaint);
   const streaks: Streak[] = Array.from({ length: STREAKS }, () => ({ x: Math.random() * VIEW_WIDTH, offset: Math.random() * VIEW_HEIGHT, speed: 520 + Math.random() * 360, length: 26 + Math.random() * 38 }));
   const beads: Bead[] = Array.from({ length: BEADS }, () => ({ x: Math.random() * VIEW_WIDTH, y: Math.random() * VIEW_HEIGHT, radius: 1.6 + Math.random() * 3.2, slide: Math.random() < 0.22 ? 14 + Math.random() * 30 : 0 }));
   let clock = 0;
-  let painted = -1;
 
   return {
     update(deltaSeconds, night) {
