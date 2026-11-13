@@ -4,6 +4,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 import audio
+import awards
 import chair
 import decor
 import desk
@@ -13,6 +14,7 @@ import laptop_stand
 import mascot
 import neon
 import pc_case
+import phone
 import peripherals
 import props
 import studio
@@ -50,6 +52,8 @@ LAYOUT = [
     ('furniture', pc_case.build_pc_case, at((0.58, -1.32, TOP), -math.pi / 2)),
     ('room', window.build_window, at((studio.WINDOW_CENTRE[0], studio.WINDOW_CENTRE[1], studio.WINDOW_CENTRE[2] - window.OPENING_HEIGHT / 2))),
     ('room', window.build_street_lamp, at((studio.STREET_LAMP_HEAD[0], studio.STREET_LAMP_HEAD[1] + window.ARM_REACH, studio.STREET_LAMP_HEAD[2] - window.HEAD_HEIGHT), math.pi / 2)),
+    ('room', awards.build_certificate_hanging, at((-1.15, 0.55, 1.25), -0.52)),
+    ('devices', phone.build_iphone, at((-0.4, -0.3, MAT), 0.15)),
     ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 1.1))),
     ('devices', displays.build_curved_monitor, at((0.05, 0.12, TOP))),
     ('devices', displays.build_vertical_monitor, at((-0.75, -0.01, TOP), 0.3)),

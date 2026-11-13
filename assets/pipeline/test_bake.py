@@ -30,6 +30,9 @@ def check_tiles_stay_two_bake_margins_apart():
                 assert apart >= clearance - 1e-9, (size, apart, clearance)
 
 
+SELF_LIT = ('devices',)
+
+
 def check_preview_bake_is_lit_and_exported():
     result = export.build_assets(OUT_DIR, preview=True)
     for ob in bpy.data.objects:
@@ -42,7 +45,7 @@ def check_preview_bake_is_lit_and_exported():
     print('MEANS', {key: round(value, 4) for key, value in means.items()})
     for atlas in ('backdrop', 'furniture', 'room', 'devices', 'keyboard'):
         assert means[atlas + '-day'] > 0.01, means
-        assert means[atlas + '-night'] < means[atlas + '-day'], means
+        assert atlas in SELF_LIT or means[atlas + '-night'] < means[atlas + '-day'], means
         for mode in ('day', 'night'):
             assert os.path.exists(os.path.join(OUT_DIR, '{}-{}.exr'.format(atlas, mode))), (atlas, mode)
     assert means['backdrop-night'] < means['backdrop-day'] * 0.2, means

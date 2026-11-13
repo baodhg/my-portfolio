@@ -1,3 +1,5 @@
+import importlib
+
 import bpy
 
 
@@ -38,9 +40,24 @@ LIBRARY = {
     'cover_navy': {'color': '#1f2b45', 'roughness': 0.8, 'surface': 'woven'},
     'cover_rust': {'color': '#9a4a2f', 'roughness': 0.8, 'surface': 'woven'},
     'cover_sand': {'color': '#cdbf9f', 'roughness': 0.8, 'surface': 'woven'},
+    'projector_lens': {'color': '#1b2740', 'roughness': 0.04, 'coat': 1.0, 'surface': 'gloss'},
+    'projector_accent': {'color': '#ff5c93', 'roughness': 0.45, 'surface': 'satin'},
     'lamp_sodium': {'color': '#f4e6cf', 'roughness': 0.35, 'surface': 'plain'},
+    'frame_gold': {'color': '#c8a046', 'roughness': 0.3, 'metallic': 1.0, 'surface': 'satin'},
+    'mat_board': {'color': '#f2f0e9', 'roughness': 0.88, 'surface': 'plain'},
+    'frame_backing': {'color': '#4d4136', 'roughness': 0.85, 'surface': 'plain'},
+    'certificate_print': {'color': '#f6f0df', 'roughness': 0.7, 'surface': 'printed', 'screen': 'certificate', 'source': 'awards'},
     'mascot_body': {'color': '#c9400f', 'roughness': 0.55, 'surface': 'satin'},
     'mascot_eye': {'color': '#141110', 'roughness': 0.3, 'surface': 'plain'},
+    'phone_steel': {'color': '#5a5263', 'roughness': 0.1, 'metallic': 1.0, 'surface': 'gloss'},
+    'phone_back': {'color': '#4a4354', 'roughness': 0.46, 'coat': 0.25, 'surface': 'satin'},
+    'phone_plateau': {'color': '#453e4f', 'roughness': 0.1, 'coat': 0.7, 'surface': 'gloss'},
+    'phone_antenna': {'color': '#39343f', 'roughness': 0.5, 'surface': 'satin'},
+    'lens_glass': {'color': '#06070b', 'roughness': 0.03, 'coat': 1.0, 'surface': 'gloss'},
+    'lens_coating': {'color': '#0d1230', 'roughness': 0.06, 'coat': 1.0, 'surface': 'gloss'},
+    'flash_lens': {'color': '#f1e8cf', 'roughness': 0.25, 'surface': 'plain'},
+    'flash_orange': {'color': '#e8782a', 'roughness': 0.4, 'surface': 'plain'},
+    'screen_phone': {'color': '#000000', 'roughness': 0.06, 'coat': 0.6, 'surface': 'screen', 'screen': 'phone', 'source': 'phone', 'strength': 1.6},
     'tumbler_pink': {'color': '#e79ab4', 'roughness': 0.38, 'surface': 'painted'},
     'tumbler_lid': {'color': '#f3eef0', 'roughness': 0.3, 'surface': 'satin'},
     'coffee': {'color': '#1c100a', 'roughness': 0.04, 'surface': 'gloss'},
@@ -178,12 +195,19 @@ def add_surface_detail(material, surface, roughness, color):
         tree.links.new(shade.outputs['Color'], shader.inputs['Base Color'])
 
 
+def generator_for(spec):
+    import screens
+    if 'source' in spec:
+        importlib.import_module(spec['source'])
+    return screens.GENERATORS[spec['screen']]
+
+
 def light_screen(material, spec):
     import screens
     tree = material.node_tree
     shader = tree.nodes['Principled BSDF']
     texture = tree.nodes.new('ShaderNodeTexImage')
-    texture.image = screens.GENERATORS[spec['screen']]()
+    texture.image = generator_for(spec)()
     tree.links.new(texture.outputs['Color'], shader.inputs['Emission Color'])
     shader.inputs['Emission Strength'].default_value = spec['strength']
 
@@ -193,7 +217,7 @@ def print_surface(material, spec):
     tree = material.node_tree
     shader = tree.nodes['Principled BSDF']
     texture = tree.nodes.new('ShaderNodeTexImage')
-    texture.image = screens.GENERATORS[spec['screen']]()
+    texture.image = generator_for(spec)()
     tree.links.new(texture.outputs['Color'], shader.inputs['Base Color'])
 
 

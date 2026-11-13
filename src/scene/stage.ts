@@ -27,6 +27,7 @@ import { frameFor } from './framing.ts';
 import { applyBakedLighting } from './lightmapMaterial.ts';
 import type { NightMixUniform } from './lightmapMaterial.ts';
 import { assetUrl, loadManifest } from './manifest.ts';
+import { createProjectors } from './projectors.ts';
 import { createTerminal } from './terminal.ts';
 import type { Terminal } from './terminal.ts';
 import { besideKeyboard, centreOf, createPerchScout, createTerrain, findStart, keyTops } from './terrain.ts';
@@ -214,6 +215,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   const terminal = createTerminal(gltf.scene);
   const performer = await loadMascot(scene, gltf.scene, target, terminal);
   const mascot = performer?.mascot ?? null;
+  const projectors = await createProjectors(scene, camera, canvas);
   const heldKeys = new Map<string, number>();
   let pressing: string | null = null;
   if (mascot) rig.press(heldKeys);
@@ -282,10 +284,13 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     scene.environmentIntensity = DAY_ENVIRONMENT + (NIGHT_ENVIRONMENT - DAY_ENVIRONMENT) * eased;
     rig.update(now / 1000, delta, eased);
     weather?.update(delta, eased);
+    projectors?.update(delta, eased);
     if (mascot) {
       noticePointer(now);
       performer?.scout();
-      pressing = mascot.update(delta, eased, attention, rig.keyDepth(pressing)).pressing;
+      const show = projectors?.watching();
+      const focus: Attention = show ? { kind: 'screen', x: show.x, z: show.z } : attention;
+      pressing = mascot.update(delta, eased, focus, rig.keyDepth(pressing)).pressing;
       heldKeys.clear();
       if (pressing) heldKeys.set(pressing, 1);
       terminal?.hold(pressing);
