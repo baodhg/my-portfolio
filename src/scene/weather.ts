@@ -1,78 +1,150 @@
-import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, Color, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { Box3, CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
 import type { Object3D } from 'three';
 
 export interface Weather {
   update(deltaSeconds: number, night: number): void;
 }
 
+interface Streak {
+  x: number;
+  offset: number;
+  speed: number;
+  length: number;
+}
+
+interface Bead {
+  x: number;
+  y: number;
+  radius: number;
+  slide: number;
+}
+
 const GLASS_NODE = 'window_glass';
-const LAMP_MATERIAL = 'lamp_sodium';
-const LAMP_COLOR = new Color(1.0, 0.58, 0.22);
-const LAMP_GLOW = 2.4;
-const DROPS = 1400;
-const FALL_SPEED = 5.2;
-const DRIFT = 0.9;
-const STREAK = 0.11;
-const NEAR = 0.12;
-const DEPTH = 2.4;
-const MARGIN = 0.9;
-const CEILING = 3.6;
-const RAIN_OPACITY = 0.3;
+const SIZE = 512;
+const STREAKS = 110;
+const BEADS = 46;
+const BEHIND = 0.03;
+
+function scenery(paint: (context: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const context = canvas.getContext('2d');
+  if (context) paint(context);
+  return canvas;
+}
+
+function blob(context: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string): void {
+  const fade = context.createRadialGradient(x, y, 0, x, y, radius);
+  fade.addColorStop(0, color);
+  fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  context.fillStyle = fade;
+  context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+}
+
+function paintDay(context: CanvasRenderingContext2D): void {
+  const sky = context.createLinearGradient(0, 0, 0, SIZE);
+  sky.addColorStop(0, '#bfe0ff');
+  sky.addColorStop(0.55, '#eaf5ff');
+  sky.addColorStop(1, '#d9ecd2');
+  context.fillStyle = sky;
+  context.fillRect(0, 0, SIZE, SIZE);
+  blob(context, 400, 90, 260, 'rgba(255, 244, 214, 0.95)');
+  const leaves = ['rgba(64, 128, 70, 0.85)', 'rgba(92, 156, 84, 0.8)', 'rgba(44, 104, 62, 0.85)', 'rgba(132, 184, 104, 0.7)'];
+  for (let index = 0; index < 34; index += 1) {
+    const x = (index * 97) % SIZE;
+    const y = 250 + ((index * 61) % 260);
+    blob(context, x, y, 46 + ((index * 13) % 50), leaves[index % leaves.length] ?? '#4a8a50');
+  }
+}
+
+function paintNight(context: CanvasRenderingContext2D): void {
+  const sky = context.createLinearGradient(0, 0, 0, SIZE);
+  sky.addColorStop(0, '#070b18');
+  sky.addColorStop(1, '#141c33');
+  context.fillStyle = sky;
+  context.fillRect(0, 0, SIZE, SIZE);
+  blob(context, 380, 120, 230, 'rgba(255, 168, 74, 0.9)');
+  blob(context, 380, 120, 60, 'rgba(255, 236, 200, 1)');
+  blob(context, 90, 300, 70, 'rgba(255, 120, 150, 0.5)');
+  blob(context, 200, 360, 50, 'rgba(120, 190, 255, 0.45)');
+  blob(context, 300, 420, 40, 'rgba(255, 210, 120, 0.45)');
+  for (let index = 0; index < 16; index += 1) blob(context, (index * 83) % SIZE, 330 + ((index * 47) % 180), 60, 'rgba(8, 20, 16, 0.8)');
+}
 
 export function createWeather(room: Object3D, named: (node: Object3D) => string, focus: Vector3): Weather | null {
   const pane = new Box3();
-  const lamps = new Set<MeshStandardMaterial>();
   room.traverse((node) => {
-    if (!(node instanceof Mesh)) return;
-    if (node.material instanceof MeshStandardMaterial && node.material.name === LAMP_MATERIAL) lamps.add(node.material);
-    for (let current: Object3D | null = node; current; current = current.parent) {
-      if (named(current).startsWith(GLASS_NODE)) pane.expandByObject(node);
-    }
+    if (node instanceof Mesh && named(node).startsWith(GLASS_NODE)) pane.expandByObject(node);
   });
   if (pane.isEmpty()) return null;
-  for (const lamp of lamps) lamp.emissive.copy(LAMP_COLOR);
   const size = pane.getSize(new Vector3());
   const centre = pane.getCenter(new Vector3());
-  const outward = size.x < size.z ? new Vector3(Math.sign(centre.x - focus.x) || 1, 0, 0) : new Vector3(0, 0, Math.sign(centre.z - focus.z) || 1);
-  const across = size.x < size.z ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
-  const span = Math.max(size.x, size.z) + MARGIN * 2;
-  const seeds = new Float32Array(DROPS * 3);
-  for (let index = 0; index < DROPS * 3; index += 1) seeds[index] = Math.random();
-  const positions = new Float32Array(DROPS * 6);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  const material = new LineBasicMaterial({ color: LAMP_COLOR, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false });
-  const rain = new LineSegments(geometry, material);
-  rain.frustumCulled = false;
-  rain.visible = false;
-  room.add(rain);
+  const sideways = size.x < size.z;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  const view = new Mesh(new PlaneGeometry(sideways ? size.z : size.x, size.y), new MeshBasicMaterial({ map: texture, toneMapped: false }));
+  view.position.copy(centre);
+  if (sideways) {
+    const out = Math.sign(centre.x - focus.x) || 1;
+    view.position.x += out * BEHIND;
+    view.rotation.y = (-out * Math.PI) / 2;
+  } else {
+    const out = Math.sign(centre.z - focus.z) || -1;
+    view.position.z += out * BEHIND;
+    view.rotation.y = out > 0 ? Math.PI : 0;
+  }
+  room.add(view);
+  const day = scenery(paintDay);
+  const dusk = scenery(paintNight);
+  const streaks: Streak[] = Array.from({ length: STREAKS }, () => ({ x: Math.random() * SIZE, offset: Math.random() * SIZE, speed: 520 + Math.random() * 360, length: 26 + Math.random() * 38 }));
+  const beads: Bead[] = Array.from({ length: BEADS }, () => ({ x: Math.random() * SIZE, y: Math.random() * SIZE, radius: 1.6 + Math.random() * 3.2, slide: Math.random() < 0.22 ? 14 + Math.random() * 30 : 0 }));
   let clock = 0;
+  let painted = -1;
 
   return {
     update(deltaSeconds, night) {
-      for (const lamp of lamps) lamp.emissiveIntensity = LAMP_GLOW * night;
-      rain.visible = night > 0.02;
-      if (!rain.visible) return;
-      material.opacity = RAIN_OPACITY * night;
+      if (night < 0.01 && painted === 0) return;
       clock += deltaSeconds;
-      for (let index = 0; index < DROPS; index += 1) {
-        const out = NEAR + (seeds[index * 3] ?? 0) * DEPTH;
-        const side = ((seeds[index * 3 + 1] ?? 0) - 0.5) * span;
-        const fallen = ((seeds[index * 3 + 2] ?? 0) * CEILING + clock * FALL_SPEED * (0.85 + 0.3 * (seeds[index * 3] ?? 0))) % CEILING;
-        const height = CEILING - fallen;
-        const slip = (fallen / CEILING) * DRIFT * 0.2;
-        const x = centre.x + outward.x * out + across.x * (side + slip);
-        const z = centre.z + outward.z * out + across.z * (side + slip);
-        const offset = index * 6;
-        positions[offset] = x;
-        positions[offset + 1] = height;
-        positions[offset + 2] = z;
-        positions[offset + 3] = x - across.x * STREAK * 0.04;
-        positions[offset + 4] = height + STREAK;
-        positions[offset + 5] = z - across.z * STREAK * 0.04;
+      context.globalAlpha = 1;
+      context.drawImage(day, 0, 0);
+      context.globalAlpha = night;
+      context.drawImage(dusk, 0, 0);
+      context.lineCap = 'round';
+      context.strokeStyle = 'rgba(200, 220, 255, 0.42)';
+      context.lineWidth = 1.4;
+      context.beginPath();
+      for (const streak of streaks) {
+        const y = ((streak.offset + clock * streak.speed) % (SIZE + streak.length)) - streak.length;
+        context.moveTo(streak.x, y);
+        context.lineTo(streak.x - streak.length * 0.12, y + streak.length);
       }
-      const attribute = geometry.getAttribute('position');
-      attribute.needsUpdate = true;
+      context.stroke();
+      for (const bead of beads) {
+        const y = (bead.y + clock * bead.slide) % SIZE;
+        if (bead.slide > 0) {
+          context.strokeStyle = 'rgba(220, 235, 255, 0.16)';
+          context.lineWidth = bead.radius * 0.9;
+          context.beginPath();
+          context.moveTo(bead.x, y - 34);
+          context.lineTo(bead.x, y);
+          context.stroke();
+        }
+        context.fillStyle = 'rgba(235, 244, 255, 0.5)';
+        context.beginPath();
+        context.arc(bead.x, y, bead.radius, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = 'rgba(255, 190, 110, 0.75)';
+        context.beginPath();
+        context.arc(bead.x + bead.radius * 0.3, y - bead.radius * 0.3, bead.radius * 0.4, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.globalAlpha = 1;
+      texture.needsUpdate = true;
+      painted = night < 0.01 ? 0 : 1;
     },
   };
 }

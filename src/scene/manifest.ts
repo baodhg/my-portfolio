@@ -20,7 +20,8 @@ export interface SceneManifest {
   };
 }
 
-const SCENE_BASE = `${import.meta.env.BASE_URL}scene/`;
+const DRAFT = new URLSearchParams(window.location.search).has('draft');
+const SCENE_BASE = `${import.meta.env.BASE_URL}${DRAFT ? 'scene-draft' : 'scene'}/`;
 const MISSING_ASSETS = 'Scene assets are missing. Run "npm run assets" to bake them.';
 
 export async function loadManifest(): Promise<SceneManifest> {

@@ -86,6 +86,10 @@ class Part:
         self.name = name
         self.bm = bmesh.new()
         self.slot_layer = self.bm.faces.layers.int.new('slot')
+        self.bm.faces.layers.int.new('pin')
+        self.slot_layer = self.bm.faces.layers.int['slot']
+        self.pin_layer = self.bm.faces.layers.int['pin']
+        self.pins = []
         self.uv_layer = self.bm.loops.layers.uv.new('base')
         self.authored_uv = False
         self.slots = []
@@ -109,6 +113,8 @@ class Part:
             for loop, coordinate in zip(face.loops, uv):
                 loop[self.uv_layer].uv = coordinate
         if outward is not None:
+            self.pins.append(Vector(outward))
+            face[self.pin_layer] = len(self.pins)
             face.normal_update()
             if face.normal.dot(Vector(outward)) < 0:
                 bmesh.ops.reverse_faces(self.bm, faces=[face])
@@ -300,6 +306,12 @@ class Part:
             self.bm.loops.layers.uv.remove(layer)
         bmesh.ops.recalc_face_normals(self.bm, faces=list(self.bm.faces))
         face_islands_outward(self.bm)
+        self.bm.normal_update()
+        pin = self.bm.faces.layers.int['pin']
+        strays = [face for face in self.bm.faces if face[pin] and face.normal.dot(self.pins[face[pin] - 1]) < 0]
+        if strays:
+            bmesh.ops.reverse_faces(self.bm, faces=strays)
+        self.bm.faces.layers.int.remove(self.bm.faces.layers.int['pin'])
         if facing is not None:
             viewpoint = Vector(facing)
             away = [face for face in self.bm.faces if face.normal.dot(viewpoint - face.calc_center_median()) < 0]

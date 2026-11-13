@@ -14,20 +14,22 @@ import laptop_stand
 import mascot
 import neon
 import pc_case
+import projector
 import phone
 import peripherals
 import props
 import studio
 import window
 
-CAMERA_TARGET = Vector((0.0, -0.55, 0.7))
+CAMERA_TARGET = Vector((-0.6, -0.35, 0.85))
 CAMERA_DIRECTION = Vector((-0.62, -1.0, 0.52))
-CAMERA_DISTANCE = 8.2
+CAMERA_DISTANCE = 9.8
 CAMERA_LENS = 50
 RESOLUTION = (1920, 1080)
 TOP = desk.HEIGHT
 MAT = TOP + 0.0042
 MASCOT_PREVIEW = (0.02, -0.31, MAT)
+PROJECTOR_STANDS = [(-1.4, -1.1), (-1.2, -1.1), (-1.0, -1.1)]
 
 
 def speakers_apart(collection):
@@ -46,13 +48,12 @@ LAYOUT = [
     ('furniture', decor.build_rug, at((-0.06, -1.05, 0.0))),
     ('furniture', furniture.build_riser, at((0.05, 0.145, TOP)) @ Matrix.Diagonal((0.8, 1.0, 1.0, 1.0))),
     ('furniture', chair.build_chair, at((-0.06, -1.05, 0.008), math.pi - 0.15)),
-    ('furniture', decor.build_floor_lamp, at((-1.72, 0.1, 0.0), 1.0)),
-    ('furniture', decor.build_snake_plant, at((-1.3, 0.45, 0.0))),
-    ('furniture', decor.build_snake_plant, at((1.22, 0.55, 0.0), 1.3)),
+    ('furniture', decor.build_floor_lamp, at((-2.45, -0.15, 0.0), 1.0)),
+    ('furniture', decor.build_snake_plant, at((-1.85, 0.2, 0.0))),
+    ('furniture', decor.build_snake_plant, at((1.2, 0.42, 0.0), 1.3)),
     ('furniture', pc_case.build_pc_case, at((0.58, -1.32, TOP), -math.pi / 2)),
     ('room', window.build_window, at((studio.WINDOW_CENTRE[0], studio.WINDOW_CENTRE[1], studio.WINDOW_CENTRE[2] - window.OPENING_HEIGHT / 2))),
-    ('room', window.build_street_lamp, at((studio.STREET_LAMP_HEAD[0], studio.STREET_LAMP_HEAD[1] + window.ARM_REACH, studio.STREET_LAMP_HEAD[2] - window.HEAD_HEIGHT), math.pi / 2)),
-    ('room', awards.build_certificate_hanging, at((-1.15, 0.55, 1.25), -0.52)),
+    ('room', awards.build_certificate_hanging, at((1.95, 0.6, 1.2))),
     ('devices', phone.build_iphone, at((-0.4, -0.3, MAT), 0.15)),
     ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 1.1))),
     ('devices', displays.build_curved_monitor, at((0.05, 0.12, TOP))),
@@ -103,6 +104,8 @@ def build_scene(mode=None):
 def render_scene(mode, path, samples=256, scale=100):
     scene = build_scene(mode)['scene']
     place(scene.collection, mascot.build_mascot, at(MASCOT_PREVIEW, math.pi))
+    for x, y in PROJECTOR_STANDS:
+        place(scene.collection, projector.build_projector, at((x, y, TOP), math.pi))
     studio.use_cycles(scene, samples)
     scene.view_settings.view_transform = 'AgX'
     scene.render.resolution_percentage = scale

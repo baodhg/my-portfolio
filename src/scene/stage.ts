@@ -45,6 +45,8 @@ const ORBIT_AZIMUTH = Math.PI / 5;
 const ORBIT_POLAR_UP = 0.3;
 const ORBIT_POLAR_DOWN = 0.12;
 const MAX_EMISSIVE = 2.5;
+const FOCUS_DISTANCE = 2.7;
+const FOCUS_SECONDS = 1.1;
 const POINTER_IDLE_MS = 3000;
 const POINTER_SAMPLE_MS = 90;
 const MASCOT_ROAM = 0.9;
@@ -55,6 +57,7 @@ type LightmapPair = Record<Mode, Texture>;
 
 export interface Stage {
   setMode(mode: Mode): void;
+  showProject(id: string | null): void;
   mode(): Mode;
   previewQuality: boolean;
 }
@@ -249,6 +252,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     attention = { kind: onScreen ? 'screen' : 'point', x: hit.point.x, z: hit.point.z };
   }
 
+  let baseDistance = homeDistance;
   const viewDirection = home.clone().sub(target).normalize();
   function resize(): void {
     const width = window.innerWidth;
@@ -262,6 +266,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     camera.fov = framing.verticalFov;
     camera.updateProjectionMatrix();
     const distance = homeDistance * framing.distanceFactor;
+    baseDistance = distance;
     controls.minDistance = distance * 0.7;
     controls.maxDistance = distance * 1.25;
     const offset = camera.position.clone().sub(target);
@@ -271,6 +276,8 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   window.addEventListener('resize', resize);
   resize();
 
+  const focusPoint = target.clone();
+  let focusBlend = 0;
   let mode: Mode = 'day';
   let progress = 0;
   let last = performance.now();
@@ -288,13 +295,25 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     if (mascot) {
       noticePointer(now);
       performer?.scout();
-      const show = projectors?.watching();
+      const show = projectors?.focus();
       const focus: Attention = show ? { kind: 'screen', x: show.x, z: show.z } : attention;
       pressing = mascot.update(delta, eased, focus, rig.keyDepth(pressing)).pressing;
       heldKeys.clear();
       if (pressing) heldKeys.set(pressing, 1);
       terminal?.hold(pressing);
       terminal?.update(delta);
+    }
+    const showing = projectors?.focus() ?? null;
+    if (showing) focusPoint.copy(showing);
+    const before = focusBlend;
+    focusBlend = stepToward(focusBlend, showing ? 1 : 0, delta, FOCUS_SECONDS);
+    if (focusBlend > 0 || before > 0) {
+      const amount = smoothstep(focusBlend);
+      const direction = camera.position.clone().sub(controls.target).normalize();
+      const distance = baseDistance + (FOCUS_DISTANCE - baseDistance) * amount;
+      controls.target.lerpVectors(target, focusPoint, amount);
+      controls.minDistance = Math.min(baseDistance * 0.7, distance * 0.9);
+      camera.position.copy(controls.target).addScaledVector(direction, distance);
     }
     controls.update();
     renderer.render(scene, camera);
@@ -305,6 +324,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
       mode = next;
     },
     mode: () => mode,
+    showProject: (id) => projectors?.show(id),
     previewQuality: manifest.preview,
   };
 }

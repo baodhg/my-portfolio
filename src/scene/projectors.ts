@@ -17,40 +17,47 @@ import {
 import type { Object3D, PerspectiveCamera, Scene } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-import type { Place } from '../library/mascot.ts';
-import { PROJECTS, UI_HEIGHT, UI_WIDTH } from './projectUi.ts';
-import type { Project } from './projectUi.ts';
-import { stepToward, smoothstep } from './transition.ts';
+import { PROJECTS } from './projectUi.ts';
+import { PANEL_HEIGHT, PANEL_WIDTH, STORIES, drawIdle, drawStory, thumbnailOf } from './showcase.ts';
+import type { Story } from './showcase.ts';
+import { smoothstep, stepToward } from './transition.ts';
 
 export interface Projectors {
   update(deltaSeconds: number, night: number): void;
-  watching(): Place | null;
+  focus(): Vector3 | null;
+  show(id: string | null): void;
 }
 
 interface Unit {
   root: Object3D;
+  story: Story;
   lens: MeshStandardMaterial | null;
   band: MeshStandardMaterial | null;
   beam: Mesh<BufferGeometry, MeshBasicMaterial>;
-  screen: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  panel: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  context: CanvasRenderingContext2D | null;
+  texture: CanvasTexture;
+  thumbnail: HTMLCanvasElement;
   centre: Vector3;
   power: number;
+  seconds: number;
+  idle: boolean;
 }
 
 const MODEL = `${import.meta.env.BASE_URL}library/projector.glb`;
-const SCALE = 2.2;
+const DESK_TOP = 0.73;
+const STANDS: [number, number][] = [[-1.4, 1.1], [-1.2, 1.1], [-1.0, 1.1]];
 const LENS = new Vector3(0, 0.056, 0.058);
-const THROW = 1.25;
-const RAISE = 0.62;
-const SCREEN_WIDTH = 1.25;
-const SCREEN_HEIGHT = (SCREEN_WIDTH * UI_HEIGHT) / UI_WIDTH;
-const FORWARD = new Vector2(0.5, -0.86).normalize();
-const STANDS: [number, number][] = [[1.5, 1.55], [1.72, 0.85], [1.94, 0.15]];
-const WARM_SECONDS = 0.7;
-const BEAM_OPACITY = 0.13;
-const LENS_GLOW = 3.2;
+const PANEL_CENTRES: [number, number, number][] = [[-2.9, 1.85, -0.9], [-1.82, 1.85, -0.9], [-0.74, 1.85, -0.9]];
+const PANEL_SPAN = 0.96;
+const PANEL_RISE = (PANEL_SPAN * PANEL_HEIGHT) / PANEL_WIDTH;
+const WARM_SECONDS = 0.6;
+const BEAM_OPACITY = 0.1;
+const IDLE_OPACITY = 0.5;
+const LENS_GLOW = 3.4;
 const NIGHT_BAND = 0.5;
 const CLICK_SLOP = 6;
+const PANEL_YAW = -0.5;
 
 function ownMaterial(root: Object3D, name: string): MeshStandardMaterial | null {
   let own: MeshStandardMaterial | null = null;
@@ -63,17 +70,6 @@ function ownMaterial(root: Object3D, name: string): MeshStandardMaterial | null 
   return own;
 }
 
-function uiTexture(project: Project): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = UI_WIDTH;
-  canvas.height = UI_HEIGHT;
-  const context = canvas.getContext('2d');
-  if (context) project.draw(context);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
-
 function beamGeometry(apex: Vector3, corners: Vector3[]): BufferGeometry {
   const points = [apex, ...corners];
   const positions = new Float32Array(points.length * 3);
@@ -84,15 +80,18 @@ function beamGeometry(apex: Vector3, corners: Vector3[]): BufferGeometry {
   return geometry;
 }
 
-function buildUnit(scene: Scene, model: Object3D, project: Project, stand: [number, number]): Unit {
+function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
+  const story = STORIES[index];
+  const project = PROJECTS[index];
+  const stand = STANDS[index];
+  const spot = PANEL_CENTRES[index];
+  if (!story || !project || !stand || !spot) return null;
   const root = model.clone(true);
-  const yaw = Math.atan2(FORWARD.x, FORWARD.y);
-  root.position.set(stand[0], 0, stand[1]);
-  root.rotation.y = yaw;
-  root.scale.setScalar(SCALE);
+  root.position.set(stand[0], DESK_TOP, stand[1]);
+  root.rotation.y = Math.PI;
   scene.add(root);
   root.updateMatrixWorld(true);
-  const accent = new Color(project.accent);
+  const accent = new Color(story.accent);
   const lens = ownMaterial(root, 'projector_lens');
   const band = ownMaterial(root, 'projector_accent');
   if (lens) lens.emissive.copy(accent);
@@ -100,29 +99,27 @@ function buildUnit(scene: Scene, model: Object3D, project: Project, stand: [numb
     band.color.copy(accent);
     band.emissive.copy(accent);
   }
+  const canvas = document.createElement('canvas');
+  canvas.width = PANEL_WIDTH;
+  canvas.height = PANEL_HEIGHT;
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  const centre = new Vector3(...spot);
+  const panel = new Mesh(new PlaneGeometry(PANEL_SPAN, PANEL_RISE), new MeshBasicMaterial({ map: texture, transparent: true, opacity: IDLE_OPACITY, side: DoubleSide, toneMapped: false, depthWrite: false }));
+  panel.position.copy(centre);
+  panel.rotation.y = PANEL_YAW;
+  panel.renderOrder = 2;
+  scene.add(panel);
+  panel.updateMatrixWorld(true);
   const apex = root.localToWorld(LENS.clone());
-  const ahead = new Vector3(FORWARD.x, 0, FORWARD.y);
-  const centre = apex.clone().addScaledVector(ahead, THROW);
-  centre.y += RAISE;
-  const screen = new Mesh(
-    new PlaneGeometry(SCREEN_WIDTH, SCREEN_HEIGHT),
-    new MeshBasicMaterial({ map: uiTexture(project), transparent: true, opacity: 0, side: DoubleSide, toneMapped: false, depthWrite: false }),
-  );
-  screen.position.copy(centre);
-  screen.rotation.y = yaw + Math.PI;
-  screen.visible = false;
-  scene.add(screen);
-  screen.updateMatrixWorld(true);
-  const half = new Vector2(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2);
-  const corners = [new Vector3(-half.x, -half.y, 0), new Vector3(half.x, -half.y, 0), new Vector3(half.x, half.y, 0), new Vector3(-half.x, half.y, 0)].map((corner) => screen.localToWorld(corner));
-  const beam = new Mesh(
-    beamGeometry(apex, corners),
-    new MeshBasicMaterial({ color: accent, transparent: true, opacity: 0, blending: AdditiveBlending, side: DoubleSide, depthWrite: false, toneMapped: false }),
-  );
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => panel.localToWorld(new Vector3(((x ?? 0) * PANEL_SPAN) / 2, ((y ?? 0) * PANEL_RISE) / 2, 0)));
+  const beam = new Mesh(beamGeometry(apex, corners), new MeshBasicMaterial({ color: accent, transparent: true, opacity: 0, blending: AdditiveBlending, side: DoubleSide, depthWrite: false, toneMapped: false }));
   beam.visible = false;
   beam.frustumCulled = false;
+  beam.renderOrder = 1;
   scene.add(beam);
-  return { root, lens, band, beam, screen, centre, power: 0 };
+  return { root, story, lens, band, beam, panel, context: canvas.getContext('2d'), texture, thumbnail: thumbnailOf(project), centre, power: 0, seconds: 0, idle: false };
 }
 
 export async function createProjectors(scene: Scene, camera: PerspectiveCamera, canvas: HTMLCanvasElement): Promise<Projectors | null> {
@@ -132,7 +129,7 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   } catch {
     return null;
   }
-  const units = PROJECTS.map((project, index) => buildUnit(scene, model, project, STANDS[index % STANDS.length] ?? [0, 0]));
+  const units = STORIES.map((_, index) => buildUnit(scene, model, index)).filter((unit): unit is Unit => unit !== null);
   const raycaster = new Raycaster();
   const pointer = new Vector2();
   const pressed = new Vector2();
@@ -141,7 +138,7 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   function unitAt(event: PointerEvent): number {
     pointer.set((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
     raycaster.setFromCamera(pointer, camera);
-    return units.findIndex((unit) => raycaster.intersectObject(unit.root, true).length > 0);
+    return units.findIndex((unit) => raycaster.intersectObjects([unit.root, unit.panel], true).length > 0);
   }
 
   canvas.addEventListener('pointerdown', (event) => pressed.set(event.clientX, event.clientY));
@@ -149,27 +146,43 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
     if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_SLOP) return;
     const hit = unitAt(event);
     if (hit >= 0) active = active === hit ? -1 : hit;
+    else active = -1;
   });
   canvas.addEventListener('pointermove', (event) => {
     if (event.buttons !== 0) return;
     canvas.style.cursor = unitAt(event) >= 0 ? 'pointer' : '';
   });
+  void document.fonts.ready.then(() => {
+    for (const unit of units) unit.idle = false;
+  });
 
   return {
-    watching() {
-      const unit = units[active];
-      return unit ? { x: unit.centre.x, z: unit.centre.z } : null;
+    focus: () => units[active]?.centre ?? null,
+    show(id) {
+      active = units.findIndex((unit) => unit.story.id === id);
     },
     update(deltaSeconds, night) {
       units.forEach((unit, index) => {
-        unit.power = stepToward(unit.power, index === active ? 1 : 0, deltaSeconds, WARM_SECONDS);
+        const on = index === active;
+        unit.power = stepToward(unit.power, on ? 1 : 0, deltaSeconds, WARM_SECONDS);
+        unit.seconds = on ? unit.seconds + deltaSeconds : 0;
         const glow = smoothstep(unit.power);
         if (unit.lens) unit.lens.emissiveIntensity = LENS_GLOW * glow;
         if (unit.band) unit.band.emissiveIntensity = NIGHT_BAND * night + 0.6 * glow;
-        unit.beam.visible = unit.screen.visible = glow > 0.001;
-        unit.beam.material.opacity = BEAM_OPACITY * glow;
-        unit.screen.material.opacity = glow;
-        unit.screen.scale.set(1, 0.02 + 0.98 * smoothstep(Math.min(1, unit.power * 1.6)), 1);
+        unit.beam.visible = glow > 0.001;
+        unit.beam.material.opacity = BEAM_OPACITY * glow * (0.85 + 0.15 * Math.sin(unit.seconds * 9));
+        unit.panel.material.opacity = IDLE_OPACITY + (1 - IDLE_OPACITY) * glow;
+        unit.panel.scale.setScalar(1 + 0.06 * glow);
+        if (!unit.context) return;
+        if (on) {
+          drawStory(unit.context, unit.story, index, unit.seconds, unit.thumbnail);
+          unit.texture.needsUpdate = true;
+          unit.idle = false;
+        } else if (!unit.idle && unit.power === 0) {
+          drawIdle(unit.context, unit.story, index);
+          unit.texture.needsUpdate = true;
+          unit.idle = true;
+        }
       });
     },
   };

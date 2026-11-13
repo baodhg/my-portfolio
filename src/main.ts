@@ -16,6 +16,9 @@ function announce(message: string): void {
 
 createStage(canvas)
   .then((stage) => {
+    const query = new URLSearchParams(window.location.search);
+    if (query.get('mode') === 'night') stage.setMode('night');
+    stage.showProject(query.get('show'));
     mountModeToggle(toggle, stage.mode, stage.setMode);
     toggle.hidden = false;
     if (stage.previewQuality) announce(PREVIEW_NOTICE);

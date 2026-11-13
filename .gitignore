@@ -6,4 +6,5 @@ assets/build/
 assets/previews/
 .DS_Store
 public/scene/
+public/scene-draft/
 public/library/
