@@ -1,16 +1,19 @@
 import {
   AdditiveBlending,
+  Box3,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   Color,
   DoubleSide,
+  Group,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   Raycaster,
   SRGBColorSpace,
+  ShaderMaterial,
   Vector2,
   Vector3,
 } from 'three';
@@ -18,7 +21,27 @@ import type { Object3D, PerspectiveCamera, Scene } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import { PROJECTS } from './projectUi.ts';
-import { PANEL_HEIGHT, PANEL_WIDTH, STORIES, drawIdle, drawStory, thumbnailOf } from './showcase.ts';
+import {
+  CHIP_HEIGHT,
+  CHIP_ROW,
+  FONTS,
+  MARGIN,
+  PANEL_HEIGHT,
+  PANEL_WIDTH,
+  REVEAL_SECONDS,
+  STORIES,
+  TAG_HEIGHT,
+  TAG_WIDTH,
+  THUMB_HEIGHT,
+  THUMB_WIDTH,
+  chipWidth,
+  drawChip,
+  drawContent,
+  drawGlass,
+  drawHalo,
+  drawTag,
+  drawThumbnail,
+} from './showcase.ts';
 import type { Story } from './showcase.ts';
 import { smoothstep, stepToward } from './transition.ts';
 
@@ -28,36 +51,112 @@ export interface Projectors {
   show(id: string | null): void;
 }
 
+type Layer = Mesh<PlaneGeometry, MeshBasicMaterial>;
+
+interface Chip {
+  layer: Layer;
+  home: Vector3;
+  delay: number;
+}
+
+interface BeamUniforms {
+  [uniform: string]: { value: unknown };
+  tint: { value: Color };
+  strength: { value: number };
+  clock: { value: number };
+}
+
 interface Unit {
   root: Object3D;
   story: Story;
   lens: MeshStandardMaterial | null;
   band: MeshStandardMaterial | null;
-  beam: Mesh<BufferGeometry, MeshBasicMaterial>;
-  panel: Mesh<PlaneGeometry, MeshBasicMaterial>;
-  context: CanvasRenderingContext2D | null;
-  texture: CanvasTexture;
-  thumbnail: HTMLCanvasElement;
+  beam: Mesh<BufferGeometry, ShaderMaterial>;
+  beamUniforms: BeamUniforms;
+  stage: Group;
+  shadow: Layer;
+  halo: Layer;
+  glass: Layer;
+  content: Layer;
+  contentTexture: CanvasTexture;
+  contentContext: CanvasRenderingContext2D | null;
+  thumbnail: Layer;
+  thumbnailHome: Vector3;
+  chips: Chip[];
+  tag: Layer;
   centre: Vector3;
   power: number;
   seconds: number;
-  idle: boolean;
+  settled: boolean;
 }
 
 const MODEL = `${import.meta.env.BASE_URL}library/projector.glb`;
 const DESK_TOP = 0.73;
 const STANDS: [number, number][] = [[-1.4, 1.1], [-1.2, 1.1], [-1.0, 1.1]];
-const LENS = new Vector3(0, 0.056, 0.058);
-const PANEL_CENTRES: [number, number, number][] = [[-3.4, 1.85, -0.9], [-2.32, 1.85, -0.9], [-1.24, 1.85, -0.9]];
-const PANEL_SPAN = 0.96;
-const PANEL_RISE = (PANEL_SPAN * PANEL_HEIGHT) / PANEL_WIDTH;
-const WARM_SECONDS = 0.6;
-const BEAM_OPACITY = 0.1;
-const IDLE_OPACITY = 0.5;
-const LENS_GLOW = 3.4;
+const FALLBACK_LENS = new Vector3(0, 0.056, 0.058);
+const PANEL_CENTRES: [number, number, number][] = [[-3.55, 1.85, -0.9], [-2.55, 1.85, -0.9], [-1.55, 1.85, -0.9]];
+const SPAN = 0.9;
+const RISE = (SPAN * PANEL_HEIGHT) / PANEL_WIDTH;
+const UNIT = SPAN / PANEL_WIDTH;
+const PANEL_YAW = -0.5;
+const WARM_SECONDS = 0.7;
+const STANDBY_GLOW = 0.55;
+const LENS_GLOW = 3.6;
 const NIGHT_BAND = 0.5;
 const CLICK_SLOP = 6;
-const PANEL_YAW = -0.5;
+const TAG_SPAN = 0.15;
+const TAG_LIFT = 0.19;
+const THUMB_SPAN = 0.37;
+const DEPTH = { shadow: -0.05, halo: -0.025, content: 0.012, chips: 0.04, thumbnail: 0.075 };
+
+const BEAM_VERTEX = `
+attribute float along;
+varying float vAlong;
+varying vec3 vWorld;
+void main() {
+  vAlong = along;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+const BEAM_FRAGMENT = `
+uniform vec3 tint;
+uniform float strength;
+uniform float clock;
+varying float vAlong;
+varying vec3 vWorld;
+float grain(vec3 p) {
+  return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+void main() {
+  float fall = mix(1.0, 0.16, smoothstep(0.0, 1.0, vAlong));
+  float dust = 0.82 + 0.36 * grain(vWorld * 90.0 + vec3(0.0, clock * 6.0, clock * 3.0));
+  float alpha = strength * fall * dust;
+  gl_FragColor = vec4(mix(tint, vec3(1.0), 0.35), alpha);
+}`;
+
+function canvasOf(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return [canvas, canvas.getContext('2d')];
+}
+
+function textureOf(canvas: HTMLCanvasElement): CanvasTexture {
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+function layerOf(texture: CanvasTexture, width: number, height: number, order: number, additive = false): Layer {
+  const material = new MeshBasicMaterial({ map: texture, transparent: true, opacity: 0, side: DoubleSide, toneMapped: false, depthWrite: false });
+  if (additive) material.blending = AdditiveBlending;
+  const layer = new Mesh(new PlaneGeometry(width, height), material);
+  layer.renderOrder = order;
+  layer.visible = false;
+  return layer;
+}
 
 function ownMaterial(root: Object3D, name: string): MeshStandardMaterial | null {
   let own: MeshStandardMaterial | null = null;
@@ -70,14 +169,38 @@ function ownMaterial(root: Object3D, name: string): MeshStandardMaterial | null 
   return own;
 }
 
-function beamGeometry(apex: Vector3, corners: Vector3[]): BufferGeometry {
+function lensOf(root: Object3D): Vector3 {
+  const box = new Box3();
+  root.traverse((node) => {
+    const original: unknown = node.userData.name;
+    const name = typeof original === 'string' ? original : node.name;
+    if (name.startsWith('projector_lens')) box.expandByObject(node);
+  });
+  return box.isEmpty() ? root.localToWorld(FALLBACK_LENS.clone()) : box.getCenter(new Vector3());
+}
+
+function beamOf(apex: Vector3, corners: Vector3[], uniforms: BeamUniforms): Mesh<BufferGeometry, ShaderMaterial> {
   const points = [apex, ...corners];
   const positions = new Float32Array(points.length * 3);
   points.forEach((point, index) => point.toArray(positions, index * 3));
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('along', new BufferAttribute(new Float32Array([0, 1, 1, 1, 1]), 1));
   geometry.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1]);
-  return geometry;
+  const material = new ShaderMaterial({
+    uniforms,
+    vertexShader: BEAM_VERTEX,
+    fragmentShader: BEAM_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    toneMapped: false,
+  });
+  const beam = new Mesh(geometry, material);
+  beam.visible = false;
+  beam.frustumCulled = false;
+  beam.renderOrder = 1;
+  return beam;
 }
 
 function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
@@ -99,27 +222,68 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
     band.color.copy(accent);
     band.emissive.copy(accent);
   }
-  const canvas = document.createElement('canvas');
-  canvas.width = PANEL_WIDTH;
-  canvas.height = PANEL_HEIGHT;
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
   const centre = new Vector3(...spot);
-  const panel = new Mesh(new PlaneGeometry(PANEL_SPAN, PANEL_RISE), new MeshBasicMaterial({ map: texture, transparent: true, opacity: IDLE_OPACITY, side: DoubleSide, toneMapped: false, depthWrite: false }));
-  panel.position.copy(centre);
-  panel.rotation.y = PANEL_YAW;
-  panel.renderOrder = 2;
-  scene.add(panel);
-  panel.updateMatrixWorld(true);
-  const apex = root.localToWorld(LENS.clone());
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => panel.localToWorld(new Vector3(((x ?? 0) * PANEL_SPAN) / 2, ((y ?? 0) * PANEL_RISE) / 2, 0)));
-  const beam = new Mesh(beamGeometry(apex, corners), new MeshBasicMaterial({ color: accent, transparent: true, opacity: 0, blending: AdditiveBlending, side: DoubleSide, depthWrite: false, toneMapped: false }));
-  beam.visible = false;
-  beam.frustumCulled = false;
-  beam.renderOrder = 1;
+  const stage = new Group();
+  stage.position.copy(centre);
+  stage.rotation.y = PANEL_YAW;
+  stage.visible = false;
+  scene.add(stage);
+
+  const [shadowCanvas, shadowContext] = canvasOf(512, 288);
+  if (shadowContext) drawHalo(shadowContext, '#000000', 0.5);
+  const shadow = layerOf(textureOf(shadowCanvas), SPAN * 1.5, RISE * 1.5, 2);
+  shadow.position.set(0.012, -0.03, DEPTH.shadow);
+  const [haloCanvas, haloContext] = canvasOf(512, 288);
+  if (haloContext) drawHalo(haloContext, story.accent, 0.9);
+  const halo = layerOf(textureOf(haloCanvas), SPAN * 1.7, RISE * 1.7, 3, true);
+  halo.position.z = DEPTH.halo;
+  const [glassCanvas, glassContext] = canvasOf(1280, 720);
+  if (glassContext) drawGlass(glassContext, story);
+  const glass = layerOf(textureOf(glassCanvas), SPAN, RISE, 4);
+  const [contentCanvas, contentContext] = canvasOf(PANEL_WIDTH, PANEL_HEIGHT);
+  const contentTexture = textureOf(contentCanvas);
+  const content = layerOf(contentTexture, SPAN, RISE, 5);
+  content.position.z = DEPTH.content;
+  const [thumbCanvas, thumbContext] = canvasOf(THUMB_WIDTH, THUMB_HEIGHT);
+  if (thumbContext) drawThumbnail(thumbContext, project);
+  const thumbnail = layerOf(textureOf(thumbCanvas), THUMB_SPAN, (THUMB_SPAN * THUMB_HEIGHT) / THUMB_WIDTH, 7);
+  const thumbnailHome = new Vector3(SPAN / 2 - THUMB_SPAN / 2 - 0.035, 0.012, DEPTH.thumbnail);
+  thumbnail.position.copy(thumbnailHome);
+  thumbnail.rotation.y = -0.1;
+  const chips: Chip[] = [];
+  const [, measure] = canvasOf(8, 8);
+  let cursor = MARGIN;
+  story.stack.forEach((tool, order) => {
+    const width = measure ? chipWidth(measure, tool) : 160;
+    const [chipCanvas, chipContext] = canvasOf(width, CHIP_HEIGHT);
+    if (chipContext) drawChip(chipContext, tool, story.accent);
+    const layer = layerOf(textureOf(chipCanvas), width * UNIT, CHIP_HEIGHT * UNIT, 6);
+    const home = new Vector3(-SPAN / 2 + (cursor + width / 2) * UNIT, RISE / 2 - (CHIP_ROW + CHIP_HEIGHT / 2) * UNIT, DEPTH.chips);
+    layer.position.copy(home);
+    chips.push({ layer, home, delay: 2.1 + order * 0.09 });
+    cursor += width + 14;
+  });
+  stage.add(shadow, halo, glass, content, thumbnail, ...chips.map((chip) => chip.layer));
+  stage.updateMatrixWorld(true);
+
+  const [tagCanvas, tagContext] = canvasOf(TAG_WIDTH, TAG_HEIGHT);
+  if (tagContext) drawTag(tagContext, story, index);
+  const tag = layerOf(textureOf(tagCanvas), TAG_SPAN, (TAG_SPAN * TAG_HEIGHT) / TAG_WIDTH, 8);
+  tag.position.set(stand[0], DESK_TOP + TAG_LIFT, stand[1]);
+  tag.rotation.set(-0.25, PANEL_YAW, 0, 'YXZ');
+  tag.visible = true;
+  scene.add(tag);
+
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => stage.localToWorld(new Vector3(((x ?? 0) * SPAN) / 2, ((y ?? 0) * RISE) / 2, 0)));
+  const beamUniforms: BeamUniforms = { tint: { value: accent }, strength: { value: 0 }, clock: { value: 0 } };
+  const beam = beamOf(lensOf(root), corners, beamUniforms);
   scene.add(beam);
-  return { root, story, lens, band, beam, panel, context: canvas.getContext('2d'), texture, thumbnail: thumbnailOf(project), centre, power: 0, seconds: 0, idle: false };
+  return { root, story, lens, band, beam, beamUniforms, stage, shadow, halo, glass, content, contentTexture, contentContext, thumbnail, thumbnailHome, chips, tag, centre, power: 0, seconds: 0, settled: false };
+}
+
+async function fontsReady(): Promise<void> {
+  const loading = Promise.all(FONTS.map((font) => document.fonts.load(font))).catch(() => []);
+  await Promise.race([loading, new Promise((resolve) => setTimeout(resolve, 4000))]);
 }
 
 export async function createProjectors(scene: Scene, camera: PerspectiveCamera, canvas: HTMLCanvasElement): Promise<Projectors | null> {
@@ -129,16 +293,18 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   } catch {
     return null;
   }
+  await fontsReady();
   const units = STORIES.map((_, index) => buildUnit(scene, model, index)).filter((unit): unit is Unit => unit !== null);
   const raycaster = new Raycaster();
   const pointer = new Vector2();
   const pressed = new Vector2();
   let active = -1;
+  let clock = 0;
 
   function unitAt(event: PointerEvent): number {
     pointer.set((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
     raycaster.setFromCamera(pointer, camera);
-    return units.findIndex((unit) => raycaster.intersectObjects([unit.root, unit.panel], true).length > 0);
+    return units.findIndex((unit, index) => raycaster.intersectObjects(index === active ? [unit.root, unit.tag, unit.glass] : [unit.root, unit.tag], true).length > 0);
   }
 
   canvas.addEventListener('pointerdown', (event) => pressed.set(event.clientX, event.clientY));
@@ -152,9 +318,6 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
     if (event.buttons !== 0) return;
     canvas.style.cursor = unitAt(event) >= 0 ? 'pointer' : '';
   });
-  void document.fonts.ready.then(() => {
-    for (const unit of units) unit.idle = false;
-  });
 
   return {
     focus: () => units[active]?.centre ?? null,
@@ -162,26 +325,48 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
       active = units.findIndex((unit) => unit.story.id === id);
     },
     update(deltaSeconds, night) {
+      clock += deltaSeconds;
       units.forEach((unit, index) => {
         const on = index === active;
         unit.power = stepToward(unit.power, on ? 1 : 0, deltaSeconds, WARM_SECONDS);
-        unit.seconds = on ? unit.seconds + deltaSeconds : 0;
+        if (on) unit.seconds += deltaSeconds;
+        else if (unit.power === 0) unit.seconds = 0;
         const glow = smoothstep(unit.power);
-        if (unit.lens) unit.lens.emissiveIntensity = LENS_GLOW * glow;
+        const standby = STANDBY_GLOW * (0.7 + 0.3 * Math.sin(clock * 1.6 + index * 2.1));
+        if (unit.lens) unit.lens.emissiveIntensity = standby + (LENS_GLOW - standby) * glow;
         if (unit.band) unit.band.emissiveIntensity = NIGHT_BAND * night + 0.6 * glow;
-        unit.beam.visible = glow > 0.001;
-        unit.beam.material.opacity = BEAM_OPACITY * glow * (0.85 + 0.15 * Math.sin(unit.seconds * 9));
-        unit.panel.material.opacity = IDLE_OPACITY + (1 - IDLE_OPACITY) * glow;
-        unit.panel.scale.setScalar(1 + 0.06 * glow);
-        if (!unit.context) return;
-        if (on) {
-          drawStory(unit.context, unit.story, index, unit.seconds, unit.thumbnail);
-          unit.texture.needsUpdate = true;
-          unit.idle = false;
-        } else if (!unit.idle && unit.power === 0) {
-          drawIdle(unit.context, unit.story, index);
-          unit.texture.needsUpdate = true;
-          unit.idle = true;
+        unit.tag.material.opacity = 0.92 - 0.3 * glow;
+        unit.tag.position.y = DESK_TOP + TAG_LIFT + 0.004 * Math.sin(clock * 1.3 + index * 1.7);
+        const visible = glow > 0.001;
+        unit.stage.visible = visible;
+        unit.beam.visible = visible;
+        if (!visible) {
+          unit.settled = false;
+          return;
+        }
+        unit.beamUniforms.strength.value = (0.3 - 0.08 * night) * glow;
+        unit.beamUniforms.clock.value = clock;
+        unit.stage.scale.setScalar(0.94 + 0.06 * glow);
+        for (const layer of [unit.shadow, unit.halo, unit.glass, unit.content]) layer.visible = true;
+        unit.shadow.material.opacity = (0.5 - 0.3 * night) * glow;
+        unit.halo.material.opacity = (0.3 + 0.35 * night) * glow;
+        unit.glass.material.opacity = glow;
+        unit.content.material.opacity = glow;
+        const float = Math.sin(clock * 0.9 + index);
+        const opened = smoothstep(Math.min(1, Math.max(0, (unit.seconds - 0.6) / 1.1))) * glow;
+        unit.thumbnail.visible = opened > 0.001;
+        unit.thumbnail.material.opacity = opened;
+        unit.thumbnail.position.set(unit.thumbnailHome.x + 0.03 * (1 - opened), unit.thumbnailHome.y + 0.004 * float, unit.thumbnailHome.z * (0.3 + 0.7 * opened));
+        for (const chip of unit.chips) {
+          const popped = smoothstep(Math.min(1, Math.max(0, (unit.seconds - chip.delay) / 0.6))) * glow;
+          chip.layer.visible = popped > 0.001;
+          chip.layer.material.opacity = popped;
+          chip.layer.position.set(chip.home.x, chip.home.y - 0.012 * (1 - popped), chip.home.z * popped);
+        }
+        if (unit.contentContext && !unit.settled) {
+          drawContent(unit.contentContext, unit.story, index, unit.seconds);
+          unit.contentTexture.needsUpdate = true;
+          unit.settled = unit.seconds > REVEAL_SECONDS;
         }
       });
     },

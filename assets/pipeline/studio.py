@@ -12,8 +12,8 @@ FLOOR_RINGS = [0.02, 0.2, 0.4, 0.6, 0.8, 1.0, 1.25, 1.5, 1.8, 2.2, 2.7, 3.3, 4.0
 COVE_STEPS = 24
 SEGMENTS = 96
 
-WINDOW_CENTRE = (0.95, 0.6, 1.5)
-WINDOW_SIZE = (1.0, 1.0)
+WINDOW_CENTRE = (1.3, 0.6, 1.07)
+WINDOW_SIZE = (1.6, 2.1)
 WINDOW_BEAM_TARGET = (-0.5, -0.3, 0.74)
 
 
@@ -28,7 +28,7 @@ DAY = {
     'world_strength': 0.16,
     'lights': [
         {'name': 'key', 'location': (-3.0, -2.2, 7.6), 'target': (0.0, 0.0, 0.5), 'size': 3.6, 'watts_per_m2': 28.0, 'color': (1.0, 0.985, 0.96)},
-        {'name': 'sun', 'location': behind_window(), 'target': WINDOW_BEAM_TARGET, 'rect': WINDOW_SIZE, 'spread_degrees': 4.0, 'watts': 190.0, 'color': (1.0, 0.86, 0.66)},
+        {'name': 'sun', 'location': behind_window(), 'target': WINDOW_BEAM_TARGET, 'rect': WINDOW_SIZE, 'spread_degrees': 4.0, 'watts': 420.0, 'color': (1.0, 0.86, 0.66)},
         {'name': 'top', 'location': (0.0, 0.5, 9.5), 'target': (0.0, 0.0, 0.0), 'size': 9.0, 'watts_per_m2': 6.0, 'color': (0.97, 0.98, 1.0)},
     ],
 }
@@ -37,7 +37,7 @@ NIGHT = {
     'world_strength': 0.035,
     'lights': [
         {'name': 'moon', 'location': (3.5, 4.0, 8.0), 'target': (0.0, 0.0, 0.5), 'size': 6.0, 'watts_per_m2': 0.35, 'color': (0.62, 0.72, 1.0)},
-        {'name': 'street', 'location': behind_window(), 'target': WINDOW_BEAM_TARGET, 'rect': WINDOW_SIZE, 'spread_degrees': 12.0, 'watts': 30.0, 'color': STREET_LAMP_COLOR},
+        {'name': 'street', 'location': behind_window(), 'target': WINDOW_BEAM_TARGET, 'rect': WINDOW_SIZE, 'spread_degrees': 12.0, 'watts': 26.0, 'color': STREET_LAMP_COLOR},
     ],
 }
 MODES = {'day': DAY, 'night': NIGHT}

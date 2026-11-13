@@ -21,7 +21,6 @@ HINGE_HEIGHT = 0.2
 LEG_LENGTH = 0.218
 LEG_WIDTH = 0.05
 RING_RADIUS = 0.0065
-WIRE_LENGTH = 0.7
 GOLD = 'frame_gold'
 PROFILE = [
     (0.0, DEPTH_BACK),
@@ -160,7 +159,7 @@ def bead_centres(half_w, half_h, centre_z):
     return centres
 
 
-def build_frame(collection, name, hanging):
+def build_frame(collection, name, mounted):
     frame = Part(name)
     opening = (SHEET[0] - 2 * SHEET_COVER, SHEET[1] - 2 * SHEET_COVER)
     mat = (opening[0] + 2 * MAT_WIDTH, opening[1] + 2 * MAT_WIDTH)
@@ -195,11 +194,9 @@ def build_frame(collection, name, hanging):
         frame.rounded_box((centre.x, 0.004, 2 * half_h + 0.0008), (0.012, 0.007, 0.0026), GOLD, radius=0.0008, segments=1)
         circle = [centre + Vector((RING_RADIUS * math.cos(2 * math.pi * i / 20), 0.0, RING_RADIUS * math.sin(2 * math.pi * i / 20))) for i in range(20)]
         frame.tube(circle, 0.0011, GOLD, sides=8, closed=True)
-        if hanging:
-            frame.tube([centre + Vector((0.0, 0.0, RING_RADIUS)), centre + Vector((0.0, 0.0, RING_RADIUS + WIRE_LENGTH))], 0.0009, 'steel_brushed', sides=8)
     glass = Part(name + '_glass')
     glass.rounded_box((0.0, -0.0018, centre_z), (mat[0] - 0.002, 0.002, mat[1] - 0.002), 'glass_clear', radius=0.0004, segments=1)
-    if not hanging:
+    if not mounted:
         hinge = Vector((0.0, DEPTH_BACK + 0.004, HINGE_HEIGHT))
         frame.rounded_box((0.0, DEPTH_BACK + 0.0012, HINGE_HEIGHT), (LEG_WIDTH + 0.016, 0.0024, 0.026), 'steel_brushed', radius=0.0008, segments=1)
         frame.tube([hinge - Vector((LEG_WIDTH / 2 + 0.004, 0.0, 0.0)), hinge + Vector((LEG_WIDTH / 2 + 0.004, 0.0, 0.0))], 0.003, 'steel_brushed', sides=10)
@@ -221,5 +218,5 @@ def build_certificate_frame(collection):
     return build_frame(collection, 'certificate_frame', False)
 
 
-def build_certificate_hanging(collection):
-    return build_frame(collection, 'certificate_hanging', True)
+def build_certificate_wall(collection):
+    return build_frame(collection, 'certificate_wall', True)
