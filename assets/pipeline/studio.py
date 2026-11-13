@@ -14,7 +14,7 @@ SEGMENTS = 96
 
 WINDOW_CENTRE = (0.95, 0.6, 1.5)
 WINDOW_SIZE = (1.0, 1.0)
-WINDOW_BEAM_TARGET = (-0.25, -0.3, 0.74)
+WINDOW_BEAM_TARGET = (-0.5, -0.3, 0.74)
 
 
 def behind_window(distance=0.3):

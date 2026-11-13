@@ -28,7 +28,7 @@ CAMERA_LENS = 50
 RESOLUTION = (1920, 1080)
 TOP = desk.HEIGHT
 MAT = TOP + 0.0042
-MASCOT_PREVIEW = (0.02, -0.31, MAT)
+MASCOT_PREVIEW = (-0.28, -0.31, MAT)
 PROJECTOR_STANDS = [(-1.4, -1.1), (-1.2, -1.1), (-1.0, -1.1)]
 
 
@@ -40,34 +40,34 @@ def at(location, yaw=0.0):
     return Matrix.Translation(location) @ Matrix.Rotation(yaw, 4, 'Z')
 
 
-STAND = at((0.73, -0.2, TOP), -0.75)
+STAND = at((0.43, -0.2, TOP), -0.75)
 LAYOUT = [
     ('furniture', desk.build_desk, at((0.0, 0.0, 0.0))),
     ('furniture', furniture.build_pedestal, at((0.62, -1.13, 0.0), -math.pi / 2)),
-    ('furniture', furniture.build_cable_tray, at((-0.1, 0.15, 0.6))),
-    ('furniture', decor.build_rug, at((-0.06, -1.05, 0.0))),
-    ('furniture', furniture.build_riser, at((0.05, 0.145, TOP)) @ Matrix.Diagonal((0.8, 1.0, 1.0, 1.0))),
-    ('furniture', chair.build_chair, at((-0.06, -1.05, 0.008), math.pi - 0.15)),
+    ('furniture', furniture.build_cable_tray, at((-0.4, 0.15, 0.6))),
+    ('furniture', decor.build_rug, at((-0.36, -1.05, 0.0))),
+    ('furniture', furniture.build_riser, at((-0.25, 0.145, TOP)) @ Matrix.Diagonal((0.8, 1.0, 1.0, 1.0))),
+    ('furniture', chair.build_chair, at((-0.36, -1.05, 0.008), math.pi - 0.15)),
     ('furniture', decor.build_snake_plant, at((-1.85, 0.2, 0.0))),
     ('furniture', decor.build_snake_plant, at((1.2, 0.42, 0.0), 1.3)),
     ('furniture', pc_case.build_pc_case, at((0.58, -1.32, TOP), -math.pi / 2)),
     ('room', window.build_window, at((studio.WINDOW_CENTRE[0], studio.WINDOW_CENTRE[1], studio.WINDOW_CENTRE[2] - window.OPENING_HEIGHT / 2))),
     ('room', awards.build_certificate_hanging, at((-0.8, 0.5, 1.7))),
-    ('devices', phone.build_iphone, at((-0.4, -0.3, MAT), 0.15)),
+    ('devices', phone.build_iphone, at((-0.7, -0.3, MAT), 0.15)),
     ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 1.1))),
-    ('devices', displays.build_curved_monitor, at((0.05, 0.12, TOP))),
-    ('devices', displays.build_vertical_monitor, at((-0.75, -0.01, TOP), 0.3)),
+    ('devices', displays.build_curved_monitor, at((-0.25, 0.12, TOP))),
+    ('devices', displays.build_vertical_monitor, at((-1.05, -0.01, TOP), 0.3)),
     ('devices', laptop_stand.build_laptop_stand, STAND),
     ('devices', displays.build_macbook, STAND @ laptop_stand.SEAT),
-    ('devices', speakers_apart, at((0.12, 0.2, TOP))),
-    ('devices', peripherals.build_microphone, at((0.63, 0.26, TOP))),
-    ('devices', peripherals.build_deskmat, at((-0.08, -0.175, TOP))),
-    ('devices', peripherals.build_mouse, at((0.2, -0.18, MAT), 0.1)),
+    ('devices', speakers_apart, at((-0.18, 0.2, TOP))),
+    ('devices', peripherals.build_microphone, at((0.33, 0.26, TOP))),
+    ('devices', peripherals.build_deskmat, at((-0.38, -0.175, TOP))),
+    ('devices', peripherals.build_mouse, at((-0.1, -0.18, MAT), 0.1)),
     ('devices', props.build_books, at((0.62, -0.84, TOP), -math.pi / 2)),
     ('devices', props.build_mug, at((0.46, -0.6, TOP), -1.2)),
-    ('devices', props.build_tumbler, at((-0.42, -0.04, MAT), 2.4)),
-    ('devices', props.build_notebook, at((-0.72, -0.24, TOP), 0.2)),
-    ('keyboard', peripherals.build_keyboard_graphite, at((-0.14, -0.18, MAT))),
+    ('devices', props.build_tumbler, at((-0.72, -0.04, MAT), 2.4)),
+    ('devices', props.build_notebook, at((-1.02, -0.24, TOP), 0.2)),
+    ('keyboard', peripherals.build_keyboard_graphite, at((-0.44, -0.18, MAT))),
 ]
 
 
