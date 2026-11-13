@@ -33,6 +33,7 @@ import { besideKeyboard, centreOf, createPerchScout, createTerrain, findStart, k
 import { SESSIONS, responseSeconds } from './transcript.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
+import { createWeather } from './weather.ts';
 
 const DAY_BACKGROUND = new Color('#c9cacd');
 const NIGHT_BACKGROUND = new Color('#07080b');
@@ -209,6 +210,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     return own;
   });
 
+  const weather = createWeather(gltf.scene, exportedName);
   const terminal = createTerminal(gltf.scene);
   const performer = await loadMascot(scene, gltf.scene, target, terminal);
   const mascot = performer?.mascot ?? null;
@@ -279,6 +281,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     background.copy(DAY_BACKGROUND).lerp(NIGHT_BACKGROUND, eased);
     scene.environmentIntensity = DAY_ENVIRONMENT + (NIGHT_ENVIRONMENT - DAY_ENVIRONMENT) * eased;
     rig.update(now / 1000, delta, eased);
+    weather?.update(delta, eased);
     if (mascot) {
       noticePointer(now);
       performer?.scout();

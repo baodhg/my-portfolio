@@ -16,7 +16,7 @@ MODES = ['day', 'night']
 SAMPLES = int(os.environ.get('BAKE_SAMPLES', '128'))
 NIGHT_SAMPLE_FACTOR = int(os.environ.get('BAKE_NIGHT_FACTOR', '6'))
 NIGHT_INDIRECT_CLAMP = 3.0
-GROUP_SIZES = {'furniture': 2048, 'devices': 2048, 'keyboard': 512}
+GROUP_SIZES = {'furniture': 2048, 'devices': 2048, 'keyboard': 512, 'room': 1024}
 PREVIEW_SIZE = 128
 PREVIEW_SAMPLES = 8
 

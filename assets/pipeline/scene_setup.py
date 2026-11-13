@@ -16,6 +16,7 @@ import pc_case
 import peripherals
 import props
 import studio
+import window
 
 CAMERA_TARGET = Vector((0.0, -0.55, 0.7))
 CAMERA_DIRECTION = Vector((-0.62, -1.0, 0.52))
@@ -47,6 +48,8 @@ LAYOUT = [
     ('furniture', decor.build_snake_plant, at((-1.3, 0.45, 0.0))),
     ('furniture', decor.build_snake_plant, at((1.22, 0.55, 0.0), 1.3)),
     ('furniture', pc_case.build_pc_case, at((0.58, -1.32, TOP), -math.pi / 2)),
+    ('room', window.build_window_wall, at((1.75, -0.5, 0.0), -math.pi / 2)),
+    ('room', window.build_street_lamp, at((studio.STREET_LAMP_HEAD[0] + window.ARM_REACH, studio.STREET_LAMP_HEAD[1], 0.0))),
     ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 1.1))),
     ('devices', displays.build_curved_monitor, at((0.05, 0.12, TOP))),
     ('devices', displays.build_vertical_monitor, at((-0.75, -0.01, TOP), 0.3)),

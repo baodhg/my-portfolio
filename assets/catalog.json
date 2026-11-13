@@ -16,6 +16,8 @@
     { "id": "tumbler", "group": "props", "title": "Insulated tumbler with a straw", "module": "props", "builder": "build_tumbler", "size": [0.1406, 0.1015, 0.3047], "tolerance": 0.002 },
     { "id": "mascot", "group": "mascot", "title": "Desk mascot", "module": "mascot", "builder": "build_mascot", "size": [0.078, 0.0368, 0.05], "tolerance": 0.002 },
     { "id": "mascot_faces", "group": "mascot", "title": "Desk mascot expressions", "module": "mascot", "builder": "build_mascot_faces", "size": [0.578, 0.0368, 0.05], "tolerance": 0.002 },
+    { "id": "window_wall", "group": "room", "title": "Wall panel with a steel window", "module": "window", "builder": "build_window_wall", "size": [2.6, 0.21, 2.6], "tolerance": 0.005 },
+    { "id": "street_lamp", "group": "room", "title": "Street lamp", "module": "window", "builder": "build_street_lamp", "size": [0.84, 0.22, 3.0173], "tolerance": 0.005 },
     { "id": "notebook", "group": "props", "title": "Notebook and pen", "module": "props", "builder": "build_notebook", "size": [0.148, 0.211, 0.025], "tolerance": 0.002 },
     { "id": "speakers", "group": "peripherals", "title": "Pair of desktop speakers", "module": "audio", "builder": "build_speakers", "size": [0.47, 0.1833, 0.2459], "tolerance": 0.002, "glow": true },
     { "id": "keyboard_ice", "group": "peripherals", "title": "75% keyboard, white, grey and black", "module": "peripherals", "builder": "build_keyboard_ice", "size": [0.3234, 0.144, 0.0454], "tolerance": 0.002, "glow": true },

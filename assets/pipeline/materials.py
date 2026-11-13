@@ -38,6 +38,8 @@ LIBRARY = {
     'cover_navy': {'color': '#1f2b45', 'roughness': 0.8, 'surface': 'woven'},
     'cover_rust': {'color': '#9a4a2f', 'roughness': 0.8, 'surface': 'woven'},
     'cover_sand': {'color': '#cdbf9f', 'roughness': 0.8, 'surface': 'woven'},
+    'wall_paint': {'color': '#e6e6e8', 'roughness': 0.9, 'surface': 'plain'},
+    'lamp_sodium': {'color': '#f4e6cf', 'roughness': 0.35, 'surface': 'plain'},
     'mascot_body': {'color': '#c9400f', 'roughness': 0.55, 'surface': 'satin'},
     'mascot_eye': {'color': '#141110', 'roughness': 0.3, 'surface': 'plain'},
     'tumbler_pink': {'color': '#e79ab4', 'roughness': 0.38, 'surface': 'painted'},

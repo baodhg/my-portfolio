@@ -40,7 +40,7 @@ def check_preview_bake_is_lit_and_exported():
             assert -0.0001 <= item.uv[0] <= 1.0001 and -0.0001 <= item.uv[1] <= 1.0001, (ob.name, tuple(item.uv))
     means = result['means']
     print('MEANS', {key: round(value, 4) for key, value in means.items()})
-    for atlas in ('backdrop', 'furniture', 'devices', 'keyboard'):
+    for atlas in ('backdrop', 'furniture', 'room', 'devices', 'keyboard'):
         assert means[atlas + '-day'] > 0.01, means
         assert means[atlas + '-night'] < means[atlas + '-day'], means
         for mode in ('day', 'night'):

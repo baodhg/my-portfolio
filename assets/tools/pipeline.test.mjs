@@ -98,7 +98,7 @@ test('preview bake exports a scene with lightmap coordinates and a complete mani
     for (const atlas of manifest.atlases) {
       for (const mode of manifest.modes) assert.ok(existsSync(join(out, atlas.maps[mode])), atlas.maps[mode]);
     }
-    assert.deepEqual(manifest.atlases.map((atlas) => atlas.name), ['backdrop', 'furniture', 'devices', 'keyboard']);
+    assert.deepEqual(manifest.atlases.map((atlas) => atlas.name), ['backdrop', 'furniture', 'room', 'devices', 'keyboard']);
     const baked = manifest.atlases.flatMap((atlas) => atlas.objects);
     for (const name of nodeNames) assert.ok(baked.includes(name), name);
   } finally {

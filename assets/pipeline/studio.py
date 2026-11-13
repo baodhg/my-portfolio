@@ -20,11 +20,14 @@ DAY = {
         {'name': 'top', 'location': (0.0, 0.5, 9.5), 'target': (0.0, 0.0, 0.0), 'size': 9.0, 'watts_per_m2': 6.0, 'color': (0.97, 0.98, 1.0)},
     ],
 }
+STREET_LAMP_HEAD = (3.3, -0.25, 2.86)
+STREET_LAMP_COLOR = (1.0, 0.58, 0.22)
 NIGHT = {
     'world_color': (0.10, 0.13, 0.22),
     'world_strength': 0.035,
     'lights': [
         {'name': 'moon', 'location': (3.5, 4.0, 8.0), 'target': (0.0, 0.0, 0.5), 'size': 6.0, 'watts_per_m2': 0.35, 'color': (0.62, 0.72, 1.0)},
+        {'name': 'street', 'location': STREET_LAMP_HEAD, 'target': (0.5, -0.7, 0.5), 'size': 0.24, 'watts': 300.0, 'cone_degrees': 52.0, 'color': STREET_LAMP_COLOR},
     ],
 }
 MODES = {'day': DAY, 'night': NIGHT}
@@ -48,12 +51,19 @@ def aim_at(ob, target):
 
 
 def add_light(collection, spec):
-    data = bpy.data.lights.new(spec['name'], 'AREA')
-    data.shape = 'DISK'
-    data.size = spec['size']
-    data.color = spec.get('color', (1.0, 1.0, 1.0))
     location, target = Vector(spec['location']), Vector(spec['target'])
-    data.energy = spec['watts_per_m2'] * (target - location).length_squared
+    if 'cone_degrees' in spec:
+        data = bpy.data.lights.new(spec['name'], 'SPOT')
+        data.spot_size = math.radians(spec['cone_degrees'])
+        data.spot_blend = 0.25
+        data.shadow_soft_size = spec['size'] / 2
+        data.energy = spec['watts']
+    else:
+        data = bpy.data.lights.new(spec['name'], 'AREA')
+        data.shape = 'DISK'
+        data.size = spec['size']
+        data.energy = spec['watts_per_m2'] * (target - location).length_squared
+    data.color = spec.get('color', (1.0, 1.0, 1.0))
     ob = bpy.data.objects.new(spec['name'], data)
     ob.location = location
     aim_at(ob, target)
