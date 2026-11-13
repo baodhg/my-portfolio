@@ -210,7 +210,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     return own;
   });
 
-  const weather = createWeather(gltf.scene, exportedName);
+  const weather = createWeather(gltf.scene, exportedName, target);
   const terminal = createTerminal(gltf.scene);
   const performer = await loadMascot(scene, gltf.scene, target, terminal);
   const mascot = performer?.mascot ?? null;

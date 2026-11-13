@@ -1,42 +1,31 @@
 from kit import Part, smooth_path
 
-WALL_WIDTH = 2.6
-WALL_HEIGHT = 2.6
-WALL_THICKNESS = 0.14
-OPENING_WIDTH = 1.5
+OPENING_WIDTH = 1.9
 OPENING_HEIGHT = 1.35
-SILL_HEIGHT = 0.9
-FRAME = 0.045
-FRAME_DEPTH = 0.08
-MULLION = 0.024
+FRAME = 0.05
+FRAME_DEPTH = 0.09
+MULLION = 0.026
 SILL_REACH = 0.07
 POLE_HEIGHT = 2.95
 ARM_REACH = 0.55
 HEAD_HEIGHT = 2.86
-WALL = 'wall_paint'
 STEEL = 'steel_painted_black'
 
 
-def build_window_wall(collection):
-    wall = Part('window_wall')
-    side = (WALL_WIDTH - OPENING_WIDTH) / 2
-    top = SILL_HEIGHT + OPENING_HEIGHT
+def build_window(collection):
+    frame = Part('window')
+    middle = OPENING_HEIGHT / 2
     for direction in (-1, 1):
-        wall.rounded_box((direction * (OPENING_WIDTH / 2 + side / 2), 0.0, WALL_HEIGHT / 2), (side, WALL_THICKNESS, WALL_HEIGHT), WALL, radius=0.002, segments=1)
-    wall.rounded_box((0.0, 0.0, SILL_HEIGHT / 2), (OPENING_WIDTH, WALL_THICKNESS, SILL_HEIGHT), WALL, radius=0.002, segments=1)
-    wall.rounded_box((0.0, 0.0, (top + WALL_HEIGHT) / 2), (OPENING_WIDTH, WALL_THICKNESS, WALL_HEIGHT - top), WALL, radius=0.002, segments=1)
-    middle = SILL_HEIGHT + OPENING_HEIGHT / 2
-    for direction in (-1, 1):
-        wall.rounded_box((direction * (OPENING_WIDTH / 2 - FRAME / 2), 0.0, middle), (FRAME, FRAME_DEPTH, OPENING_HEIGHT), STEEL, radius=0.003, segments=2)
-        wall.rounded_box((0.0, 0.0, middle + direction * (OPENING_HEIGHT / 2 - FRAME / 2)), (OPENING_WIDTH, FRAME_DEPTH, FRAME), STEEL, radius=0.003, segments=2)
-        wall.rounded_box((direction * OPENING_WIDTH / 6, 0.0, middle), (MULLION, FRAME_DEPTH * 0.7, OPENING_HEIGHT - FRAME), STEEL, radius=0.002, segments=1)
-    wall.rounded_box((0.0, 0.0, middle + OPENING_HEIGHT * 0.18), (OPENING_WIDTH - FRAME, FRAME_DEPTH * 0.7, MULLION), STEEL, radius=0.002, segments=1)
-    wall.rounded_box((0.0, -WALL_THICKNESS / 2 - SILL_REACH / 2 + 0.01, SILL_HEIGHT - 0.012), (OPENING_WIDTH + 0.12, SILL_REACH + 0.02, 0.028), 'laminate_white', radius=0.006, segments=3)
-    glass = Part('window_wall_glass')
+        frame.rounded_box((direction * (OPENING_WIDTH / 2 - FRAME / 2), 0.0, middle), (FRAME, FRAME_DEPTH, OPENING_HEIGHT), STEEL, radius=0.004, segments=2)
+        frame.rounded_box((0.0, 0.0, middle + direction * (OPENING_HEIGHT / 2 - FRAME / 2)), (OPENING_WIDTH, FRAME_DEPTH, FRAME), STEEL, radius=0.004, segments=2)
+        frame.rounded_box((direction * OPENING_WIDTH / 6, 0.0, middle), (MULLION, FRAME_DEPTH * 0.7, OPENING_HEIGHT - FRAME), STEEL, radius=0.002, segments=1)
+    frame.rounded_box((0.0, 0.0, middle + OPENING_HEIGHT * 0.18), (OPENING_WIDTH - FRAME, FRAME_DEPTH * 0.7, MULLION), STEEL, radius=0.002, segments=1)
+    frame.rounded_box((0.0, -FRAME_DEPTH / 2 - SILL_REACH / 2 + 0.01, 0.014), (OPENING_WIDTH + 0.1, SILL_REACH + 0.02, 0.028), 'laminate_white', radius=0.006, segments=3)
+    glass = Part('window_glass')
     glass.rounded_box((0.0, 0.012, middle), (OPENING_WIDTH - FRAME, 0.006, OPENING_HEIGHT - FRAME), 'glass_clear', radius=0.0005, segments=1)
     pane = glass.finish(collection)
     pane.visible_shadow = False
-    return [wall.finish(collection), pane]
+    return [frame.finish(collection), pane]
 
 
 def build_street_lamp(collection):

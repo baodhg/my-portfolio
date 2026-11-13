@@ -5,7 +5,7 @@ export interface Weather {
   update(deltaSeconds: number, night: number): void;
 }
 
-const GLASS_NODE = 'window_wall_glass';
+const GLASS_NODE = 'window_glass';
 const LAMP_MATERIAL = 'lamp_sodium';
 const LAMP_COLOR = new Color(1.0, 0.58, 0.22);
 const LAMP_GLOW = 2.4;
@@ -19,7 +19,7 @@ const MARGIN = 0.9;
 const CEILING = 3.6;
 const RAIN_OPACITY = 0.3;
 
-export function createWeather(room: Object3D, named: (node: Object3D) => string): Weather | null {
+export function createWeather(room: Object3D, named: (node: Object3D) => string, focus: Vector3): Weather | null {
   const pane = new Box3();
   const lamps = new Set<MeshStandardMaterial>();
   room.traverse((node) => {
@@ -32,9 +32,9 @@ export function createWeather(room: Object3D, named: (node: Object3D) => string)
   if (pane.isEmpty()) return null;
   for (const lamp of lamps) lamp.emissive.copy(LAMP_COLOR);
   const size = pane.getSize(new Vector3());
-  const outward = size.x < size.z ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
-  const across = size.x < size.z ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
   const centre = pane.getCenter(new Vector3());
+  const outward = size.x < size.z ? new Vector3(Math.sign(centre.x - focus.x) || 1, 0, 0) : new Vector3(0, 0, Math.sign(centre.z - focus.z) || 1);
+  const across = size.x < size.z ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
   const span = Math.max(size.x, size.z) + MARGIN * 2;
   const seeds = new Float32Array(DROPS * 3);
   for (let index = 0; index < DROPS * 3; index += 1) seeds[index] = Math.random();
