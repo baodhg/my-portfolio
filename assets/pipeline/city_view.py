@@ -318,7 +318,7 @@ def build(mode):
     lawn = plain('lawn', (0.02, 0.04, 0.025) if night else (0.14, 0.27, 0.1), 0.9, haze)
     site.block(0.0, -400.0, -1.0, 2.0, 9000.0, 800.0, lawn)
     promenade = plain('promenade', (0.1, 0.1, 0.11) if night else (0.56, 0.54, 0.5), 0.7, haze)
-    site.block(0.0, -14.0, 0.2, 2.2, 9000.0, 16.0, promenade)
+    site.block(0.0, -20.0, 0.2, 2.2, 9000.0, 28.0, promenade)
     site.block(0.0, -3.0, 0.2, 3.4, 9000.0, 1.2, stone)
 
     def tree(x, y, base, size):
@@ -328,8 +328,11 @@ def build(mode):
             radius = size * rng.uniform(0.45, 0.7)
             site.place('leafage', rng.choice(site.crowns), (x + rng.uniform(-0.45, 0.45) * size, y + rng.uniform(-0.45, 0.45) * size, base + size * rng.uniform(0.7, 1.15)), (radius, radius, radius * rng.uniform(0.75, 1.0)), tone, rng.uniform(0.0, 6.28))
 
-    for _ in range(380):
-        tree(rng.uniform(-700.0, 700.0), rng.uniform(-330.0, -30.0), 2.0, rng.uniform(6.0, 12.0))
+    for index in range(380):
+        x = -900.0 + index * 4.74 + rng.uniform(-1.5, 1.5)
+        if abs(x - BRIDGE_X) < 16.0:
+            x += 34.0
+        tree(x, (-31.0, -38.5, -66.0)[index % 3] + rng.uniform(-1.0, 1.0), 2.0, rng.uniform(5.0, 8.5))
     for index in range(150):
         tree(-1800.0 + index * 24.0 + rng.uniform(-4.0, 4.0), RIVER_FAR + rng.uniform(14.0, 30.0), 2.0, rng.uniform(6.0, 9.0))
 
@@ -508,6 +511,67 @@ def build(mode):
             else:
                 low(x, y, width, depth, height, near)
 
+    shore = random.Random(23)
+    steel = plain('bridge', (0.9, 0.9, 0.9), 0.4, haze)
+    marking = plain('marking', (0.02, 0.02, 0.02) if night else (0.8, 0.8, 0.78), 0.6, haze)
+    paints = [plain('paint_{}'.format(index), tuple(c * (0.12 if night else 1.0) for c in tone), 0.3, haze, metallic=0.5) for index, tone in enumerate([(0.85, 0.85, 0.85), (0.04, 0.04, 0.05), (0.5, 0.05, 0.04), (0.45, 0.47, 0.5), (0.06, 0.14, 0.4), (0.8, 0.6, 0.1)])]
+    timber = plain('timber', (0.03, 0.022, 0.016) if night else (0.3, 0.2, 0.12), 0.8, haze)
+
+    def car(x, y, base, lengthwise, heading):
+        paint = shore.choice(paints)
+        long, wide = (4.4, 1.8) if lengthwise else (1.8, 4.4)
+        site.block(x, y, base, base + 0.85, long, wide, paint)
+        site.block(x - (heading * 0.3 if lengthwise else 0.0), y - (0.0 if lengthwise else heading * 0.3), base + 0.85, base + 1.45, long * 0.55 if lengthwise else long * 0.9, wide * 0.9 if lengthwise else wide * 0.55, dark)
+        if night:
+            for end, light in ((heading, street[2]), (-heading, leds[1])):
+                if lengthwise:
+                    site.block(x + end * 2.25, y, base + 0.4, base + 0.75, 0.2, 1.5, light)
+                else:
+                    site.block(x, y + end * 2.25, base + 0.4, base + 0.75, 1.5, 0.2, light)
+
+    site.block(0.0, -51.0, 0.2, 2.1, 9000.0, 18.0, asphalt)
+    site.block(0.0, -51.0, 0.2, 2.4, 9000.0, 1.2, stone)
+    site.block(0.0, -63.0, 0.2, 2.3, 9000.0, 6.0, promenade)
+    site.block(0.0, -235.0, 0.2, 2.05, 9000.0, 338.0, asphalt)
+    for index in range(210):
+        for lane in (-46.75, -55.25):
+            site.block(-940.0 + index * 9.0, lane, 2.1, 2.13, 3.0, 0.22, marking)
+    for index in range(64):
+        site.block(-945.0 + index * 30.0, -51.0, 2.4, 9.4, 0.3, 0.3, concrete)
+        site.block(-945.0 + index * 30.0, -51.0, 9.2, 9.4, 0.4, 5.0, concrete)
+    for _ in range(130):
+        lane = shore.choice((-44.6, -48.6, -53.4, -57.4))
+        car(shore.uniform(-900.0, 900.0), lane, 2.1, True, 1.0 if lane > -51.0 else -1.0)
+    for _ in range(46):
+        lane = shore.choice((-8.0, -4.0, 4.0, 8.0))
+        car(BRIDGE_X + lane, shore.uniform(-380.0, 430.0), 17.2, False, 1.0 if lane > 0.0 else -1.0)
+    site.block(BRIDGE_X, -240.0, 14.8, 17.2, 24.0, 320.0, steel)
+    for edge in (-12.0, 12.0):
+        site.block(BRIDGE_X + edge, -240.0, 17.2, 18.4, 0.5, 320.0, steel)
+    for y in (-30.0, -90.0, -150.0, -210.0, -270.0, -330.0):
+        site.block(BRIDGE_X, y, 0.0, 14.8, 7.0, 4.0, concrete)
+    for x in (-420.0, 150.0, 520.0):
+        site.block(x, 9.0, 0.6, 1.2, 5.0, 22.0, timber)
+        site.block(x, 21.0, 0.6, 1.2, 26.0, 5.0, timber)
+        for post in (-11.0, 0.0, 11.0):
+            site.block(x + post, 21.0, -1.0, 2.2, 0.6, 0.6, timber)
+    for row, y in enumerate((-100.0, -156.0, -212.0, -268.0)):
+        for column in range(34):
+            x = -960.0 + column * 58.0 + shore.uniform(-3.0, 3.0)
+            width, depth = shore.uniform(34.0, 46.0), shore.uniform(28.0, 38.0)
+            height = shore.uniform(8.0, 14.0) if row == 0 else shore.uniform(12.0, 20.0 + row * 12.0)
+            park = shore.random() < 0.14
+            if abs(x - BRIDGE_X) < 44.0 or (abs(x - 60.0) < 70.0 and row > 1):
+                continue
+            site.block(x, y, 0.2, 2.3, width + 8.0, depth + 8.0, garden if park else promenade)
+            if park:
+                for _ in range(7):
+                    tree(x + shore.uniform(-0.45, 0.45) * width, y + shore.uniform(-0.45, 0.45) * depth, 2.3, shore.uniform(5.0, 9.0))
+            elif height > 24.0:
+                middle(x, y, width, depth, height, True)
+            else:
+                low(x, y, width, depth, height, True)
+
     for _ in range(16):
         x, width, height = extras.uniform(-1500.0, 1500.0), extras.uniform(60.0, 110.0), extras.uniform(16.0, 28.0)
         if abs(x - BRIDGE_X) < 90.0:
@@ -527,6 +591,9 @@ def build(mode):
         for index in range(90):
             x = -900.0 + index * 20.0
             site.block(x, -8.0, 6.6, 7.4, 0.7, 0.7, lamp)
+        for index in range(64):
+            for side in (-2.2, 2.2):
+                site.block(-945.0 + index * 30.0, -51.0 + side, 8.9, 9.2, 0.5, 0.9, lamp)
             site.block(x * 1.8, RIVER_FAR + 8.0, 5.6, 6.4, 0.9, 0.9, lamp)
         for _ in range(2600):
             size = sparks.uniform(1.0, 2.2)
@@ -536,7 +603,6 @@ def build(mode):
             for edge in (-12.5, 12.5):
                 site.block(BRIDGE_X + edge, -60.0 + index * 11.0, 17.6, 18.5, 0.9, 0.9, leds[2])
 
-    steel = plain('bridge', (0.9, 0.9, 0.9), 0.4, haze)
     pylon = plain('pylon', (0.92, 0.92, 0.92), 0.4, haze, emission=glow((1.0, 0.1, 0.5), 5.0))
     site.block(BRIDGE_X, RIVER_FAR / 2, 14.8, 17.2, 24.0, RIVER_FAR + 160.0, steel)
     for edge in (-12.0, 12.0):
@@ -547,11 +613,14 @@ def build(mode):
     foot, top = Vector((BRIDGE_X, 150.0, 16.0)), Vector((BRIDGE_X, 208.0, 128.0))
     site.rod(foot, top, 3.4, pylon)
     site.rod(top, top + (top - foot).normalized() * 8.0, 1.6, pylon)
-    for index in range(16):
-        anchor = Vector((BRIDGE_X, 20.0 + index * 8.0 if index < 12 else 240.0 + (index - 12) * 24.0, 17.5))
-        hook = foot.lerp(top, 0.45 + 0.55 * (index % 12) / 11)
-        cable = plain('cable_{}'.format(index), (0.9, 0.9, 0.9), 0.4, haze, emission=glow(CABLE_HUES[index % len(CABLE_HUES)], 7.0))
-        site.rod(anchor, hook, 0.28, cable)
+    cables = [plain('cable_{}'.format(index), (0.95, 0.95, 0.95), 0.4, haze, emission=glow(hue, 7.0)) for index, hue in enumerate(CABLE_HUES)]
+    for plane in (-10.5, 10.5):
+        for index in range(22):
+            hook = foot.lerp(top, 1.0 - 0.65 * index / 21)
+            site.rod(Vector((BRIDGE_X + plane, -30.0 + index * 7.5, 17.5)), hook, 0.42, cables[index % len(cables)])
+        for index in range(9):
+            hook = foot.lerp(top, 0.45 + 0.55 * index / 8)
+            site.rod(Vector((BRIDGE_X + plane, 232.0 + index * 13.0, 17.5)), hook, 0.42, cables[index % len(cables)])
 
     world = bpy.data.worlds.new('sky')
     world.use_nodes = True
