@@ -43,6 +43,7 @@ LIBRARY = {
     'projector_lens': {'color': '#1b2740', 'roughness': 0.04, 'coat': 1.0, 'surface': 'gloss'},
     'projector_accent': {'color': '#ff5c93', 'roughness': 0.45, 'surface': 'satin'},
     'lamp_sodium': {'color': '#f4e6cf', 'roughness': 0.35, 'surface': 'plain'},
+    'frame_champagne': {'color': '#b3a48b', 'roughness': 0.3, 'coat': 0.35, 'surface': 'satin'},
     'frame_gold': {'color': '#c8a046', 'roughness': 0.3, 'metallic': 1.0, 'surface': 'satin'},
     'mat_board': {'color': '#f2f0e9', 'roughness': 0.88, 'surface': 'plain'},
     'frame_backing': {'color': '#4d4136', 'roughness': 0.85, 'surface': 'plain'},

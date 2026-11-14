@@ -292,8 +292,12 @@ def build(mode):
     flags = [plain('flag_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=(hue, 1.8)) for index, hue in enumerate([(0.1, 0.25, 1.0), (1.0, 0.08, 0.12), (0.9, 0.9, 1.0)])]
     street = [plain('street_{}'.format(index), (0.5, 0.5, 0.5), 0.5, haze, emission=(hue, 40.0)) for index, hue in enumerate([(1.0, 0.7, 0.35), (1.0, 0.6, 0.3), (1.0, 0.82, 0.55), (1.0, 0.75, 0.4), (0.3, 0.8, 1.0), (1.0, 0.3, 0.6)])]
     hotel = plain('hotel', (0.62, 0.54, 0.4), 0.7, haze, emission=glow((1.0, 0.55, 0.18), 0.3))
-    hull = plain('hull', (0.8, 0.8, 0.78), 0.5, haze)
-    cabin = plain('cabin', (0.7, 0.7, 0.68), 0.5, haze, emission=glow((1.0, 0.7, 0.35), 1.2))
+    hull = plain('hull', (0.1, 0.1, 0.1) if night else (0.9, 0.9, 0.88), 0.25, haze, emission=glow((1.0, 0.85, 0.7), 0.25))
+    navy = plain('navy', (0.01, 0.015, 0.03) if night else (0.03, 0.06, 0.14), 0.25, haze)
+    teak = plain('teak', (0.03, 0.02, 0.012) if night else (0.42, 0.27, 0.14), 0.6, haze)
+    pool = plain('pool', (0.02, 0.2, 0.3) if night else (0.05, 0.45, 0.6), 0.08, haze, emission=glow((0.1, 0.8, 1.0), 2.5))
+    panel = plain('panel', (0.02, 0.03, 0.07), 0.2, haze, metallic=0.6)
+    cabin = plain('cabin', (0.03, 0.04, 0.05), 0.12, haze, emission=glow((1.0, 0.72, 0.4), 4.0))
     leaves = [plain('leaf_{}'.format(index), (0.01, 0.018, 0.012) if night else tone, 0.9, haze) for index, tone in enumerate([(0.05, 0.16, 0.04), (0.08, 0.2, 0.05), (0.04, 0.12, 0.05), (0.11, 0.2, 0.06)])]
 
     water = bpy.data.materials.new('river')
@@ -332,7 +336,7 @@ def build(mode):
         x = -900.0 + index * 4.74 + rng.uniform(-1.5, 1.5)
         if abs(x - BRIDGE_X) < 16.0:
             x += 34.0
-        tree(x, (-31.0, -38.5, -66.0)[index % 3] + rng.uniform(-1.0, 1.0), 2.0, rng.uniform(5.0, 8.5))
+        tree(x, (-24.0, -29.0, -34.0)[index % 3] + rng.uniform(-1.0, 1.0), 2.0, rng.uniform(5.0, 8.5))
     for index in range(150):
         tree(-1800.0 + index * 24.0 + rng.uniform(-4.0, 4.0), RIVER_FAR + rng.uniform(14.0, 30.0), 2.0, rng.uniform(6.0, 9.0))
 
@@ -514,20 +518,7 @@ def build(mode):
     shore = random.Random(23)
     steel = plain('bridge', (0.9, 0.9, 0.9), 0.4, haze)
     marking = plain('marking', (0.02, 0.02, 0.02) if night else (0.8, 0.8, 0.78), 0.6, haze)
-    paints = [plain('paint_{}'.format(index), tuple(c * (0.12 if night else 1.0) for c in tone), 0.3, haze, metallic=0.5) for index, tone in enumerate([(0.85, 0.85, 0.85), (0.04, 0.04, 0.05), (0.5, 0.05, 0.04), (0.45, 0.47, 0.5), (0.06, 0.14, 0.4), (0.8, 0.6, 0.1)])]
     timber = plain('timber', (0.03, 0.022, 0.016) if night else (0.3, 0.2, 0.12), 0.8, haze)
-
-    def car(x, y, base, lengthwise, heading):
-        paint = shore.choice(paints)
-        long, wide = (4.4, 1.8) if lengthwise else (1.8, 4.4)
-        site.block(x, y, base, base + 0.85, long, wide, paint)
-        site.block(x - (heading * 0.3 if lengthwise else 0.0), y - (0.0 if lengthwise else heading * 0.3), base + 0.85, base + 1.45, long * 0.55 if lengthwise else long * 0.9, wide * 0.9 if lengthwise else wide * 0.55, dark)
-        if night:
-            for end, light in ((heading, street[2]), (-heading, leds[1])):
-                if lengthwise:
-                    site.block(x + end * 2.25, y, base + 0.4, base + 0.75, 0.2, 1.5, light)
-                else:
-                    site.block(x, y + end * 2.25, base + 0.4, base + 0.75, 1.5, 0.2, light)
 
     site.block(0.0, -51.0, 0.2, 2.1, 9000.0, 18.0, asphalt)
     site.block(0.0, -51.0, 0.2, 2.4, 9000.0, 1.2, stone)
@@ -539,12 +530,6 @@ def build(mode):
     for index in range(64):
         site.block(-945.0 + index * 30.0, -51.0, 2.4, 9.4, 0.3, 0.3, concrete)
         site.block(-945.0 + index * 30.0, -51.0, 9.2, 9.4, 0.4, 5.0, concrete)
-    for _ in range(130):
-        lane = shore.choice((-44.6, -48.6, -53.4, -57.4))
-        car(shore.uniform(-900.0, 900.0), lane, 2.1, True, 1.0 if lane > -51.0 else -1.0)
-    for _ in range(46):
-        lane = shore.choice((-8.0, -4.0, 4.0, 8.0))
-        car(BRIDGE_X + lane, shore.uniform(-380.0, 430.0), 17.2, False, 1.0 if lane > 0.0 else -1.0)
     site.block(BRIDGE_X, -240.0, 14.8, 17.2, 24.0, 320.0, steel)
     for edge in (-12.0, 12.0):
         site.block(BRIDGE_X + edge, -240.0, 17.2, 18.4, 0.5, 320.0, steel)
@@ -555,6 +540,70 @@ def build(mode):
         site.block(x, 21.0, 0.6, 1.2, 26.0, 5.0, timber)
         for post in (-11.0, 0.0, 11.0):
             site.block(x + post, 21.0, -1.0, 2.2, 0.6, 0.6, timber)
+    def yacht(x, y, length, heading, shell):
+        beam = length * 0.2
+        deck = length * 0.075
+        half = length / 2
+        site.lofted('hull', [((x - heading * half * 0.1, y), half * 0.8, beam * 0.3, -0.5), ((x - heading * half * 0.04, y), half * 0.93, beam * 0.45, deck * 0.5), ((x, y), half, beam * 0.5, deck)], shell)
+        site.prism(x, y, deck, deck + 0.12, half * 0.96, beam * 0.46, 40, teak)
+        site.prism(x, y, deck + 0.1, deck + 0.9, half * 0.985, beam * 0.49, 40, hull, smooth=True)
+        site.prism(x, y, deck + 0.12, deck + 1.0, half * 0.955, beam * 0.455, 40, teak)
+        low_z = deck
+        for level, (reach, girth, aft) in enumerate(((0.62, 0.4, 0.2), (0.44, 0.34, 0.26), (0.26, 0.27, 0.3))):
+            if level == 2 and length < 50.0:
+                break
+            rise = deck * 0.62
+            centre = x - heading * half * aft
+            site.lofted('deck', [((centre, y), half * reach, beam * girth, low_z), ((centre - heading * half * 0.03, y), half * reach * 0.94, beam * girth * 0.96, low_z + rise)], hull)
+            site.prism(centre - heading * half * 0.012, y, low_z + rise * 0.3, low_z + rise * 0.74, half * reach * 0.985, beam * girth * 1.0, 40, cabin, smooth=True)
+            site.prism(centre - heading * half * 0.06, y, low_z + rise, low_z + rise + 0.25, half * reach * 1.1, beam * girth * 1.08, 40, hull, smooth=True)
+            low_z += rise + 0.25
+        mast = x - heading * half * 0.3
+        site.rod((mast, y, low_z), (mast, y, low_z + deck * 0.9), length * 0.006, hull)
+        site.block(mast, y, low_z + deck * 0.45, low_z + deck * 0.5, length * 0.05, beam * 0.5, hull)
+        site.prism(mast + heading * half * 0.08, y, low_z, low_z + deck * 0.3, deck * 0.22, deck * 0.22, 16, hull, top=0.6, smooth=True)
+        site.block(x - heading * half * 0.86, y, deck * 0.25, deck * 0.32, length * 0.08, beam * 0.7, teak)
+        if night:
+            site.prism(x, y, 0.02, 0.1, half * 1.03, beam * 0.62, 40, leds[2], smooth=True)
+            site.block(mast, y, low_z + deck * 0.9, low_z + deck * 0.9 + 0.5, 0.5, 0.5, street[2])
+
+    def villa(x, y, width, depth, height):
+        wall = shore.choice(punched)
+        if shore.random() < 0.35:
+            site.block(x, y, 0.0, height, width, depth, wall)
+            site.block(x, y, height, height + 0.5, width + 1.6, depth + 1.6, stone)
+            site.roof(x, y, height + 0.5, width + 1.0, depth + 1.0, 4.2, tile)
+            site.block(x + width * 0.3, y - depth * 0.1, height + 0.5, height + 4.6, 1.4, 1.4, stone)
+            return
+        wing = shore.uniform(0.5, 0.7)
+        side = shore.choice((-1.0, 1.0))
+        top = height
+        site.block(x, y, 0.0, top, width, depth, wall)
+        for edge in (-1.0, 1.0):
+            site.block(x, y + edge * (depth / 2 - 0.3), top, top + 1.1, width, 0.6, stone)
+            site.block(x + edge * (width / 2 - 0.3), y, top, top + 1.1, 0.6, depth, stone)
+        site.block(x, y, top, top + 0.15, width - 1.2, depth - 1.2, teak if shore.random() < 0.5 else promenade)
+        upper = x + side * width * (1.0 - wing) / 2
+        site.block(upper, y, top, top + 4.0, width * wing * 0.8, depth * 0.62, shore.choice(curtain))
+        site.block(upper, y, top + 4.0, top + 4.4, width * wing * 0.8 + 2.4, depth * 0.62 + 2.4, concrete)
+        terrace = x - side * width * wing * 0.42
+        feature = shore.random()
+        if feature < 0.45:
+            site.block(terrace, y - depth * 0.12, top + 0.15, top + 0.5, width * (1.0 - wing) * 0.9, depth * 0.3, stone)
+            site.block(terrace, y - depth * 0.12, top + 0.5, top + 0.56, width * (1.0 - wing) * 0.9 - 1.0, depth * 0.3 - 1.0, pool)
+            for bed in range(3):
+                site.block(terrace - 2.0 + bed * 2.2, y + depth * 0.22, top + 0.15, top + 0.6, 1.6, 3.4, hull)
+        elif feature < 0.8:
+            site.block(terrace, y, top + 0.15, top + 0.7, width * (1.0 - wing) * 0.8, depth * 0.7, garden)
+            for _ in range(3):
+                tree(terrace + shore.uniform(-0.3, 0.3) * width * (1.0 - wing), y + shore.uniform(-0.3, 0.3) * depth, top + 0.5, shore.uniform(2.6, 4.0))
+        else:
+            for row in range(3):
+                for column in range(4):
+                    site.block(terrace - 3.6 + column * 2.4, y - depth * 0.2 + row * depth * 0.2, top + 0.7, top + 0.85, 2.1, depth * 0.15, panel)
+        for unit in range(2):
+            site.block(upper - 3.0 + unit * 3.4, y + depth * 0.1, top + 4.4, top + 5.5, 2.4, 2.4, concrete)
+
     for row, y in enumerate((-100.0, -156.0, -212.0, -268.0)):
         for column in range(34):
             x = -960.0 + column * 58.0 + shore.uniform(-3.0, 3.0)
@@ -570,7 +619,7 @@ def build(mode):
             elif height > 24.0:
                 middle(x, y, width, depth, height, True)
             else:
-                low(x, y, width, depth, height, True)
+                villa(x, y, width, depth, height)
 
     for _ in range(16):
         x, width, height = extras.uniform(-1500.0, 1500.0), extras.uniform(60.0, 110.0), extras.uniform(16.0, 28.0)
@@ -583,9 +632,9 @@ def build(mode):
             site.block(x - width / 2 + 4.5 + bay * 9.0, y - 15.6, 0.0, height, 1.2, 1.2, stone)
     for _ in range(8):
         x, y, length = extras.uniform(-700.0, 700.0), extras.uniform(110.0, 330.0), extras.uniform(20.0, 38.0)
-        site.block(x, y, 0.0, 2.4, length, 7.0, hull)
-        site.block(x - length * 0.1, y, 2.4, 5.4, length * 0.55, 5.4, cabin)
-        site.block(x - length * 0.1, y, 5.4, 5.8, length * 0.6, 6.0, hull)
+        yacht(x, y, length * 1.3, 1.0 if x > 0.0 else -1.0, navy if length > 32.0 else hull)
+    yacht(250.0, 120.0, 82.0, -1.0, hull)
+    yacht(-60.0, 70.0, 58.0, 1.0, navy)
     if night:
         lamp = plain('lamp', (1.0, 0.8, 0.5), 0.4, haze, emission=((1.0, 0.72, 0.4), 25.0))
         for index in range(90):
