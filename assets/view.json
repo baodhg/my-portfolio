@@ -1,0 +1,15 @@
+{
+  "eye": [60, -230, 118],
+  "longitudeDegrees": 80,
+  "latitudeDegrees": [-45, 45],
+  "bridgeX": -175,
+  "roadSurface": 2.1,
+  "deckSurface": 17.2,
+  "quaySurface": 2.0,
+  "roadLanes": [-44.6, -48.6, -53.4, -57.4],
+  "roadCentre": -51,
+  "bridgeLanes": [5, 8.5],
+  "quayLanes": [368.5, 372],
+  "boatLanes": [190, 265],
+  "depth": { "far": 1.0, "mid": 1.15, "near": 1.35 }
+}

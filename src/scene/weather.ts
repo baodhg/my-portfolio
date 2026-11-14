@@ -1,6 +1,7 @@
 import { Box3, CanvasTexture, Mesh, PlaneGeometry, SRGBColorSpace, ShaderMaterial, TextureLoader, Vector2, Vector3 } from 'three';
 import type { Camera, Object3D, Texture } from 'three';
 
+import view from '../../assets/view.json' with { type: 'json' };
 import { CARS, createTraffic } from './traffic.ts';
 
 export interface Weather {
@@ -24,8 +25,9 @@ interface Bead {
 const GLASS_NODE = 'window_glass';
 const VIEW_BASE = `${import.meta.env.BASE_URL}view/`;
 const DEGREE = Math.PI / 180;
-const LONGITUDE = 80 * DEGREE;
-const LATITUDE = new Vector2(-45 * DEGREE, 45 * DEGREE);
+const LONGITUDE = view.longitudeDegrees * DEGREE;
+const LATITUDE = new Vector2((view.latitudeDegrees[0] ?? -45) * DEGREE, (view.latitudeDegrees[1] ?? 45) * DEGREE);
+const DEPTH = new Vector3(view.depth.far, view.depth.mid, view.depth.near);
 const GAZE = new Vector2(-19 * DEGREE, 5 * DEGREE);
 const SPAN = new Vector2(46 * DEGREE, 60 * DEGREE);
 const PARALLAX = new Vector2(0.25, 0.2);
@@ -33,8 +35,8 @@ const DAY_HAZE = new Vector3(0.74, 0.8, 0.86);
 const NIGHT_HAZE = new Vector3(0.03, 0.04, 0.08);
 const RAIN_WIDTH = 512;
 const RAIN_HEIGHT = 672;
-const STREAKS = 110;
-const BEADS = 46;
+const STREAKS = 54;
+const BEADS = 22;
 const BEHIND = 0.02;
 
 const VERTEX = `
@@ -46,44 +48,72 @@ void main() {
 const FRAGMENT = `
 uniform sampler2D dayMap;
 uniform sampler2D nightMap;
+uniform sampler2D dayMid;
+uniform sampler2D nightMid;
+uniform sampler2D dayNear;
+uniform sampler2D nightNear;
 uniform sampler2D rainMap;
 uniform float night;
 uniform vec2 gaze;
 uniform vec2 span;
 uniform vec2 shift;
+uniform vec3 depth;
 uniform float longitude;
 uniform vec2 latitude;
 uniform vec3 dayHaze;
 uniform vec3 nightHaze;
 uniform vec4 carAt[CARS];
 uniform vec4 carTone[CARS];
+uniform vec2 carKind[CARS];
 varying vec2 vUv;
-void main() {
-  vec2 angle = gaze + (vUv - 0.5) * span + shift;
+
+vec3 place(vec2 angle) {
   vec2 at = vec2(0.5 + angle.x / (2.0 * longitude), (angle.y - latitude.x) / (latitude.y - latitude.x));
   vec2 margin = min(at, 1.0 - at);
-  float inside = smoothstep(0.0, 0.04, min(margin.x, margin.y));
-  at = clamp(at, 0.002, 0.998);
-  vec3 view = mix(texture2D(dayMap, at).rgb, texture2D(nightMap, at).rgb, night);
-  view = mix(mix(dayHaze, nightHaze, night), view, inside);
+  return vec3(clamp(at, 0.002, 0.998), smoothstep(0.0, 0.04, min(margin.x, margin.y)));
+}
+
+vec4 sheet(sampler2D day, sampler2D dusk, vec3 at) {
+  return mix(texture2D(day, at.xy), texture2D(dusk, at.xy), night) * at.z;
+}
+
+void main() {
+  vec2 base = gaze + (vUv - 0.5) * span;
+  vec3 farAt = place(base + shift * depth.x);
+  vec3 view = mix(texture2D(dayMap, farAt.xy).rgb, texture2D(nightMap, farAt.xy).rgb, night);
+  view = mix(mix(dayHaze, nightHaze, night), view, farAt.z);
+  vec4 mid = sheet(dayMid, nightMid, place(base + shift * depth.y));
+  vec4 near = sheet(dayNear, nightNear, place(base + shift * depth.z));
+  view = view * (1.0 - mid.a) + mid.rgb;
+  view = view * (1.0 - near.a) + near.rgb;
+  vec3 open = vec3((1.0 - mid.a) * (1.0 - near.a), 1.0 - near.a, 1.0);
   vec3 lamps = vec3(0.0);
   for (int index = 0; index < CARS; index++) {
     float wide = carTone[index].a;
+    int tier = int(carKind[index].x);
     vec2 reach = carAt[index].zw;
     float len = length(reach);
-    vec2 offset = angle - carAt[index].xy;
-    if (wide <= 0.0 || dot(offset, offset) > max(len * len * 40.0, 0.0006)) continue;
+    vec2 offset = base + shift * depth[tier] - carAt[index].xy;
+    if (wide <= 0.0 || dot(offset, offset) > max(len * len * 90.0, 0.0006)) continue;
+    float seen = open[tier] * farAt.z;
     vec2 along = reach / len;
     float a = dot(offset, along);
     float c = dot(offset, vec2(-along.y, along.x));
-    float body = (1.0 - smoothstep(len * 0.8, len, abs(a))) * (1.0 - smoothstep(wide * 0.7, wide, abs(c)));
-    float cabin = (1.0 - smoothstep(len * 0.4, len * 0.56, abs(a + len * 0.1))) * (1.0 - smoothstep(wide * 0.5, wide * 0.78, abs(c)));
+    float wake = carKind[index].y;
+    float trail = wake * (1.0 - smoothstep(len, len * 8.0, -a)) * step(len * 0.6, -a) * (1.0 - smoothstep(wide * 0.3, wide * (0.6 - a / len * 0.35), abs(c)));
+    view = mix(view, mix(vec3(0.78, 0.84, 0.84), vec3(0.16, 0.18, 0.22), night), trail * 0.45 * seen);
+    float shade = (1.0 - smoothstep(len * 0.8, len * 1.05, abs(a))) * (1.0 - smoothstep(wide * 0.7, wide * 1.2, abs(c + wide * 0.45)));
+    view = mix(view, view * 0.45, shade * seen * (1.0 - wake) * (1.0 - night));
+    float nose = mix(1.0, 1.0 - smoothstep(len * 0.2, len, a), wake);
+    float body = (1.0 - smoothstep(len * 0.82, len, abs(a))) * (1.0 - smoothstep(wide * 0.7 * nose, wide * nose, abs(c)));
+    float cabin = (1.0 - smoothstep(len * 0.38, len * 0.54, abs(a + len * 0.1))) * (1.0 - smoothstep(wide * 0.45, wide * 0.72, abs(c)));
     vec3 paint = mix(carTone[index].rgb, vec3(0.03, 0.04, 0.05), cabin);
-    view = mix(view, paint * mix(1.0, 0.05, night), body * inside);
-    vec2 front = offset - reach * 1.15;
+    paint *= 0.78 + 0.22 * smoothstep(-wide, wide, c);
+    view = mix(view, paint * mix(1.0, 0.07, night), body * seen);
+    vec2 front = offset - reach * 1.2;
     vec2 rear = offset + reach;
-    float glow = max(wide, 0.0028);
-    lamps += inside * (vec3(1.0, 0.93, 0.8) * 1.5 * exp(-dot(front, front) / (glow * glow * 2.5)) + vec3(1.0, 0.05, 0.03) * exp(-dot(rear, rear) / (glow * glow * 1.2)));
+    float glow = max(wide, 0.002);
+    lamps += seen * (vec3(1.0, 0.93, 0.8) * 1.6 * exp(-dot(front, front) / (glow * glow * 2.5)) + (1.0 - wake) * vec3(1.0, 0.05, 0.03) * exp(-dot(rear, rear) / (glow * glow * 1.2)));
   }
   view += lamps * night;
   vec4 rain = texture2D(rainMap, vUv);
@@ -92,10 +122,11 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function viewOf(file: string): Texture {
+function viewOf(file: string, layered = false): Texture {
   const texture = new TextureLoader().load(`${VIEW_BASE}${file}`);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
+  texture.premultiplyAlpha = layered;
   return texture;
 }
 
@@ -122,6 +153,12 @@ export function createWeather(room: Object3D, named: (node: Object3D) => string,
   const uniforms = {
     carAt: { value: traffic.at },
     carTone: { value: traffic.tone },
+    carKind: { value: traffic.kind },
+    dayMid: { value: viewOf('day-mid.webp', true) },
+    nightMid: { value: viewOf('night-mid.webp', true) },
+    dayNear: { value: viewOf('day-near.webp', true) },
+    nightNear: { value: viewOf('night-near.webp', true) },
+    depth: { value: DEPTH },
     dayMap: { value: viewOf('day.jpg') },
     nightMap: { value: viewOf('night.jpg') },
     rainMap: { value: rainMap },
@@ -159,8 +196,8 @@ export function createWeather(room: Object3D, named: (node: Object3D) => string,
       clock += deltaSeconds;
       context.clearRect(0, 0, RAIN_WIDTH, RAIN_HEIGHT);
       context.lineCap = 'round';
-      context.strokeStyle = 'rgba(200, 220, 255, 0.42)';
-      context.lineWidth = 1.4;
+      context.strokeStyle = 'rgba(200, 220, 255, 0.26)';
+      context.lineWidth = 1.1;
       context.beginPath();
       for (const streak of streaks) {
         const y = ((streak.offset + clock * streak.speed) % (RAIN_HEIGHT + streak.length)) - streak.length;
@@ -178,11 +215,11 @@ export function createWeather(room: Object3D, named: (node: Object3D) => string,
           context.lineTo(bead.x, y);
           context.stroke();
         }
-        context.fillStyle = 'rgba(235, 244, 255, 0.5)';
+        context.fillStyle = 'rgba(235, 244, 255, 0.28)';
         context.beginPath();
         context.arc(bead.x, y, bead.radius, 0, Math.PI * 2);
         context.fill();
-        context.fillStyle = 'rgba(255, 190, 110, 0.75)';
+        context.fillStyle = 'rgba(255, 190, 110, 0.4)';
         context.beginPath();
         context.arc(bead.x + bead.radius * 0.3, y - bead.radius * 0.3, bead.radius * 0.4, 0, Math.PI * 2);
         context.fill();
