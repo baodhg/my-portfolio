@@ -48,11 +48,23 @@ const POINTER_IDLE_MS = 3000;
 const POINTER_SAMPLE_MS = 90;
 const MASCOT_ROAM = 0.9;
 const TYPING_IDLE_SECONDS = 7;
+const FRAME_SMOOTHING = 0.08;
 const MASCOT_MODEL = `${import.meta.env.BASE_URL}library/mascot.glb`;
 
 type LightmapPair = Record<Mode, Texture>;
 
+export interface StageReading {
+  framesPerSecond: number;
+  drawCalls: number;
+  triangles: number;
+  width: number;
+  height: number;
+}
+
 export interface Stage {
+  reading(): StageReading;
+  objects: number;
+  lightmaps: number;
   setMode(mode: Mode): void;
   showProject(id: string | null): void;
   mode(): Mode;
@@ -157,6 +169,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1;
+  renderer.info.autoReset = false;
 
   const scene = new Scene();
   const background = DAY_BACKGROUND.clone();
@@ -275,8 +288,12 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   let mode: Mode = 'day';
   let progress = 0;
   let last = performance.now();
+  let frameSeconds = 1 / 60;
+  const reading: StageReading = { framesPerSecond: 60, drawCalls: 0, triangles: 0, width: 0, height: 0 };
   renderer.setAnimationLoop((now) => {
-    const delta = Math.min(0.1, (now - last) / 1000);
+    const elapsed = (now - last) / 1000;
+    if (elapsed > 0 && elapsed < 1) frameSeconds += (elapsed - frameSeconds) * FRAME_SMOOTHING;
+    const delta = Math.min(0.1, elapsed);
     last = now;
     progress = stepToward(progress, mode === 'night' ? 1 : 0, delta, TRANSITION_SECONDS);
     const eased = smoothstep(progress);
@@ -298,8 +315,14 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
       terminal?.update(delta);
     }
     controls.update();
+    renderer.info.reset();
     projectors?.capture(renderer);
     renderer.render(scene, camera);
+    reading.framesPerSecond = 1 / frameSeconds;
+    reading.drawCalls = renderer.info.render.calls;
+    reading.triangles = renderer.info.render.triangles;
+    reading.width = canvas.width;
+    reading.height = canvas.height;
   });
 
   return {
@@ -307,6 +330,9 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
       mode = next;
     },
     mode: () => mode,
+    reading: () => reading,
+    objects: manifest.atlases.reduce((count, atlas) => count + atlas.objects.length, 0),
+    lightmaps: manifest.atlases.length * manifest.modes.length,
     showProject: (id) => projectors?.show(id),
     previewQuality: manifest.preview,
   };
