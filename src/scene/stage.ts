@@ -214,7 +214,9 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   const terminal = createTerminal(gltf.scene);
   const performer = await loadMascot(scene, gltf.scene, target, terminal);
   const mascot = performer?.mascot ?? null;
-  const projectors = await createProjectors(scene, camera, canvas);
+  const projectors = await createProjectors(scene, camera, canvas, (held) => {
+    controls.enabled = !held;
+  });
   const heldKeys = new Map<string, number>();
   let pressing: string | null = null;
   if (mascot) rig.press(heldKeys);
@@ -296,6 +298,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
       terminal?.update(delta);
     }
     controls.update();
+    projectors?.capture(renderer);
     renderer.render(scene, camera);
   });
 

@@ -1,6 +1,4 @@
 import {
-  AdditiveBlending,
-  Box3,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -8,6 +6,9 @@ import {
   DoubleSide,
   FrontSide,
   Group,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -17,8 +18,9 @@ import {
   ShaderMaterial,
   Vector2,
   Vector3,
+  WebGLRenderTarget,
 } from 'three';
-import type { Object3D, PerspectiveCamera, Scene } from 'three';
+import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import { PROJECTS } from './projectUi.ts';
@@ -26,41 +28,56 @@ import {
   CHIP_HEIGHT,
   CHIP_ROW,
   FONTS,
+  HEADER_HEIGHT,
+  HEADER_WIDTH,
+  ICE,
   MARGIN,
   PANEL_HEIGHT,
   PANEL_WIDTH,
-  REVEAL_SECONDS,
   STORIES,
   TAG_HEIGHT,
   TAG_WIDTH,
   THUMB_HEIGHT,
   THUMB_WIDTH,
   chipWidth,
-  drawBack,
-  drawBody,
   drawChip,
   drawContent,
-  drawGlass,
-  drawHalo,
-  drawSheen,
+  drawHeader,
   drawTag,
   drawThumbnail,
 } from './showcase.ts';
-import type { Story } from './showcase.ts';
 import { smoothstep, stepToward } from './transition.ts';
 
 export interface Projectors {
   update(deltaSeconds: number, night: number): void;
+  capture(renderer: WebGLRenderer): void;
   focus(): Vector3 | null;
   show(id: string | null): void;
 }
 
-type Layer = Mesh<PlaneGeometry, MeshBasicMaterial>;
+type Plate = Mesh<PlaneGeometry, MeshBasicMaterial>;
 
-interface Chip {
-  layer: Layer;
-  home: Vector3;
-  delay: number;
+interface Shared {
+  [uniform: string]: { value: unknown };
+  backdrop: { value: unknown };
+  screen: { value: Vector2 };
+  night: { value: number };
+}
+
+interface CardUniforms {
+  [uniform: string]: { value: unknown };
+  opacity: { value: number };
+  shown: { value: number };
+  shell: { value: number };
+}
+
+interface Card {
+  pivot: Group;
+  face: Mesh<PlaneGeometry, ShaderMaterial>;
+  faceUniforms: CardUniforms;
+  shell: Mesh<PlaneGeometry, ShaderMaterial>;
+  shellUniforms: CardUniforms;
+  thumbnail: Plate;
 }
 
 interface BeamUniforms {
@@ -71,71 +88,123 @@ interface BeamUniforms {
   clock: { value: number };
 }
 
-interface Unit {
-  root: Object3D;
-  story: Story;
-  lens: MeshStandardMaterial | null;
-  band: MeshStandardMaterial | null;
-  beam: Mesh<BufferGeometry, ShaderMaterial>;
-  beamUniforms: BeamUniforms;
-  stage: Group;
-  shadow: Layer;
-  halo: Layer;
-  body: Layer;
-  glass: Layer;
-  content: Layer;
-  back: Layer;
-  sheen: Layer;
-  contentTexture: CanvasTexture;
-  contentContext: CanvasRenderingContext2D | null;
-  thumbnail: Layer;
-  thumbnailHome: Vector3;
-  chips: Chip[];
-  tag: Layer;
-  centre: Vector3;
-  apex: Vector3;
-  on: boolean;
-  power: number;
-  seconds: number;
-  settled: boolean;
-}
-
 const MODEL = `${import.meta.env.BASE_URL}library/projector.glb`;
 const DESK_TOP = 0.73;
-const STAND_X = -1.28;
-const STAND_MIDDLE = 0.82;
-const STAND_GAP = 0.3;
-const STAND_ROOM = 1.0;
+const STAND = new Vector3(-1.28, DESK_TOP, 0.82);
 const FACING = -Math.PI / 2;
-const PANEL_CENTRE = new Vector3(-2.1, 2.1, 0.82);
-const PANEL_YAW = Math.PI / 2;
-const PANEL_REACH = 1.8;
+const PROJECTOR_SCALE = 1.5;
+const FALLBACK_LENS = new Vector3(0, 0.1, 0.03);
+const DECK_CENTRE = new Vector3(-2.1, 2.02, 0.82);
+const DECK_YAW = Math.PI / 2;
+const DECK_REACH = 1.45;
+const SPAN = 1;
+const RISE = (SPAN * PANEL_HEIGHT) / PANEL_WIDTH;
+const UNIT = SPAN / PANEL_WIDTH;
+const RADIUS = 0.06;
+const SIDE_SHIFT = 0.74;
+const SIDE_DEPTH = 0.3;
+const SIDE_TURN = 1.0;
+const SIDE_SCALE = 0.8;
+const STACK_SHIFT = 0.13;
+const STACK_DEPTH = 0.07;
+const SHELL_DEPTH = 0.035;
+const THUMB_SPAN = 0.41;
+const THUMB_LIFT = 0.05;
+const HEADER_SPAN = 0.86;
+const HEADER_LIFT = 0.17;
+const WARM_SECONDS = 0.7;
 const BEAM_REACH = 1.15;
 const BEAM_STARTS = 0.1;
 const BEAM_SECONDS = 0.55;
 const UNFOLD_STARTS = 0.55;
 const UNFOLD_SECONDS = 0.6;
-const SWEEP_STARTS = 0.95;
-const SWEEP_SECONDS = 1.0;
-const CONTENT_STARTS = 1.0;
-const FLARE = 6;
-const FALLBACK_LENS = new Vector3(0, 0.056, 0.058);
-const SPAN = 1;
-const RISE = (SPAN * PANEL_HEIGHT) / PANEL_WIDTH;
-const UNIT = SPAN / PANEL_WIDTH;
-const WARM_SECONDS = 0.7;
+const SPREAD_STARTS = 1.25;
+const SPREAD_SECONDS = 0.9;
+const CONTENT_STARTS = 1.5;
+const CONTENT_SECONDS = 0.8;
 const STANDBY_GLOW = 0.55;
 const LENS_GLOW = 3.6;
+const FLARE = 6;
 const NIGHT_BAND = 0.5;
 const CLICK_SLOP = 6;
-const BEHIND_FADE = 0.28;
-const TAG_SPAN = 0.15;
-const TAG_LIFT = 0.19;
-const THUMB_SPAN = 0.41;
-const DEPTH = { shadow: -0.056, halo: -0.03, body: -0.006, back: -0.012, sheen: 0.006, content: 0.012, chips: 0.045, thumbnail: 0.08 };
+const DRAG_PIXELS = 260;
+const SLIDE_RATE = 9;
+const BEHIND_FADE = 0.3;
+const TAG_SPAN = 0.17;
+const TAG_LIFT = 0.25;
+const LIGHT = new Color(ICE);
+const INK = new Color('#1c2233');
 
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new Vector3(((x ?? 0) * SPAN) / 2, ((y ?? 0) * RISE) / 2, 0));
 const corner = new Vector3();
+const size = new Vector2();
+
+const CARD_VERTEX = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+const CARD_FRAGMENT = `
+uniform sampler2D backdrop;
+uniform sampler2D content;
+uniform vec2 screen;
+uniform vec2 extent;
+uniform float radius;
+uniform float opacity;
+uniform float shown;
+uniform float shell;
+uniform float night;
+varying vec2 vUv;
+
+float slab(vec2 point) {
+  vec2 q = abs(point) - extent * 0.5 + radius;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+vec3 behind(vec2 at, float blur) {
+  return textureLod(backdrop, clamp(at, 0.002, 0.998), blur).rgb;
+}
+
+vec3 frosted(vec2 at, float blur) {
+  vec2 reach = 5.0 / screen;
+  return behind(at, blur) * 0.36 + 0.16 * (behind(at + reach, blur) + behind(at - reach, blur) + behind(at + vec2(reach.x, -reach.y), blur) + behind(at + vec2(-reach.x, reach.y), blur));
+}
+
+void main() {
+  vec2 point = (vUv - 0.5) * extent;
+  float away = slab(point);
+  float soft = fwidth(away);
+  float inside = 1.0 - smoothstep(-soft, soft, away);
+  if (inside <= 0.0) discard;
+  float bevel = smoothstep(-0.085, 0.0, away);
+  vec2 probe = vec2(0.003, 0.0);
+  vec2 slope = vec2(slab(point + probe.xy) - slab(point - probe.xy), slab(point + probe.yx) - slab(point - probe.yx));
+  vec2 normal = slope / max(length(slope), 0.0001);
+  vec2 at = gl_FragCoord.xy / screen;
+  vec2 bend = -normal * bevel * bevel * 0.06;
+  float blur = mix(3.4, 1.6, bevel);
+  vec3 glass = vec3(frosted(at + bend * 0.78, blur).r, frosted(at + bend, blur).g, frosted(at + bend * 1.22, blur).b);
+  float luma = dot(glass, vec3(0.2126, 0.7152, 0.0722));
+  glass = mix(vec3(luma), glass, 1.4);
+  glass = mix(glass, mix(vec3(1.0), vec3(0.46, 0.64, 1.0), night), mix(0.07, 0.05, night) * mix(0.5, 1.3, vUv.y));
+  float face = 1.0 - shell;
+  float ink = mix(0.76, 0.34, night) * mix(0.55, 1.0, smoothstep(0.0, 0.62, 1.0 - vUv.y));
+  glass = mix(glass, vec3(0.004, 0.006, 0.014), ink * face);
+  glass += vec3(1.0) * mix(0.04, 0.012, night) * smoothstep(0.4, 1.0, vUv.y) * face;
+  glass += vec3(0.78, 0.87, 1.0) * mix(0.16, 0.07, night) * bevel * bevel;
+  vec4 ui = texture2D(content, vUv);
+  float facing = gl_FrontFacing ? 1.0 : 0.0;
+  glass = mix(glass, ui.rgb * 1.7, ui.a * shown * face * facing);
+  float across = (vUv.x + 1.0 - vUv.y) * 0.5;
+  float lobe = across < 0.5 ? 1.0 - smoothstep(0.0, 0.5, across) : 0.45 * smoothstep(0.5, 1.0, across);
+  float rim = 1.0 - smoothstep(0.0, 0.009, -away);
+  float light = mix(1.8, 3.2, night);
+  glass = mix(glass, vec3(light), rim * max(lobe, 0.22));
+  gl_FragColor = vec4(glass, inside * opacity);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
 
 const BEAM_VERTEX = `
 attribute float along;
@@ -166,6 +235,8 @@ void main() {
   gl_FragColor = vec4(mix(tint, vec3(1.0), 0.35), alpha);
 }`;
 
+const clamp = (value: number): number => Math.min(1, Math.max(0, value));
+
 function canvasOf(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -180,13 +251,9 @@ function textureOf(canvas: HTMLCanvasElement): CanvasTexture {
   return texture;
 }
 
-function layerOf(texture: CanvasTexture, width: number, height: number, order: number, additive = false, side: typeof DoubleSide | typeof FrontSide = DoubleSide): Layer {
+function plateOf(texture: CanvasTexture, width: number, height: number, side: typeof DoubleSide | typeof FrontSide): Plate {
   const material = new MeshBasicMaterial({ map: texture, transparent: true, opacity: 0, side, toneMapped: false, depthWrite: false });
-  if (additive) material.blending = AdditiveBlending;
-  const layer = new Mesh(new PlaneGeometry(width, height), material);
-  layer.renderOrder = order;
-  layer.visible = false;
-  return layer;
+  return new Mesh(new PlaneGeometry(width, height), material);
 }
 
 function ownMaterial(root: Object3D, name: string): MeshStandardMaterial | null {
@@ -201,32 +268,28 @@ function ownMaterial(root: Object3D, name: string): MeshStandardMaterial | null 
 }
 
 function lensOf(root: Object3D): Vector3 {
-  const box = new Box3();
+  const centre = new Vector3();
+  let found = false;
   root.traverse((node) => {
     const original: unknown = node.userData.name;
     const name = typeof original === 'string' ? original : node.name;
-    if (name.startsWith('projector_lens')) box.expandByObject(node);
+    if (found || !(node instanceof Mesh) || !name.startsWith('projector_lens')) return;
+    node.geometry.computeBoundingBox();
+    node.geometry.boundingBox?.getCenter(centre);
+    node.localToWorld(centre);
+    found = true;
   });
-  return box.isEmpty() ? root.localToWorld(FALLBACK_LENS.clone()) : box.getCenter(new Vector3());
+  return found ? centre : root.localToWorld(FALLBACK_LENS.clone());
 }
 
-function beamOf(apex: Vector3, corners: Vector3[], uniforms: BeamUniforms): Mesh<BufferGeometry, ShaderMaterial> {
-  const points = [apex, ...corners];
-  const positions = new Float32Array(points.length * 3);
-  points.forEach((point, index) => point.toArray(positions, index * 3));
+function beamOf(apex: Vector3, uniforms: BeamUniforms): Mesh<BufferGeometry, ShaderMaterial> {
+  const positions = new Float32Array(15);
+  apex.toArray(positions, 0);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setAttribute('along', new BufferAttribute(new Float32Array([0, 1, 1, 1, 1]), 1));
   geometry.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1]);
-  const material = new ShaderMaterial({
-    uniforms,
-    vertexShader: BEAM_VERTEX,
-    fragmentShader: BEAM_FRAGMENT,
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-    toneMapped: false,
-  });
+  const material = new ShaderMaterial({ uniforms, vertexShader: BEAM_VERTEX, fragmentShader: BEAM_FRAGMENT, transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false });
   const beam = new Mesh(geometry, material);
   beam.visible = false;
   beam.frustumCulled = false;
@@ -234,101 +297,49 @@ function beamOf(apex: Vector3, corners: Vector3[], uniforms: BeamUniforms): Mesh
   return beam;
 }
 
-function standOf(index: number, count: number): [number, number] {
-  const gap = Math.min(STAND_GAP, STAND_ROOM / Math.max(1, count - 1));
-  return [STAND_X, STAND_MIDDLE + (index - (count - 1) / 2) * gap];
+function glassOf(shared: Shared, content: CanvasTexture, shell: number): [Mesh<PlaneGeometry, ShaderMaterial>, CardUniforms] {
+  const uniforms: CardUniforms = {
+    backdrop: shared.backdrop,
+    screen: shared.screen,
+    night: shared.night,
+    content: { value: content },
+    extent: { value: new Vector2(SPAN, RISE) },
+    radius: { value: RADIUS },
+    opacity: { value: 0 },
+    shown: { value: 0 },
+    shell: { value: shell },
+  };
+  const material = new ShaderMaterial({ uniforms, vertexShader: CARD_VERTEX, fragmentShader: CARD_FRAGMENT, transparent: true, depthWrite: false, side: DoubleSide });
+  return [new Mesh(new PlaneGeometry(SPAN, RISE), material), uniforms];
 }
 
-function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
+function buildCard(deck: Group, shared: Shared, index: number): Card | null {
   const story = STORIES[index];
   const project = PROJECTS[index];
-  const stand = standOf(index, STORIES.length);
   if (!story || !project) return null;
-  const root = model.clone(true);
-  root.position.set(stand[0], DESK_TOP, stand[1]);
-  root.rotation.y = FACING;
-  scene.add(root);
-  root.updateMatrixWorld(true);
-  const accent = new Color(story.accent);
-  const lens = ownMaterial(root, 'projector_lens');
-  const band = ownMaterial(root, 'projector_accent');
-  if (lens) lens.emissive.copy(accent);
-  if (band) {
-    band.color.copy(accent);
-    band.emissive.copy(accent);
+  const [canvas, context] = canvasOf(PANEL_WIDTH, PANEL_HEIGHT);
+  if (context) {
+    drawContent(context, story, index, 99);
+    let cursor = MARGIN;
+    for (const tool of story.stack) {
+      const [chip, paint] = canvasOf(chipWidth(context, tool), CHIP_HEIGHT);
+      if (paint) drawChip(paint, tool, ICE);
+      context.drawImage(chip, cursor, CHIP_ROW);
+      cursor += chip.width + 14;
+    }
   }
-  const centre = PANEL_CENTRE.clone();
-  const stage = new Group();
-  stage.position.copy(centre);
-  stage.rotation.y = PANEL_YAW;
-  stage.scale.setScalar(PANEL_REACH);
-  stage.visible = false;
-  scene.add(stage);
-
-  const [shadowCanvas, shadowContext] = canvasOf(512, 288);
-  if (shadowContext) drawHalo(shadowContext, '#000000', 0.5);
-  const shadow = layerOf(textureOf(shadowCanvas), SPAN * 1.5, RISE * 1.5, 2);
-  shadow.position.set(0.02, -0.05, DEPTH.shadow);
-  const [haloCanvas, haloContext] = canvasOf(512, 288);
-  if (haloContext) drawHalo(haloContext, story.accent, 0.9);
-  const halo = layerOf(textureOf(haloCanvas), SPAN * 1.7, RISE * 1.7, 3, true);
-  halo.position.z = DEPTH.halo;
-  const [bodyCanvas, bodyContext] = canvasOf(640, 360);
-  if (bodyContext) drawBody(bodyContext, story);
-  const body = layerOf(textureOf(bodyCanvas), SPAN, RISE, 3.5);
-  body.position.z = DEPTH.body;
-  const [glassCanvas, glassContext] = canvasOf(1280, 720);
-  if (glassContext) drawGlass(glassContext, story);
-  const glass = layerOf(textureOf(glassCanvas), SPAN, RISE, 4);
-  const [contentCanvas, contentContext] = canvasOf(PANEL_WIDTH, PANEL_HEIGHT);
-  const contentTexture = textureOf(contentCanvas);
-  const content = layerOf(contentTexture, SPAN, RISE, 5, false, FrontSide);
-  content.position.z = DEPTH.content;
-  const [backCanvas, backContext] = canvasOf(PANEL_WIDTH / 2, PANEL_HEIGHT / 2);
-  if (backContext) drawBack(backContext, story, index);
-  const back = layerOf(textureOf(backCanvas), SPAN, RISE, 5, false, FrontSide);
-  back.position.z = DEPTH.back;
-  back.rotation.y = Math.PI;
-  const [sheenCanvas, sheenContext] = canvasOf(512, 288);
-  if (sheenContext) drawSheen(sheenContext);
-  const sheen = layerOf(textureOf(sheenCanvas), SPAN * 0.97, RISE * 0.95, 5, true, FrontSide);
-  sheen.position.z = DEPTH.sheen;
+  const content = textureOf(canvas);
+  const pivot = new Group();
+  const [face, faceUniforms] = glassOf(shared, content, 0);
+  const [shell, shellUniforms] = glassOf(shared, content, 1);
+  shell.position.z = -SHELL_DEPTH;
   const [thumbCanvas, thumbContext] = canvasOf(THUMB_WIDTH, THUMB_HEIGHT);
   if (thumbContext) drawThumbnail(thumbContext, project);
-  const thumbnail = layerOf(textureOf(thumbCanvas), THUMB_SPAN, (THUMB_SPAN * THUMB_HEIGHT) / THUMB_WIDTH, 7, false, FrontSide);
-  const thumbnailHome = new Vector3(SPAN / 2 - THUMB_SPAN / 2 - 0.056, 0.02, DEPTH.thumbnail);
-  thumbnail.position.copy(thumbnailHome);
-  thumbnail.rotation.y = -0.1;
-  const chips: Chip[] = [];
-  const [, measure] = canvasOf(8, 8);
-  let cursor = MARGIN;
-  story.stack.forEach((tool, order) => {
-    const width = measure ? chipWidth(measure, tool) : 160;
-    const [chipCanvas, chipContext] = canvasOf(width, CHIP_HEIGHT);
-    if (chipContext) drawChip(chipContext, tool, story.accent);
-    const layer = layerOf(textureOf(chipCanvas), width * UNIT, CHIP_HEIGHT * UNIT, 6, false, FrontSide);
-    const home = new Vector3(-SPAN / 2 + (cursor + width / 2) * UNIT, RISE / 2 - (CHIP_ROW + CHIP_HEIGHT / 2) * UNIT, DEPTH.chips);
-    layer.position.copy(home);
-    chips.push({ layer, home, delay: CONTENT_STARTS + 1.9 + order * 0.09 });
-    cursor += width + 14;
-  });
-  stage.add(shadow, halo, body, glass, sheen, content, back, thumbnail, ...chips.map((chip) => chip.layer));
-  stage.updateMatrixWorld(true);
-
-  const [tagCanvas, tagContext] = canvasOf(TAG_WIDTH, TAG_HEIGHT);
-  if (tagContext) drawTag(tagContext, story, index);
-  const tag = layerOf(textureOf(tagCanvas), TAG_SPAN, (TAG_SPAN * TAG_HEIGHT) / TAG_WIDTH, 8);
-  tag.position.set(stand[0], DESK_TOP + TAG_LIFT, stand[1]);
-  tag.rotation.order = 'YXZ';
-  tag.visible = true;
-  scene.add(tag);
-
-  const apex = lensOf(root);
-  const corners = CORNERS.map((corner) => stage.localToWorld(corner.clone()));
-  const beamUniforms: BeamUniforms = { tint: { value: accent }, strength: { value: 0 }, reach: { value: 0 }, clock: { value: 0 } };
-  const beam = beamOf(apex, corners, beamUniforms);
-  scene.add(beam);
-  return { root, story, lens, band, beam, beamUniforms, stage, shadow, halo, body, glass, content, back, sheen, contentTexture, contentContext, thumbnail, thumbnailHome, chips, tag, centre, apex, on: false, power: 0, seconds: 0, settled: false };
+  const thumbnail = plateOf(textureOf(thumbCanvas), THUMB_SPAN, (THUMB_SPAN * THUMB_HEIGHT) / THUMB_WIDTH, FrontSide);
+  thumbnail.position.set(SPAN / 2 - THUMB_SPAN / 2 - MARGIN * UNIT * 0.86, 0.03, THUMB_LIFT);
+  pivot.add(shell, face, thumbnail);
+  deck.add(pivot);
+  return { pivot, face, faceUniforms, shell, shellUniforms, thumbnail };
 }
 
 async function fontsReady(): Promise<void> {
@@ -336,7 +347,7 @@ async function fontsReady(): Promise<void> {
   await Promise.race([loading, new Promise((resolve) => setTimeout(resolve, 4000))]);
 }
 
-export async function createProjectors(scene: Scene, camera: PerspectiveCamera, canvas: HTMLCanvasElement): Promise<Projectors | null> {
+export async function createProjectors(scene: Scene, camera: PerspectiveCamera, canvas: HTMLCanvasElement, hold: (held: boolean) => void): Promise<Projectors | null> {
   let model: Object3D;
   try {
     model = (await new GLTFLoader().loadAsync(MODEL)).scene;
@@ -344,107 +355,217 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
     return null;
   }
   await fontsReady();
-  const units = STORIES.map((_, index) => buildUnit(scene, model, index)).filter((unit): unit is Unit => unit !== null);
+  const root = model.clone(true);
+  root.position.copy(STAND);
+  root.rotation.y = FACING;
+  root.scale.setScalar(PROJECTOR_SCALE);
+  scene.add(root);
+  root.updateMatrixWorld(true);
+  const lens = ownMaterial(root, 'projector_lens');
+  const band = ownMaterial(root, 'projector_accent');
+  if (lens) lens.emissive.copy(LIGHT);
+  if (band) {
+    band.color.copy(LIGHT);
+    band.emissive.copy(LIGHT);
+  }
+  const apex = lensOf(root);
+
+  const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: true });
+  target.texture.generateMipmaps = true;
+  target.texture.minFilter = LinearMipmapLinearFilter;
+  target.texture.magFilter = LinearFilter;
+  const shared: Shared = { backdrop: { value: target.texture }, screen: { value: new Vector2(1, 1) }, night: { value: 0 } };
+
+  const deck = new Group();
+  deck.position.copy(DECK_CENTRE);
+  deck.rotation.y = DECK_YAW;
+  deck.visible = false;
+  scene.add(deck);
+  const cards = STORIES.map((_, index) => buildCard(deck, shared, index)).filter((card): card is Card => card !== null);
+  const [headerCanvas, headerContext] = canvasOf(HEADER_WIDTH, HEADER_HEIGHT);
+  const headerTexture = textureOf(headerCanvas);
+  const header = plateOf(headerTexture, HEADER_SPAN, (HEADER_SPAN * HEADER_HEIGHT) / HEADER_WIDTH, FrontSide);
+  header.position.set(0, RISE / 2 + HEADER_LIFT, 0);
+  header.renderOrder = 30;
+  deck.add(header);
+  let stamp = '';
+
+  const [tagCanvas, tagContext] = canvasOf(TAG_WIDTH, TAG_HEIGHT);
+  const first = STORIES[0];
+  if (tagContext && first) drawTag(tagContext, { ...first, title: 'Projects', accent: ICE }, STORIES.length - 1);
+  const tag = plateOf(textureOf(tagCanvas), TAG_SPAN, (TAG_SPAN * TAG_HEIGHT) / TAG_WIDTH, DoubleSide);
+  tag.position.set(STAND.x, DESK_TOP + TAG_LIFT, STAND.z);
+  tag.rotation.order = 'YXZ';
+  tag.renderOrder = 8;
+  scene.add(tag);
+
+  const beamUniforms: BeamUniforms = { tint: { value: LIGHT }, strength: { value: 0 }, reach: { value: 0 }, clock: { value: 0 } };
+  const beam = beamOf(apex, beamUniforms);
+  scene.add(beam);
+
   const raycaster = new Raycaster();
   const pointer = new Vector2();
   const pressed = new Vector2();
+  let on = false;
+  let power = 0;
+  let seconds = 0;
   let clock = 0;
+  let position = 0;
+  let goal = 0;
+  let drag: { from: number; start: number } | null = null;
 
-  function light(index: number): void {
-    units.forEach((unit, order) => {
-      unit.on = order === index;
-    });
-  }
-
-  function unitAt(event: PointerEvent): number {
+  function aim(event: PointerEvent): void {
     pointer.set((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
     raycaster.setFromCamera(pointer, camera);
-    return units.findIndex((unit) => raycaster.intersectObjects(unit.on ? [unit.root, unit.glass] : [unit.root, unit.tag], true).length > 0);
   }
 
-  canvas.addEventListener('pointerdown', (event) => pressed.set(event.clientX, event.clientY));
-  canvas.addEventListener('pointerup', (event) => {
-    if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_SLOP) return;
-    const hit = unitAt(event);
-    light(hit >= 0 && !units[hit]?.on ? hit : -1);
+  function cardAt(event: PointerEvent): number {
+    if (!on) return -1;
+    aim(event);
+    let nearest = -1;
+    let reach = Infinity;
+    cards.forEach((card, index) => {
+      const hit = raycaster.intersectObject(card.face, false)[0];
+      if (hit && hit.distance < reach && card.faceUniforms.opacity.value > 0.2) {
+        reach = hit.distance;
+        nearest = index;
+      }
+    });
+    return nearest;
+  }
+
+  function onDevice(event: PointerEvent): boolean {
+    aim(event);
+    return raycaster.intersectObjects(on ? [root] : [root, tag], true).length > 0;
+  }
+
+  function slide(to: number): void {
+    goal = Math.min(cards.length - 1, Math.max(0, to));
+  }
+
+  canvas.addEventListener('pointerdown', (event) => {
+    pressed.set(event.clientX, event.clientY);
+    if (cardAt(event) < 0) return;
+    drag = { from: event.clientX, start: position };
+    hold(true);
   });
   canvas.addEventListener('pointermove', (event) => {
+    if (drag) {
+      position = Math.min(cards.length - 0.6, Math.max(-0.4, drag.start - (event.clientX - drag.from) / DRAG_PIXELS));
+      slide(Math.round(position));
+      return;
+    }
     if (event.buttons !== 0) return;
-    canvas.style.cursor = unitAt(event) >= 0 ? 'pointer' : '';
+    canvas.style.cursor = onDevice(event) ? 'pointer' : cardAt(event) >= 0 ? 'grab' : '';
+  });
+  window.addEventListener('pointerup', (event) => {
+    const moved = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_SLOP;
+    if (drag) {
+      drag = null;
+      setTimeout(() => hold(false), 0);
+      const picked = cardAt(event);
+      if (!moved && picked >= 0) slide(picked);
+      return;
+    }
+    if (moved || event.target !== canvas) return;
+    on = onDevice(event) ? !on : false;
+  });
+  window.addEventListener('keydown', (event) => {
+    if (!on) return;
+    if (event.key === 'ArrowRight') slide(goal + 1);
+    if (event.key === 'ArrowLeft') slide(goal - 1);
   });
 
   return {
-    focus: () => units.find((unit) => unit.on)?.centre ?? null,
+    focus: () => (on ? DECK_CENTRE : null),
     show(id) {
-      light(units.findIndex((unit) => unit.story.id === id));
+      const index = STORIES.findIndex((story) => story.id === id);
+      if (index >= 0 && !on) position = index;
+      if (index >= 0) slide(index);
+      on = index >= 0;
+    },
+    capture(renderer) {
+      if (!deck.visible) return;
+      renderer.getDrawingBufferSize(size);
+      shared.screen.value.copy(size);
+      const width = Math.max(2, Math.floor(size.x / 2));
+      const height = Math.max(2, Math.floor(size.y / 2));
+      if (target.width !== width || target.height !== height) target.setSize(width, height);
+      deck.visible = false;
+      beam.visible = false;
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      deck.visible = true;
+      beam.visible = true;
     },
     update(deltaSeconds, night) {
       clock += deltaSeconds;
-      units.forEach((unit, index) => {
-        const on = unit.on;
-        unit.power = stepToward(unit.power, on ? 1 : 0, deltaSeconds, WARM_SECONDS);
-        if (on) unit.seconds += deltaSeconds;
-        else if (unit.power === 0) unit.seconds = 0;
-        const glow = smoothstep(unit.power);
-        const standby = STANDBY_GLOW * (0.7 + 0.3 * Math.sin(clock * 1.6 + index * 2.1));
-        const flare = on ? FLARE * Math.exp(-unit.seconds * 5) : 0;
-        if (unit.lens) unit.lens.emissiveIntensity = standby + (LENS_GLOW + flare - standby) * glow;
-        if (unit.band) unit.band.emissiveIntensity = NIGHT_BAND * night + 0.6 * glow;
-        unit.tag.material.opacity = 0.92 - 0.3 * glow;
-        unit.tag.visible = !on;
-        unit.tag.position.y = DESK_TOP + TAG_LIFT + 0.004 * Math.sin(clock * 1.3 + index * 1.7);
-        unit.tag.rotation.set(-0.25, Math.atan2(camera.position.x - unit.tag.position.x, camera.position.z - unit.tag.position.z), 0);
-        const visible = glow > 0.001;
-        unit.stage.visible = visible;
-        unit.beam.visible = visible;
-        if (!visible) {
-          unit.settled = false;
-          return;
-        }
-        unit.beamUniforms.strength.value = (0.3 - 0.08 * night) * glow;
-        unit.beamUniforms.clock.value = clock;
-        unit.beamUniforms.reach.value = on ? BEAM_REACH * smoothstep(Math.min(1, Math.max(0, (unit.seconds - BEAM_STARTS) / BEAM_SECONDS))) : BEAM_REACH;
-        const unfold = on ? smoothstep(Math.min(1, Math.max(0, (unit.seconds - UNFOLD_STARTS) / UNFOLD_SECONDS))) : 1;
-        const lit = glow * unfold;
-        unit.stage.scale.set(PANEL_REACH * (0.5 + 0.5 * unfold), PANEL_REACH * (0.015 + 0.985 * unfold), PANEL_REACH);
-        unit.stage.position.y = unit.centre.y + 0.006 * Math.sin(clock * 1.1 + index);
-        unit.stage.updateMatrixWorld(true);
-        const positions = unit.beam.geometry.getAttribute('position');
-        CORNERS.forEach((local, order) => {
-          unit.stage.localToWorld(corner.copy(local));
-          positions.setXYZ(order + 1, corner.x, corner.y, corner.z);
-        });
-        positions.needsUpdate = true;
-        for (const layer of [unit.shadow, unit.halo, unit.body, unit.glass, unit.content, unit.back]) layer.visible = true;
-        const facing = (Math.sin(PANEL_YAW) * (camera.position.x - unit.centre.x) + Math.cos(PANEL_YAW) * (camera.position.z - unit.centre.z)) / camera.position.distanceTo(unit.centre);
-        const front = smoothstep(Math.min(1, Math.max(0, (facing + 0.15) / 0.4)));
-        unit.shadow.material.opacity = (0.5 - 0.3 * night) * lit * front;
-        unit.halo.material.opacity = (0.1 + 0.2 * night) * glow * (BEHIND_FADE + (1 - BEHIND_FADE) * front);
-        unit.glass.material.opacity = (0.35 + 0.65 * unfold) * glow * (BEHIND_FADE + (1 - BEHIND_FADE) * front);
-        unit.body.material.opacity = (0.3 + 0.55 * (1 - night)) * lit * (BEHIND_FADE + (1 - BEHIND_FADE) * front);
-        unit.content.material.opacity = lit;
-        unit.back.material.opacity = lit * (1 - front);
-        const sweep = on ? (unit.seconds - SWEEP_STARTS) / SWEEP_SECONDS : 2;
-        unit.sheen.visible = sweep > 0 && sweep < 1;
-        unit.sheen.material.opacity = 0.55 * glow * Math.sin(Math.PI * Math.min(1, Math.max(0, sweep)));
-        unit.sheen.material.map?.offset.set(1.1 - 2.2 * sweep, 0);
-        const float = Math.sin(clock * 0.9 + index);
-        const opened = smoothstep(Math.min(1, Math.max(0, (unit.seconds - CONTENT_STARTS - 0.5) / 1.1))) * glow;
-        unit.thumbnail.visible = opened > 0.001;
-        unit.thumbnail.material.opacity = opened;
-        unit.thumbnail.position.set(unit.thumbnailHome.x + 0.05 * (1 - opened), unit.thumbnailHome.y + 0.006 * float, unit.thumbnailHome.z * (0.3 + 0.7 * opened));
-        for (const chip of unit.chips) {
-          const popped = smoothstep(Math.min(1, Math.max(0, (unit.seconds - chip.delay) / 0.6))) * glow;
-          chip.layer.visible = popped > 0.001;
-          chip.layer.material.opacity = popped;
-          chip.layer.position.set(chip.home.x, chip.home.y - 0.02 * (1 - popped), chip.home.z * popped);
-        }
-        if (unit.contentContext && !unit.settled) {
-          drawContent(unit.contentContext, unit.story, index, unit.seconds - CONTENT_STARTS);
-          unit.contentTexture.needsUpdate = true;
-          unit.settled = unit.seconds > REVEAL_SECONDS + CONTENT_STARTS;
-        }
+      power = stepToward(power, on ? 1 : 0, deltaSeconds, WARM_SECONDS);
+      if (on) seconds += deltaSeconds;
+      else if (power === 0) seconds = 0;
+      const glow = smoothstep(power);
+      const standby = STANDBY_GLOW * (0.7 + 0.3 * Math.sin(clock * 1.6));
+      const flare = on ? FLARE * Math.exp(-seconds * 5) : 0;
+      if (lens) lens.emissiveIntensity = standby + (LENS_GLOW + flare - standby) * glow;
+      if (band) band.emissiveIntensity = NIGHT_BAND * night + 0.8 * glow;
+      tag.visible = glow < 0.99;
+      tag.material.opacity = 0.92 * (1 - glow);
+      tag.position.y = DESK_TOP + TAG_LIFT + 0.004 * Math.sin(clock * 1.3);
+      tag.rotation.set(-0.25, Math.atan2(camera.position.x - tag.position.x, camera.position.z - tag.position.z), 0);
+      const visible = glow > 0.001;
+      deck.visible = visible;
+      beam.visible = visible;
+      if (!visible) return;
+      if (!drag) position += (goal - position) * (1 - Math.exp(-deltaSeconds * SLIDE_RATE));
+      shared.night.value = night;
+      const unfold = on ? smoothstep(clamp((seconds - UNFOLD_STARTS) / UNFOLD_SECONDS)) : 1;
+      const spread = on ? smoothstep(clamp((seconds - SPREAD_STARTS) / SPREAD_SECONDS)) : 1;
+      const reveal = on ? smoothstep(clamp((seconds - CONTENT_STARTS) / CONTENT_SECONDS)) : 1;
+      const lit = glow * unfold;
+      beamUniforms.strength.value = (0.3 - 0.08 * night) * glow;
+      beamUniforms.clock.value = clock;
+      beamUniforms.reach.value = on ? BEAM_REACH * smoothstep(clamp((seconds - BEAM_STARTS) / BEAM_SECONDS)) : BEAM_REACH;
+      deck.position.y = DECK_CENTRE.y + 0.006 * Math.sin(clock * 1.1);
+      deck.scale.set(DECK_REACH * (0.5 + 0.5 * unfold), DECK_REACH * (0.015 + 0.985 * unfold), DECK_REACH);
+      deck.updateMatrixWorld(true);
+      const positions = beam.geometry.getAttribute('position');
+      CORNERS.forEach((local, order) => {
+        deck.localToWorld(corner.copy(local));
+        positions.setXYZ(order + 1, corner.x, corner.y, corner.z);
       });
+      positions.needsUpdate = true;
+      const facing = (Math.sin(DECK_YAW) * (camera.position.x - DECK_CENTRE.x) + Math.cos(DECK_YAW) * (camera.position.z - DECK_CENTRE.z)) / camera.position.distanceTo(DECK_CENTRE);
+      const front = BEHIND_FADE + (1 - BEHIND_FADE) * smoothstep(clamp((facing + 0.15) / 0.4));
+      cards.forEach((card, index) => {
+        const offset = (index - position) * spread;
+        const side = Math.sign(offset);
+        const near = Math.min(1, Math.abs(offset));
+        const far = Math.max(0, Math.abs(offset) - 1);
+        card.pivot.position.set(side * (near * SIDE_SHIFT + far * STACK_SHIFT), 0, -near * SIDE_DEPTH - far * STACK_DEPTH - index * 0.0004);
+        card.pivot.rotation.y = -side * near * SIDE_TURN;
+        card.pivot.scale.setScalar(1 - (1 - SIDE_SCALE) * near);
+        const seen = lit * front * (1 - smoothstep(clamp((Math.abs(index - position) - 1.4) / 1.2)));
+        const order = 20 - Math.abs(offset) * 4;
+        card.face.renderOrder = order;
+        card.shell.renderOrder = order - 0.5;
+        card.thumbnail.renderOrder = order + 0.3;
+        card.pivot.visible = seen > 0.002;
+        card.faceUniforms.opacity.value = seen;
+        card.shellUniforms.opacity.value = seen * 0.55;
+        card.faceUniforms.shown.value = reveal;
+        card.thumbnail.material.opacity = seen * reveal;
+        card.thumbnail.position.z = THUMB_LIFT * (0.3 + 0.7 * reveal);
+      });
+      const now = new Date();
+      const current = `${now.getHours()}:${now.getMinutes()}:${Math.round(position)}`;
+      if (headerContext && current !== stamp) {
+        stamp = current;
+        drawHeader(headerContext, now, Math.round(position), cards.length);
+        headerTexture.needsUpdate = true;
+      }
+      header.material.color.setScalar(1).lerp(INK, 1 - night);
+      header.material.opacity = lit * front * reveal;
     },
   };
 }
