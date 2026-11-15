@@ -9,6 +9,13 @@ ARM_REACH = 0.55
 HEAD_HEIGHT = 2.86
 STEEL = 'steel_painted_black'
 TRIM = 'frame_bronze'
+LINEN = 'curtain_linen'
+CASSETTE_HEIGHT = 0.055
+CASSETTE_DEPTH = 0.075
+BLIND_DROP = 0.3
+BLIND_FRONT = -FRAME_DEPTH / 2 - 0.012
+FOLDS = 3
+FOLD_HEIGHT = 0.034
 
 
 def build_window(collection):
@@ -21,7 +28,22 @@ def build_window(collection):
     glass.rounded_box((0.0, 0.02, middle), (OPENING_WIDTH - FRAME, 0.012, OPENING_HEIGHT - FRAME), 'glass_clear', radius=0.0005, segments=1)
     pane = glass.finish(collection)
     pane.visible_shadow = False
-    return [frame.finish(collection), pane]
+    return [frame.finish(collection), pane, build_blind(collection)]
+
+
+def build_blind(collection):
+    blind = Part('window_blind')
+    width = OPENING_WIDTH - 0.03
+    blind.rounded_box((0.0, BLIND_FRONT + 0.012, OPENING_HEIGHT + CASSETTE_HEIGHT / 2), (OPENING_WIDTH + 0.03, CASSETTE_DEPTH, CASSETTE_HEIGHT), TRIM, radius=0.008, segments=3)
+    for side in (-1, 1):
+        blind.rounded_box((side * (OPENING_WIDTH / 2 + 0.017), BLIND_FRONT + 0.012, OPENING_HEIGHT + CASSETTE_HEIGHT / 2), (0.006, CASSETTE_DEPTH + 0.006, CASSETTE_HEIGHT + 0.006), TRIM, radius=0.002, segments=2)
+    low = OPENING_HEIGHT - BLIND_DROP
+    stack = FOLDS * FOLD_HEIGHT * 0.8
+    blind.rounded_box((0.0, BLIND_FRONT, (OPENING_HEIGHT + low + stack) / 2), (width, 0.003, OPENING_HEIGHT - low - stack), LINEN, radius=0.001, segments=1)
+    for fold in range(FOLDS):
+        blind.rounded_box((0.0, BLIND_FRONT - 0.004 - (FOLDS - 1 - fold) * 0.005, low + FOLD_HEIGHT / 2 + fold * FOLD_HEIGHT * 0.8), (width, 0.012 + (FOLDS - 1 - fold) * 0.008, FOLD_HEIGHT), LINEN, radius=0.005, segments=3)
+    blind.rounded_box((0.0, BLIND_FRONT - 0.004 - (FOLDS - 1) * 0.005, low - 0.006), (width + 0.008, 0.016, 0.014), TRIM, radius=0.004, segments=3)
+    return blind.finish(collection)
 
 
 def build_street_lamp(collection):

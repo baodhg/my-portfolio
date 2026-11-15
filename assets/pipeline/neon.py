@@ -10,7 +10,7 @@ RELAX_PASSES = 10
 CROSSING_GAP = 30
 LIFT_BLUR = 8
 LIFT = 2.4 * TUBE
-SIGN_LOW = 0.42
+SIGN_LOW = 0.0
 WALL_GAP = 0.022
 PANEL_MARGIN = 0.075
 PANEL_THICKNESS = 0.006
@@ -88,9 +88,4 @@ def build_neon_sign(collection):
         for z in (SIGN_LOW + 0.03, SIGN_LOW + panel_h - 0.03):
             sign.tube([(x, -PANEL_THICKNESS / 2 - 0.005, z), (x, WALL_GAP, z)], 0.007, 'steel_brushed', sides=20)
             sign.tube([(x, -PANEL_THICKNESS / 2 - 0.008, z), (x, -PANEL_THICKNESS / 2 - 0.004, z)], 0.0095, 'steel_brushed', sides=24)
-    start = path[0]
-    drop_x = -panel_w / 2 + 0.06
-    cable = smooth_path([start, (start.x - 0.015, -0.006, start.z - 0.05), (drop_x, 0.006, SIGN_LOW - 0.02), (drop_x, WALL_GAP - 0.004, SIGN_LOW - 0.12), (drop_x, WALL_GAP - 0.004, 0.06), (drop_x, WALL_GAP - 0.004, 0.0)], steps=6)
-    sign.tube(cable, 0.003, 'rubber_black', sides=10)
-    sign.rounded_box((drop_x, WALL_GAP - 0.006, SIGN_LOW - 0.2), (0.016, 0.012, 0.045), 'plastic_matte_black', radius=0.004, segments=3)
     return [sign.finish(collection)]

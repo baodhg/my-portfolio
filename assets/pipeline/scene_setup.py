@@ -54,7 +54,7 @@ LAYOUT = [
     ('room', window.build_window, at((studio.WINDOW_CENTRE[0], studio.WINDOW_CENTRE[1], studio.WINDOW_CENTRE[2] - window.OPENING_HEIGHT / 2))),
     ('room', awards.build_certificate_wall, at((-0.74, 0.6, 1.62))),
     ('devices', phone.build_iphone, at((-0.7, -0.3, MAT), 0.15)),
-    ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 1.1))),
+    ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 1.52))),
     ('devices', displays.build_curved_monitor, at((-0.25, 0.12, TOP))),
     ('devices', displays.build_vertical_monitor, at((-1.05, -0.01, TOP), 0.3)),
     ('devices', laptop_stand.build_laptop_stand, STAND),

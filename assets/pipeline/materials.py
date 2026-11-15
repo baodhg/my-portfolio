@@ -26,6 +26,7 @@ LIBRARY = {
     'rubber_black': {'color': '#111112', 'roughness': 0.85, 'surface': 'satin'},
     'fabric_dark': {'color': '#232427', 'roughness': 0.95, 'sheen': 0.4, 'surface': 'woven'},
     'fabric_light': {'color': '#c9cbcf', 'roughness': 0.95, 'sheen': 0.4, 'surface': 'woven'},
+    'curtain_linen': {'color': '#e4ddd0', 'roughness': 0.96, 'sheen': 0.5, 'surface': 'woven'},
     'fabric_grey': {'color': '#8b8e94', 'roughness': 0.96, 'sheen': 0.5, 'surface': 'pile'},
     'felt_grey': {'color': '#55575b', 'roughness': 1.0, 'sheen': 0.6, 'surface': 'woven'},
     'leather_black': {'color': '#161617', 'roughness': 0.5, 'coat': 0.15, 'surface': 'leather'},

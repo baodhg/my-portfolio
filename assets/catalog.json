@@ -19,7 +19,7 @@
     { "id": "projector", "group": "mascot", "title": "Orb hologram projector", "module": "projector", "builder": "build_projector", "size": [0.1, 0.1, 0.1166], "tolerance": 0.002 },
     { "id": "mascot", "group": "mascot", "title": "Desk mascot", "module": "mascot", "builder": "build_mascot", "size": [0.078, 0.0368, 0.05], "tolerance": 0.002 },
     { "id": "mascot_faces", "group": "mascot", "title": "Desk mascot expressions", "module": "mascot", "builder": "build_mascot_faces", "size": [0.578, 0.0368, 0.05], "tolerance": 0.002 },
-    { "id": "window", "group": "room", "title": "Slim-framed picture window", "module": "window", "builder": "build_window", "size": [1.5, 0.07, 1.3], "tolerance": 0.005 },
+    { "id": "window", "group": "room", "title": "Picture window with a Roman blind", "module": "window", "builder": "build_window", "size": [1.54, 0.1105, 1.358], "tolerance": 0.005 },
     { "id": "street_lamp", "group": "room", "title": "Street lamp", "module": "window", "builder": "build_street_lamp", "size": [0.84, 0.22, 3.0173], "tolerance": 0.005 },
     { "id": "iphone", "group": "devices", "title": "iPhone 14 Pro Max", "module": "phone", "builder": "build_iphone", "size": [0.0791, 0.1611, 0.0128], "tolerance": 0.002 },
     { "id": "notebook", "group": "props", "title": "Notebook and pen", "module": "props", "builder": "build_notebook", "size": [0.148, 0.211, 0.025], "tolerance": 0.002 },
@@ -34,6 +34,6 @@
     { "id": "microphone", "group": "peripherals", "title": "Microphone on a boom arm", "module": "peripherals", "builder": "build_microphone", "size": [0.385, 0.54, 0.682], "tolerance": 0.003, "glow": true },
     { "id": "chair", "group": "seating", "title": "Gaming chair", "module": "chair", "builder": "build_chair", "size": [0.706, 0.657, 1.36], "tolerance": 0.003 },
     { "id": "pc_case", "group": "computer", "title": "Glass PC case with LED fans", "module": "pc_case", "builder": "build_pc_case", "size": [0.2306, 0.45, 0.483], "tolerance": 0.002, "glow": true },
-    { "id": "neon_sign", "group": "lighting", "title": "Wall-mounted neon sign", "module": "neon", "builder": "build_neon_sign", "size": [0.8365, 0.0614, 0.8868], "tolerance": 0.003, "glow": true }
+    { "id": "neon_sign", "group": "lighting", "title": "Wall-mounted neon sign", "module": "neon", "builder": "build_neon_sign", "size": [0.8365, 0.0614, 0.4668], "tolerance": 0.003, "glow": true }
   ]
 }
