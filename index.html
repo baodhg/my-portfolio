@@ -6,29 +6,21 @@
     <title>baodhg</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
     <style>
       :root {
         --page: #c9cacd;
         --ink: #17181a;
         --chip: rgba(255, 255, 255, 0.72);
         --chip-border: rgba(23, 24, 26, 0.14);
-        --glass: linear-gradient(160deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.3));
-        --glass-edge: rgba(255, 255, 255, 0.78);
-        --glass-shadow: 0 18px 44px rgba(23, 24, 26, 0.16);
         --soft: rgba(23, 24, 26, 0.56);
-        --hair: rgba(23, 24, 26, 0.12);
       }
       :root[data-mode='night'] {
         --page: #07080b;
         --ink: #eceded;
         --chip: rgba(24, 26, 32, 0.72);
         --chip-border: rgba(236, 237, 237, 0.18);
-        --glass: linear-gradient(160deg, rgba(120, 140, 190, 0.2), rgba(20, 24, 36, 0.4));
-        --glass-edge: rgba(190, 210, 255, 0.26);
-        --glass-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
         --soft: rgba(236, 237, 237, 0.58);
-        --hair: rgba(236, 237, 237, 0.14);
       }
       html,
       body {
@@ -82,131 +74,61 @@
       }
       #readout {
         position: fixed;
-        right: 20px;
-        bottom: 20px;
-        width: 292px;
-        padding: 16px 18px 14px;
-        border: 1px solid var(--glass-edge);
-        border-radius: 22px;
-        background: var(--glass);
-        box-shadow:
-          var(--glass-shadow),
-          inset 0 1px 0 var(--glass-edge);
-        color: var(--ink);
-        backdrop-filter: blur(22px) saturate(1.5);
+        right: 24px;
+        bottom: 18px;
+        max-width: calc(100% - 48px);
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: baseline;
+        row-gap: 6px;
+        color: var(--soft);
+        font: 500 11px/1 'JetBrains Mono', ui-monospace, Consolas, monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        font-variant-numeric: tabular-nums;
         pointer-events: none;
-        transition:
-          color 1.4s ease,
-          border-color 1.4s ease;
+        transition: color 1.4s ease;
       }
       #readout[hidden] {
         display: none;
       }
-      #readout .mono {
-        font: 500 10px/1 'JetBrains Mono', ui-monospace, Consolas, monospace;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
+      #readout span + span::before,
+      #readout a::before {
+        content: '|';
+        margin: 0 12px;
         color: var(--soft);
+        opacity: 0.5;
       }
-      #readout .top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      #readout .live {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      #readout .dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: #35c26b;
-        box-shadow: 0 0 0 0 rgba(53, 194, 107, 0.6);
-        animation: readout-pulse 2.4s ease-out infinite;
-      }
-      @keyframes readout-pulse {
-        to {
-          box-shadow: 0 0 0 8px rgba(53, 194, 107, 0);
-        }
-      }
-      #readout .figures {
-        display: grid;
-        grid-template-columns: 0.8fr 1fr 1.2fr;
-        gap: 12px;
-        margin: 16px 0 14px;
-      }
-      #readout .figure strong {
-        display: block;
-        margin-bottom: 7px;
-        font: 700 22px/1 'Unbounded', 'Inter', sans-serif;
-        letter-spacing: -0.02em;
-        font-variant-numeric: tabular-nums;
-      }
-      #readout .facts {
-        display: flex;
-        justify-content: space-between;
-        padding: 11px 0;
-        border-top: 1px solid var(--hair);
-        border-bottom: 1px solid var(--hair);
-      }
-      #readout .facts b {
+      #readout b {
         font-weight: 500;
         color: var(--ink);
+        transition: color 1.4s ease;
       }
-      #readout blockquote {
-        margin: 12px 0 0;
-      }
-      #readout blockquote p {
-        margin: 0;
-        font: italic 400 17px/1.25 'Instrument Serif', Georgia, serif;
-      }
-      #readout cite {
-        display: block;
-        margin-top: 8px;
-        font: 500 11px/1 'JetBrains Mono', ui-monospace, Consolas, monospace;
-        letter-spacing: 0.04em;
-      }
-      #readout cite a {
-        color: inherit;
+      #readout a {
+        color: var(--ink);
         text-decoration: none;
-        border-bottom: 1px solid var(--hair);
+        text-transform: none;
+        letter-spacing: 0.04em;
         pointer-events: auto;
+        transition: color 1.4s ease;
       }
-      #readout cite a:hover,
-      #readout cite a:focus-visible {
-        border-bottom-color: currentColor;
+      #readout a:hover,
+      #readout a:focus-visible {
+        text-decoration: underline;
+        text-underline-offset: 4px;
         outline: none;
       }
-      @media (max-width: 640px) {
+      @media (max-width: 760px) {
         #readout {
-          right: 12px;
+          right: 14px;
           bottom: 12px;
-          width: 216px;
-          padding: 12px 14px;
-          border-radius: 18px;
+          max-width: calc(100% - 28px);
+          font-size: 10px;
         }
-        #readout .figures {
-          margin: 12px 0 10px;
-        }
-        #readout .figure strong {
-          font-size: 17px;
-        }
-        #readout .facts,
-        #readout blockquote p {
+        #readout .wide {
           display: none;
-        }
-        #readout blockquote {
-          margin: 0;
-        }
-        #readout cite {
-          margin-top: 0;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #readout .dot {
-          animation: none;
         }
       }
     </style>
@@ -215,26 +137,16 @@
     <canvas id="stage"></canvas>
     <button id="mode-toggle" type="button" hidden>Day</button>
     <p id="notice" role="alert" hidden></p>
-    <aside id="readout" aria-label="Scene readout" hidden>
-      <div class="top mono">
-        <span class="live"><span class="dot"></span>Live render</span>
-        <span data-readout="clock"></span>
-      </div>
-      <div class="figures">
-        <div class="figure"><strong data-readout="frames"></strong><span class="mono">FPS</span></div>
-        <div class="figure"><strong data-readout="draws"></strong><span class="mono">Draws</span></div>
-        <div class="figure"><strong data-readout="triangles"></strong><span class="mono">Triangles</span></div>
-      </div>
-      <div class="facts mono">
-        <span><b data-readout="pixels"></b> px</span>
-        <span><b data-readout="objects"></b> objects</span>
-        <span><b data-readout="lightmaps"></b> bakes</span>
-      </div>
-      <blockquote>
-        <p>Modelled in Python, baked in Cycles, drawn live with three.js.</p>
-        <cite>— <a href="https://github.com/baodhg" target="_blank" rel="noreferrer">@baodhg</a></cite>
-      </blockquote>
-    </aside>
+    <p id="readout" aria-label="Scene readout" hidden>
+      <span><b data-readout="frames"></b> fps</span>
+      <span><b data-readout="draws"></b> draws</span>
+      <span><b data-readout="triangles"></b> triangles</span>
+      <span class="wide"><b data-readout="pixels"></b> px</span>
+      <span class="wide"><b data-readout="objects"></b> objects</span>
+      <span class="wide"><b data-readout="lightmaps"></b> bakes</span>
+      <span class="wide"><b data-readout="clock"></b></span>
+      <a href="https://github.com/baodhg" target="_blank" rel="noreferrer">@baodhg</a>
+    </p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
