@@ -44,7 +44,6 @@ LIBRARY = {
     'projector_accent': {'color': '#ff5c93', 'roughness': 0.45, 'surface': 'satin'},
     'lamp_sodium': {'color': '#f4e6cf', 'roughness': 0.35, 'surface': 'plain'},
     'frame_bronze': {'color': '#2a2521', 'roughness': 0.32, 'coat': 0.35, 'surface': 'satin'},
-    'plaster_white': {'color': '#eae8e4', 'roughness': 0.9, 'surface': 'plain'},
     'frame_gold': {'color': '#c8a046', 'roughness': 0.3, 'metallic': 1.0, 'surface': 'satin'},
     'mat_board': {'color': '#f2f0e9', 'roughness': 0.88, 'surface': 'plain'},
     'frame_backing': {'color': '#4d4136', 'roughness': 0.85, 'surface': 'plain'},

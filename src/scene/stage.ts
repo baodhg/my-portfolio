@@ -43,8 +43,6 @@ const DAY_ENVIRONMENT = 0.55;
 const NIGHT_ENVIRONMENT = 0.08;
 const ORBIT_POLAR_UP = 0.3;
 const ORBIT_POLAR_DOWN = 0.42;
-const WALL_HEADROOM = new Vector3(0, 0.42, 0);
-const WALL_REACH = 1.2;
 const MAX_EMISSIVE = 2.5;
 const POINTER_IDLE_MS = 3000;
 const POINTER_SAMPLE_MS = 90;
@@ -169,9 +167,9 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   room.dispose();
   pmrem.dispose();
 
-  const target = new Vector3(...manifest.camera.target).add(WALL_HEADROOM);
-  const home = new Vector3(...manifest.camera.position).add(WALL_HEADROOM);
-  const homeDistance = home.distanceTo(target) * WALL_REACH;
+  const target = new Vector3(...manifest.camera.target);
+  const home = new Vector3(...manifest.camera.position);
+  const homeDistance = home.distanceTo(target);
   const camera = new PerspectiveCamera(manifest.camera.verticalFov, 1, 0.1, 200);
   camera.position.copy(home);
   camera.lookAt(target);
