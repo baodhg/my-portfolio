@@ -16,7 +16,7 @@
     { "id": "certificate_frame", "group": "props", "title": "Framed certificate on an easel", "module": "awards", "builder": "build_certificate_frame", "size": [0.409, 0.1557, 0.3314], "tolerance": 0.002 },
     { "id": "certificate_wall", "group": "props", "title": "Wall-mounted framed certificate", "module": "awards", "builder": "build_certificate_wall", "size": [0.409, 0.0266, 0.3343], "tolerance": 0.002 },
     { "id": "tumbler", "group": "props", "title": "Insulated tumbler with a straw", "module": "props", "builder": "build_tumbler", "size": [0.1406, 0.1015, 0.3047], "tolerance": 0.002 },
-    { "id": "projector", "group": "mascot", "title": "Portable cinema projector", "module": "projector", "builder": "build_projector", "size": [0.1174, 0.1438, 0.1526], "tolerance": 0.002 },
+    { "id": "projector", "group": "mascot", "title": "Orb hologram projector", "module": "projector", "builder": "build_projector", "size": [0.1, 0.1, 0.1166], "tolerance": 0.002 },
     { "id": "mascot", "group": "mascot", "title": "Desk mascot", "module": "mascot", "builder": "build_mascot", "size": [0.078, 0.0368, 0.05], "tolerance": 0.002 },
     { "id": "mascot_faces", "group": "mascot", "title": "Desk mascot expressions", "module": "mascot", "builder": "build_mascot_faces", "size": [0.578, 0.0368, 0.05], "tolerance": 0.002 },
     { "id": "window", "group": "room", "title": "Slim-framed picture window", "module": "window", "builder": "build_window", "size": [1.5, 0.07, 1.3], "tolerance": 0.005 },

@@ -37,6 +37,7 @@ import {
   THUMB_WIDTH,
   chipWidth,
   drawBack,
+  drawBody,
   drawChip,
   drawContent,
   drawGlass,
@@ -80,6 +81,7 @@ interface Unit {
   stage: Group;
   shadow: Layer;
   halo: Layer;
+  body: Layer;
   glass: Layer;
   content: Layer;
   back: Layer;
@@ -130,7 +132,7 @@ const BEHIND_FADE = 0.28;
 const TAG_SPAN = 0.15;
 const TAG_LIFT = 0.19;
 const THUMB_SPAN = 0.41;
-const DEPTH = { shadow: -0.056, halo: -0.03, back: -0.012, sheen: 0.006, content: 0.012, chips: 0.045, thumbnail: 0.08 };
+const DEPTH = { shadow: -0.056, halo: -0.03, body: -0.006, back: -0.012, sheen: 0.006, content: 0.012, chips: 0.045, thumbnail: 0.08 };
 
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new Vector3(((x ?? 0) * SPAN) / 2, ((y ?? 0) * RISE) / 2, 0));
 const corner = new Vector3();
@@ -271,6 +273,10 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
   if (haloContext) drawHalo(haloContext, story.accent, 0.9);
   const halo = layerOf(textureOf(haloCanvas), SPAN * 1.7, RISE * 1.7, 3, true);
   halo.position.z = DEPTH.halo;
+  const [bodyCanvas, bodyContext] = canvasOf(640, 360);
+  if (bodyContext) drawBody(bodyContext, story);
+  const body = layerOf(textureOf(bodyCanvas), SPAN, RISE, 3.5);
+  body.position.z = DEPTH.body;
   const [glassCanvas, glassContext] = canvasOf(1280, 720);
   if (glassContext) drawGlass(glassContext, story);
   const glass = layerOf(textureOf(glassCanvas), SPAN, RISE, 4);
@@ -306,7 +312,7 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
     chips.push({ layer, home, delay: CONTENT_STARTS + 1.9 + order * 0.09 });
     cursor += width + 14;
   });
-  stage.add(shadow, halo, glass, sheen, content, back, thumbnail, ...chips.map((chip) => chip.layer));
+  stage.add(shadow, halo, body, glass, sheen, content, back, thumbnail, ...chips.map((chip) => chip.layer));
   stage.updateMatrixWorld(true);
 
   const [tagCanvas, tagContext] = canvasOf(TAG_WIDTH, TAG_HEIGHT);
@@ -322,7 +328,7 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
   const beamUniforms: BeamUniforms = { tint: { value: accent }, strength: { value: 0 }, reach: { value: 0 }, clock: { value: 0 } };
   const beam = beamOf(apex, corners, beamUniforms);
   scene.add(beam);
-  return { root, story, lens, band, beam, beamUniforms, stage, shadow, halo, glass, content, back, sheen, contentTexture, contentContext, thumbnail, thumbnailHome, chips, tag, centre, apex, on: false, power: 0, seconds: 0, settled: false };
+  return { root, story, lens, band, beam, beamUniforms, stage, shadow, halo, body, glass, content, back, sheen, contentTexture, contentContext, thumbnail, thumbnailHome, chips, tag, centre, apex, on: false, power: 0, seconds: 0, settled: false };
 }
 
 async function fontsReady(): Promise<void> {
@@ -409,12 +415,13 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
           positions.setXYZ(order + 1, corner.x, corner.y, corner.z);
         });
         positions.needsUpdate = true;
-        for (const layer of [unit.shadow, unit.halo, unit.glass, unit.content, unit.back]) layer.visible = true;
+        for (const layer of [unit.shadow, unit.halo, unit.body, unit.glass, unit.content, unit.back]) layer.visible = true;
         const facing = (Math.sin(PANEL_YAW) * (camera.position.x - unit.centre.x) + Math.cos(PANEL_YAW) * (camera.position.z - unit.centre.z)) / camera.position.distanceTo(unit.centre);
         const front = smoothstep(Math.min(1, Math.max(0, (facing + 0.15) / 0.4)));
         unit.shadow.material.opacity = (0.5 - 0.3 * night) * lit * front;
         unit.halo.material.opacity = (0.1 + 0.2 * night) * glow * (BEHIND_FADE + (1 - BEHIND_FADE) * front);
         unit.glass.material.opacity = (0.35 + 0.65 * unfold) * glow * (BEHIND_FADE + (1 - BEHIND_FADE) * front);
+        unit.body.material.opacity = (0.3 + 0.55 * (1 - night)) * lit * (BEHIND_FADE + (1 - BEHIND_FADE) * front);
         unit.content.material.opacity = lit;
         unit.back.material.opacity = lit * (1 - front);
         const sweep = on ? (unit.seconds - SWEEP_STARTS) / SWEEP_SECONDS : 2;

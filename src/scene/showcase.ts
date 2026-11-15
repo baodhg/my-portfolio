@@ -76,6 +76,25 @@ function tint(hex: string, alpha: number): string {
   return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }
 
+function shade(hex: string, light: number, alpha: number): string {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channel = (shift: number): number => Math.round(((value >> shift) & 255) * light);
+  return `rgba(${channel(16)}, ${channel(8)}, ${channel(0)}, ${alpha})`;
+}
+
+export function drawBody(context: CanvasRenderingContext2D, story: Story): void {
+  const width = context.canvas.width;
+  const height = context.canvas.height;
+  context.clearRect(0, 0, width, height);
+  context.beginPath();
+  context.roundRect(3, 3, width - 6, height - 6, height * 0.1);
+  const body = context.createLinearGradient(0, 0, width * 0.35, height);
+  body.addColorStop(0, shade(story.accent, 0.82, 0.78));
+  body.addColorStop(1, shade(story.accent, 0.5, 0.86));
+  context.fillStyle = body;
+  context.fill();
+}
+
 export function drawGlass(context: CanvasRenderingContext2D, story: Story): void {
   const width = context.canvas.width;
   const height = context.canvas.height;
@@ -84,9 +103,14 @@ export function drawGlass(context: CanvasRenderingContext2D, story: Story): void
   context.beginPath();
   context.roundRect(3, 3, width - 6, height - 6, radius);
   const body = context.createLinearGradient(0, 0, 0, height);
-  body.addColorStop(0, 'rgba(92, 102, 134, 0.5)');
-  body.addColorStop(1, 'rgba(22, 26, 44, 0.68)');
+  body.addColorStop(0, 'rgba(232, 238, 255, 0.24)');
+  body.addColorStop(1, 'rgba(214, 224, 255, 0.1)');
   context.fillStyle = body;
+  context.fill();
+  const wash = context.createLinearGradient(0, 0, width, height);
+  wash.addColorStop(0, tint(story.accent, 0.08));
+  wash.addColorStop(1, tint(story.accent, 0.3));
+  context.fillStyle = wash;
   context.fill();
   context.save();
   context.clip();
@@ -336,9 +360,12 @@ export function drawTag(context: CanvasRenderingContext2D, story: Story, index: 
   context.clearRect(0, 0, TAG_WIDTH, TAG_HEIGHT);
   context.beginPath();
   context.roundRect(4, 4, TAG_WIDTH - 8, TAG_HEIGHT - 8, (TAG_HEIGHT - 8) / 2);
-  context.fillStyle = 'rgba(20, 23, 34, 0.74)';
+  const pill = context.createLinearGradient(0, 0, 0, TAG_HEIGHT);
+  pill.addColorStop(0, 'rgba(246, 248, 255, 0.86)');
+  pill.addColorStop(1, 'rgba(222, 228, 244, 0.7)');
+  context.fillStyle = pill;
   context.fill();
-  context.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+  context.strokeStyle = 'rgba(255, 255, 255, 0.95)';
   context.lineWidth = 2;
   context.stroke();
   context.fillStyle = story.accent;
@@ -351,10 +378,10 @@ export function drawTag(context: CanvasRenderingContext2D, story: Story, index: 
   context.textBaseline = 'middle';
   context.textAlign = 'left';
   context.font = `600 34px ${BODY}`;
-  context.fillStyle = WHITE;
+  context.fillStyle = '#1c2233';
   context.fillText(story.title, 72, TAG_HEIGHT / 2 + 2);
   context.textAlign = 'right';
   context.font = `500 22px ${MONO}`;
-  context.fillStyle = FAINT;
+  context.fillStyle = 'rgba(28, 34, 51, 0.55)';
   context.fillText(`0${index + 1}`, TAG_WIDTH - 34, TAG_HEIGHT / 2 + 2);
 }
