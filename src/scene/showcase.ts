@@ -73,48 +73,61 @@ function tint(hex: string, alpha: number): string {
   return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }
 
-function shade(hex: string, light: number, alpha: number): string {
-  const value = Number.parseInt(hex.slice(1), 16);
-  const channel = (shift: number): number => Math.round(((value >> shift) & 255) * light);
-  return `rgba(${channel(16)}, ${channel(8)}, ${channel(0)}, ${alpha})`;
-}
-
 export function drawGlass(context: CanvasRenderingContext2D, story: Story): void {
   const width = context.canvas.width;
   const height = context.canvas.height;
-  const radius = height * 0.085;
+  const radius = height * 0.1;
   context.clearRect(0, 0, width, height);
   context.beginPath();
   context.roundRect(3, 3, width - 6, height - 6, radius);
-  const body = context.createLinearGradient(0, 0, width * 0.4, height);
-  body.addColorStop(0, shade(story.accent, 0.78, 0.62));
-  body.addColorStop(0.55, shade(story.accent, 0.5, 0.66));
-  body.addColorStop(1, shade(story.accent, 0.32, 0.74));
+  const body = context.createLinearGradient(0, 0, 0, height);
+  body.addColorStop(0, 'rgba(92, 102, 134, 0.5)');
+  body.addColorStop(1, 'rgba(22, 26, 44, 0.68)');
   context.fillStyle = body;
   context.fill();
   context.save();
   context.clip();
-  const wash = context.createRadialGradient(width * 0.2, height * 0.1, 0, width * 0.2, height * 0.1, width * 0.75);
-  wash.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
-  wash.addColorStop(1, tint(story.accent, 0));
-  context.fillStyle = wash;
+  const glow = context.createRadialGradient(width * 0.5, -height * 0.2, 0, width * 0.5, -height * 0.2, height * 1.1);
+  glow.addColorStop(0, tint(story.accent, 0.34));
+  glow.addColorStop(1, tint(story.accent, 0));
+  context.fillStyle = glow;
   context.fillRect(0, 0, width, height);
-  const sheen = context.createLinearGradient(0, 0, 0, height * 0.42);
-  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.13)');
-  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  context.fillStyle = sheen;
-  context.fillRect(0, 0, width, height * 0.42);
-  context.fillStyle = 'rgba(255, 255, 255, 0.05)';
-  for (let line = 0; line < height; line += 6) context.fillRect(0, line, width, 2);
+  const gloss = context.createLinearGradient(0, 0, 0, height * 0.6);
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+  gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  context.fillStyle = gloss;
+  context.fillRect(0, 0, width, height * 0.6);
+  const shines: [number, number, number][] = [[0, 0, 0.26], [width, height, 0.12]];
+  for (const [x, y, strength] of shines) {
+    const shine = context.createRadialGradient(x, y, 0, x, y, width * 0.28);
+    shine.addColorStop(0, `rgba(255, 255, 255, ${strength})`);
+    shine.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    context.fillStyle = shine;
+    context.fillRect(0, 0, width, height);
+  }
   context.restore();
   const edge = context.createLinearGradient(0, 0, width, height);
-  edge.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
-  edge.addColorStop(0.35, 'rgba(255, 255, 255, 0.16)');
-  edge.addColorStop(0.7, 'rgba(255, 255, 255, 0.08)');
-  edge.addColorStop(1, 'rgba(255, 255, 255, 0.42)');
+  edge.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+  edge.addColorStop(0.3, 'rgba(255, 255, 255, 0.22)');
+  edge.addColorStop(0.7, 'rgba(255, 255, 255, 0.12)');
+  edge.addColorStop(1, 'rgba(255, 255, 255, 0.5)');
   context.strokeStyle = edge;
-  context.lineWidth = 2.5;
+  context.lineWidth = 3;
   context.stroke();
+}
+
+export function drawBack(context: CanvasRenderingContext2D, story: Story, index: number): void {
+  const width = context.canvas.width;
+  const height = context.canvas.height;
+  context.clearRect(0, 0, width, height);
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.font = `700 ${height * 0.16}px ${DISPLAY}`;
+  context.fillStyle = 'rgba(246, 248, 255, 0.34)';
+  context.fillText(story.title, width / 2, height / 2);
+  context.font = `500 ${height * 0.045}px ${MONO}`;
+  context.fillStyle = tint(story.accent, 0.7);
+  context.fillText(`PROJECT 0${index + 1}`, width / 2, height * 0.68);
 }
 
 export function drawHalo(context: CanvasRenderingContext2D, color: string, strength: number): void {
