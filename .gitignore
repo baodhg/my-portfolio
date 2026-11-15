@@ -9,3 +9,6 @@ public/scene/
 public/scene-draft/
 public/library/
 .vercel/
+
+.vercel
+.env*
