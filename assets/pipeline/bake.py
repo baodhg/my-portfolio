@@ -10,6 +10,10 @@ LIGHTMAP_UV = 'lightmap'
 POLAR_POWER = 0.42
 POLAR_FILL = 0.49
 MARGIN_PER_1024 = 6
+ISLAND_ANGLE = 66
+SMOOTH_RADIUS = 4
+SMOOTH_REACH = 0.012
+SMOOTH_FACING = 0.8
 
 
 def select_objects(objects):
@@ -66,7 +70,7 @@ def unwrap_into_tiles(objects, size, gutter_pixels=6, minimum=0.08, area_power=1
         select_objects([ob])
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=gutter_pixels / (side * size), correct_aspect=True, scale_to_bounds=True)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(ISLAND_ANGLE), island_margin=gutter_pixels / (side * size), correct_aspect=True, scale_to_bounds=True)
         bpy.ops.object.mode_set(mode='OBJECT')
         layer = ob.data.uv_layers[LIGHTMAP_UV]
         for item in layer.data:
@@ -134,13 +138,79 @@ def bake_irradiance(objects, image):
     detach_targets(targets)
 
 
+def read_pixels(image):
+    size = image.size[0]
+    pixels = numpy.empty(size * size * 4, dtype=numpy.float32)
+    image.pixels.foreach_get(pixels)
+    return pixels.reshape(size, size, 4)
+
+
+def bake_guides(scene, objects, size):
+    samples = scene.cycles.samples
+    scene.cycles.samples = 1
+    image = new_image('guide', size)
+    targets = attach_targets(objects, image)
+    select_objects(objects)
+    bpy.ops.object.bake(type='POSITION', margin=0, use_clear=True)
+    position = read_pixels(image)[:, :, :3].copy()
+    bpy.ops.object.bake(type='NORMAL', normal_space='OBJECT', margin=0, use_clear=True)
+    encoded = read_pixels(image)[:, :, :3]
+    covered = encoded.sum(axis=2) > 0.0
+    normal = encoded * 2.0 - 1.0
+    detach_targets(targets)
+    bpy.data.images.remove(image)
+    scene.cycles.samples = samples
+    return position, normal, covered
+
+
+def smooth_over_surface(image, guides, margin):
+    position, normal, covered = guides
+    pixels = read_pixels(image)
+    light = pixels[:, :, :3]
+    total = numpy.zeros_like(light)
+    weight = numpy.zeros(light.shape[:2], dtype=numpy.float32)
+    for dy in range(-SMOOTH_RADIUS, SMOOTH_RADIUS + 1):
+        for dx in range(-SMOOTH_RADIUS, SMOOTH_RADIUS + 1):
+            shift = lambda grid: numpy.roll(grid, (dy, dx), axis=(0, 1))
+            apart = ((position - shift(position)) ** 2).sum(axis=2)
+            facing = (normal * shift(normal)).sum(axis=2) > SMOOTH_FACING
+            share = numpy.exp(-apart / (2.0 * SMOOTH_REACH ** 2)) * facing * shift(covered)
+            total += shift(light) * share[:, :, None]
+            weight += share
+    settled = covered & (weight > 0.0)
+    light[settled] = total[settled] / weight[settled, None]
+    filled = covered.copy()
+    for _ in range(margin):
+        spread = numpy.zeros_like(light)
+        count = numpy.zeros(light.shape[:2], dtype=numpy.float32)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            near = numpy.roll(filled, (dy, dx), axis=(0, 1))
+            spread += numpy.roll(light, (dy, dx), axis=(0, 1)) * near[:, :, None]
+            count += near
+        grow = ~filled & (count > 0.0)
+        light[grow] = spread[grow] / count[grow, None]
+        filled |= grow
+    image.pixels.foreach_set(pixels.reshape(-1))
+
+
 def image_mean(image):
     pixels = numpy.empty(image.size[0] * image.size[1] * 4, dtype=numpy.float32)
     image.pixels.foreach_get(pixels)
     return float(pixels.reshape(-1, 4)[:, :3].mean())
 
 
-def denoise_to_exr(image, path):
+def load_pixels(image, path):
+    source = bpy.data.images.load(path)
+    size = image.size[0]
+    loaded = numpy.empty(size * size * source.channels, dtype=numpy.float32)
+    source.pixels.foreach_get(loaded)
+    pixels = read_pixels(image)
+    pixels[:, :, :3] = loaded.reshape(size, size, source.channels)[:, :, :3]
+    image.pixels.foreach_set(pixels.reshape(-1))
+    bpy.data.images.remove(source)
+
+
+def denoise_to_exr(image, path, denoise=True):
     size = image.size[0]
     scene = bpy.data.scenes.new('denoise')
     scene.render.engine = 'BLENDER_WORKBENCH'
@@ -152,10 +222,13 @@ def denoise_to_exr(image, path):
     tree.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
     source = tree.nodes.new('CompositorNodeImage')
     source.image = image
-    denoise = tree.nodes.new('CompositorNodeDenoise')
     output = tree.nodes.new('NodeGroupOutput')
-    tree.links.new(source.outputs['Image'], denoise.inputs['Image'])
-    tree.links.new(denoise.outputs['Image'], output.inputs[0])
+    if denoise:
+        cleaner = tree.nodes.new('CompositorNodeDenoise')
+        tree.links.new(source.outputs['Image'], cleaner.inputs['Image'])
+        tree.links.new(cleaner.outputs['Image'], output.inputs[0])
+    else:
+        tree.links.new(source.outputs['Image'], output.inputs[0])
     scene.compositing_node_group = tree
     settings = scene.render.image_settings
     settings.file_format = 'OPEN_EXR'

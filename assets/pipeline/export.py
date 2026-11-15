@@ -70,6 +70,12 @@ def build_assets(out_dir, preview=False):
             means[key] = bake.image_mean(image)
             path = os.path.join(out_dir, key + '.exr')
             bake.denoise_to_exr(image, path)
+            if atlas['unwrap'] == 'tiles':
+                if 'guides' not in atlas:
+                    atlas['guides'] = bake.bake_guides(scene, atlas['objects'], atlas['size'])
+                bake.load_pixels(image, path)
+                bake.smooth_over_surface(image, atlas['guides'], bake.bake_margin(atlas['size']))
+                bake.denoise_to_exr(image, path, denoise=False)
             written.append(path)
             atlas['maps'][mode] = key + '.exr'
             print('BAKED', key, round(means[key], 4))
