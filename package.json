@@ -16,6 +16,7 @@
     "assets:preview": "node assets/tools/build-assets.mjs --preview",
     "test:unit": "node --experimental-strip-types --test \"assets/tools/blender.test.mjs\" \"src/**/*.test.ts\"",
     "gallery": "node assets/tools/gallery.mjs",
+    "poster": "node assets/tools/poster.mjs",
     "library": "node assets/tools/export-library.mjs",
     "skyline": "node -e \"import('./assets/tools/blender.mjs').then(m=>process.exit(m.runBlender('assets/pipeline/city_view.py',[require('node:path').resolve('public/view')])))\"",
     "deploy": "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"

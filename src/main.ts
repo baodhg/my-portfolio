@@ -1,3 +1,5 @@
+import { DownloadError } from './loading/downloads.ts';
+import { mountLoader } from './loading/loaderView.ts';
 import { createProgress } from './loading/progress.ts';
 import { sceneDownloads } from './loading/sceneDownloads.ts';
 import { loadManifest } from './scene/manifest.ts';
@@ -11,7 +13,11 @@ const canvas = document.querySelector<HTMLCanvasElement>('#stage');
 const toggle = document.querySelector<HTMLButtonElement>('#mode-toggle');
 const notice = document.querySelector<HTMLElement>('#notice');
 const readout = document.querySelector<HTMLElement>('#readout');
-if (!canvas || !toggle || !notice || !readout) throw new Error('Page is missing the stage, the mode toggle, the notice or the readout');
+const loaderRoot = document.querySelector<HTMLElement>('#loader');
+if (!canvas || !toggle || !notice || !readout || !loaderRoot) {
+  throw new Error('Page is missing the stage, the mode toggle, the notice, the readout or the loader');
+}
+const loader = mountLoader(loaderRoot);
 
 function announce(message: string): void {
   if (!notice) return;
@@ -21,17 +27,23 @@ function announce(message: string): void {
 
 async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   const manifest = await loadManifest();
-  const progress = createProgress(sceneDownloads(manifest));
+  const downloads = sceneDownloads(manifest);
+  const progress = createProgress(downloads);
+  loader.track(progress, downloads, `build ${manifest.version}${manifest.preview ? ' · preview bake' : ''}`);
   const report: StageLoadReport = {
     bytes: (id, loaded, total) => progress.received(id, loaded, total, performance.now()),
     fetched: (id) => progress.finished(id, performance.now()),
+    processed: (id) => progress.processed(id),
     step: (phase, done, count) => progress.step(phase, done, count),
   };
   const stage = await createStage(stageCanvas, manifest, report);
-  const query = new URLSearchParams(window.location.search);
-  if (query.get('mode') === 'night') stage.setMode('night');
-  stage.showProject(query.get('show'));
+  stage.setMode(loader.chosenMode(), true);
+  stage.showProject(new URLSearchParams(window.location.search).get('show'));
+  await loader.finished();
+  stage.setMode(loader.chosenMode(), true);
+  loader.dismiss();
   stage.enter();
+  document.documentElement.dataset.stage = 'entered';
   if (toggle) {
     mountModeToggle(toggle, stage.mode, stage.setMode);
     toggle.hidden = false;
@@ -40,6 +52,8 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   if (stage.previewQuality) announce(PREVIEW_NOTICE);
 }
 
-start(canvas).catch((error: unknown) => {
-  announce(error instanceof Error ? error.message : String(error));
-});
+if (!document.documentElement.classList.contains('no-webgl')) {
+  start(canvas).catch((error: unknown) => {
+    loader.fail(error instanceof Error ? error.message : String(error), error instanceof DownloadError ? error.id : undefined);
+  });
+}

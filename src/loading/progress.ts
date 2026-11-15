@@ -23,12 +23,24 @@ interface FileState {
   reported: number | null;
   loaded: number;
   done: boolean;
+  processed: boolean;
+}
+
+export type FileStage = 'queued' | 'loading' | 'processing' | 'done';
+
+export interface StepCount {
+  done: number;
+  count: number;
 }
 
 export interface Progress {
   received(id: string, loaded: number, total: number | null, now: number): void;
   finished(id: string, now: number): void;
+  processed(id: string): void;
   step(phase: LaterPhase, done: number, count: number): void;
+  fileState(id: string): FileStage | null;
+  fileBytes(id: string): { loaded: number; expected: number };
+  stepOf(phase: LaterPhase): StepCount;
   target(): number;
   loadedBytes(): number;
   totalBytes(): number;
@@ -39,11 +51,20 @@ export interface Progress {
 
 export function createProgress(downloads: readonly Download[]): Progress {
   const files = new Map<string, FileState>(
-    downloads.map((item) => [item.id, { planned: item.bytes, reported: null, loaded: 0, done: false }]),
+    downloads.map((item) => [item.id, { planned: item.bytes, reported: null, loaded: 0, done: false, processed: false }]),
   );
   const known = downloads.flatMap((item) => (item.bytes === null ? [] : [item.bytes]));
   const fallback = known.length > 0 ? known.reduce((sum, bytes) => sum + bytes, 0) / known.length : UNKNOWN_FILE_BYTES;
-  const phases: Record<LaterPhase, number> = { decode: 0, upload: 0, compile: 0, warmup: 0 };
+  const phases: Record<LaterPhase, StepCount> = {
+    decode: { done: 0, count: 0 },
+    upload: { done: 0, count: 0 },
+    compile: { done: 0, count: 0 },
+    warmup: { done: 0, count: 0 },
+  };
+  const share = (phase: LaterPhase) => {
+    const { done, count } = phases[phase];
+    return count > 0 ? Math.min(1, Math.max(0, done / count)) : 0;
+  };
   const samples: { at: number; bytes: number }[] = [];
   let lastByteAt: number | null = null;
 
@@ -84,18 +105,36 @@ export function createProgress(downloads: readonly Download[]): Progress {
       lastByteAt = now;
       record(now);
     },
+    processed(id) {
+      const file = files.get(id);
+      if (file) file.processed = true;
+    },
     step(phase, done, count) {
-      phases[phase] = count > 0 ? Math.min(1, Math.max(0, done / count)) : 1;
+      phases[phase] = { done, count };
+    },
+    fileState(id) {
+      const file = files.get(id);
+      if (!file) return null;
+      if (file.processed) return 'done';
+      if (file.done) return 'processing';
+      return file.loaded > 0 ? 'loading' : 'queued';
+    },
+    fileBytes(id) {
+      const file = files.get(id);
+      return file ? { loaded: file.loaded, expected: expected(file) } : { loaded: 0, expected: 0 };
+    },
+    stepOf(phase) {
+      return { ...phases[phase] };
     },
     target() {
       const total = totalBytes();
       const fetched = allDone() ? 1 : total > 0 ? loadedBytes() / total : 0;
       return (
         PHASE_WEIGHTS.fetch * fetched +
-        PHASE_WEIGHTS.decode * phases.decode +
-        PHASE_WEIGHTS.upload * phases.upload +
-        PHASE_WEIGHTS.compile * phases.compile +
-        PHASE_WEIGHTS.warmup * phases.warmup
+        PHASE_WEIGHTS.decode * share('decode') +
+        PHASE_WEIGHTS.upload * share('upload') +
+        PHASE_WEIGHTS.compile * share('compile') +
+        PHASE_WEIGHTS.warmup * share('warmup')
       );
     },
     loadedBytes,

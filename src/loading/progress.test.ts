@@ -90,6 +90,29 @@ test('twenty seconds without a new byte is a stall, and a byte ends it', () => {
   assert.equal(progress.stalled(21_000), false);
 });
 
+test('a file goes from queued to loading to processing to done', () => {
+  const progress = createProgress([download('a', 10 * MB)]);
+  assert.equal(progress.fileState('a'), 'queued');
+  progress.received('a', 1 * MB, null, 0);
+  assert.equal(progress.fileState('a'), 'loading');
+  progress.finished('a', 10);
+  assert.equal(progress.fileState('a'), 'processing');
+  progress.processed('a');
+  assert.equal(progress.fileState('a'), 'done');
+  assert.equal(progress.fileBytes('a').loaded, 10 * MB);
+});
+
+test('an unknown file has no state instead of failing', () => {
+  assert.equal(createProgress([]).fileState('missing'), null);
+});
+
+test('a later phase remembers how many of its steps are done', () => {
+  const progress = createProgress([download('a', 1 * MB)]);
+  assert.deepEqual(progress.stepOf('compile'), { done: 0, count: 0 });
+  progress.step('compile', 3, 12);
+  assert.deepEqual(progress.stepOf('compile'), { done: 3, count: 12 });
+});
+
 test('once every file is in, waiting on later phases is not a stall', () => {
   const progress = createProgress([download('a', 1 * MB)]);
   progress.finished('a', 0);

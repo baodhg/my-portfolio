@@ -31,6 +31,24 @@ export interface DownloadPlanOptions {
   extras?: readonly ExtraModel[];
 }
 
+export class DownloadError extends Error {
+  readonly id: string;
+
+  constructor(id: string, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = 'DownloadError';
+    this.id = id;
+  }
+}
+
+export async function blameOn<T>(id: string, work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (error) {
+    throw error instanceof DownloadError ? error : new DownloadError(id, error);
+  }
+}
+
 export function downloadId(folder: string, file: string): string {
   return `${folder}/${file}`;
 }

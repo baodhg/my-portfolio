@@ -7,6 +7,18 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+    <script>
+      (() => {
+        const root = document.documentElement;
+        if (new URLSearchParams(location.search).get('mode') === 'night') root.dataset.mode = 'night';
+        let gl = null;
+        try {
+          gl = document.createElement('canvas').getContext('webgl2');
+        } catch {}
+        if (!gl) root.classList.add('no-webgl');
+        gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      })();
+    </script>
     <style>
       :root {
         --page: #c9cacd;
@@ -131,10 +143,446 @@
           display: none;
         }
       }
+      :root {
+        --glass: rgba(255, 255, 255, 0.5);
+        --glass-edge: rgba(255, 255, 255, 0.85);
+        --glass-edge-soft: rgba(255, 255, 255, 0.18);
+        --glass-shadow: rgba(24, 26, 34, 0.28);
+        --glass-ink: #121316;
+        --glass-soft: rgba(18, 19, 22, 0.56);
+        --glass-faint: rgba(18, 19, 22, 0.1);
+        --accent-a: #0a84ff;
+        --accent-b: #64d2ff;
+        --done: #30d158;
+        --fail: #ff453a;
+        --ui-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif;
+        --ui-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, system-ui, sans-serif;
+        --ui-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, Consolas, monospace;
+      }
+      :root[data-mode='night'] {
+        --glass: rgba(34, 36, 46, 0.46);
+        --glass-edge: rgba(255, 255, 255, 0.34);
+        --glass-edge-soft: rgba(255, 255, 255, 0.06);
+        --glass-shadow: rgba(0, 0, 0, 0.6);
+        --glass-ink: #f4f5f7;
+        --glass-soft: rgba(244, 245, 247, 0.6);
+        --glass-faint: rgba(244, 245, 247, 0.12);
+        --accent-a: #ff4fa3;
+        --accent-b: #39d8ff;
+      }
+      .loader {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-items: center;
+        padding: 16px;
+        background: radial-gradient(120% 90% at 50% 40%, transparent 0 40%, rgba(0, 0, 0, 0.18) 100%), var(--page);
+        color: var(--glass-ink);
+        font-family: var(--ui-font);
+        transition:
+          opacity 0.6s ease,
+          visibility 0s linear 0.6s;
+      }
+      .loader.is-gone {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .poster {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      .poster i {
+        position: absolute;
+        inset: 0;
+        background-position: center;
+        background-size: cover;
+        background-repeat: no-repeat;
+      }
+      .poster-tiny {
+        inset: -6% !important;
+        background-image: url('/scene/poster-day-tiny.webp');
+        filter: blur(18px) saturate(1.25);
+      }
+      .poster-sharp {
+        background-image: url('/scene/poster-day.webp');
+        opacity: calc(var(--progress, 0) * var(--progress, 0));
+        transform: scale(calc(1.05 - var(--progress, 0) * 0.05));
+        will-change: opacity, transform;
+      }
+      :root[data-mode='night'] .poster-tiny {
+        background-image: url('/scene/poster-night-tiny.webp');
+      }
+      :root[data-mode='night'] .poster-sharp {
+        background-image: url('/scene/poster-night.webp');
+      }
+      .poster-veil {
+        background: radial-gradient(90% 80% at 50% 50%, color-mix(in srgb, var(--page) 20%, transparent), color-mix(in srgb, var(--page) 55%, transparent));
+        opacity: calc(1 - var(--progress, 0) * 0.5);
+      }
+      .glass {
+        position: relative;
+        width: min(520px, 100%);
+        padding: 26px 26px 20px;
+        border-radius: 34px;
+        background: var(--glass);
+        -webkit-backdrop-filter: blur(40px) saturate(180%);
+        backdrop-filter: blur(40px) saturate(180%);
+        box-shadow:
+          0 40px 90px -30px var(--glass-shadow),
+          0 12px 30px -18px var(--glass-shadow),
+          inset 0 1px 0 var(--glass-edge-soft);
+        isolation: isolate;
+      }
+      .glass::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        padding: 1px;
+        background: linear-gradient(140deg, var(--glass-edge), var(--glass-edge-soft) 38%, var(--glass-edge-soft) 62%, var(--glass-edge));
+        -webkit-mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+      }
+      .glass-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .glass-title {
+        margin: 0;
+        font: 600 28px/1.1 var(--ui-display);
+        letter-spacing: -0.02em;
+      }
+      .glass-sub {
+        margin: 6px 0 0;
+        color: var(--glass-soft);
+        font: 500 13px/1.3 var(--ui-font);
+      }
+      .glass-sub span {
+        font-family: var(--ui-mono);
+        font-size: 12px;
+      }
+      .ring {
+        position: relative;
+        flex: none;
+        width: 64px;
+        height: 64px;
+      }
+      .ring svg {
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+        overflow: visible;
+      }
+      .ring circle {
+        fill: none;
+        stroke-width: 5;
+        stroke-linecap: round;
+      }
+      .ring-stop-a {
+        stop-color: var(--accent-a);
+      }
+      .ring-stop-b {
+        stop-color: var(--accent-b);
+      }
+      .ring-track {
+        stroke: var(--glass-faint);
+      }
+      .ring-fill {
+        stroke: url(#ring-gradient);
+        stroke-dasharray: 1 1;
+        stroke-dashoffset: calc(1 - var(--progress, 0));
+        filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-a) 55%, transparent));
+      }
+      .ring-value {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font: 600 15px/1 var(--ui-display);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.01em;
+      }
+      .ring-value small {
+        font-size: 10px;
+        font-weight: 500;
+        color: var(--glass-soft);
+      }
+      .files {
+        margin: 22px 0 0;
+        padding: 14px 0 0;
+        border-top: 1px solid var(--glass-faint);
+        list-style: none;
+        display: grid;
+        gap: 2px;
+        max-height: min(330px, 42vh);
+        overflow: hidden;
+        -webkit-mask: linear-gradient(transparent, #000 14px, #000 calc(100% - 28px), transparent);
+        mask: linear-gradient(transparent, #000 14px, #000 calc(100% - 28px), transparent);
+      }
+      .file {
+        position: relative;
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto 76px;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 2px;
+        font: 500 13px/1.35 var(--ui-font);
+        font-variant-numeric: tabular-nums;
+        color: var(--glass-soft);
+      }
+      .file-name {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--glass-ink);
+      }
+      .file-tag {
+        margin-left: 4px;
+        color: var(--glass-soft);
+        font: 500 10px/1 var(--ui-mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        opacity: 0.8;
+      }
+      .file-size,
+      .file-state {
+        font: 500 12px/1 var(--ui-mono);
+        text-align: right;
+        white-space: nowrap;
+      }
+      .file-mark {
+        width: 8px;
+        height: 8px;
+        margin: auto;
+        border-radius: 50%;
+        border: 1.5px solid var(--glass-soft);
+        opacity: 0.6;
+      }
+      .file[data-state='active'] .file-mark {
+        border-color: var(--accent-a);
+        border-right-color: transparent;
+        opacity: 1;
+        width: 10px;
+        height: 10px;
+        animation: spin 0.8s linear infinite;
+      }
+      .file[data-state='done'] .file-mark {
+        width: 10px;
+        height: 10px;
+        border: 0;
+        opacity: 1;
+        background: var(--done);
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2 4.2 7.3 8 3' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2 4.2 7.3 8 3' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+      }
+      .file[data-state='failed'] .file-mark {
+        border-color: var(--fail);
+        background: var(--fail);
+        opacity: 1;
+      }
+      .file[data-state='failed'] .file-state {
+        color: var(--fail);
+      }
+      .file[data-state='active'] .file-state {
+        color: var(--glass-ink);
+      }
+      .file::after {
+        content: '';
+        position: absolute;
+        left: 28px;
+        right: 0;
+        bottom: 1px;
+        height: 2px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, var(--accent-a), var(--accent-b));
+        transform-origin: left;
+        transform: scaleX(var(--file-progress, 0));
+        opacity: 0;
+        transition: opacity 0.3s ease;
+      }
+      .file[data-state='active']::after {
+        opacity: 0.9;
+      }
+      .stats {
+        margin: 12px 0 0;
+        padding-top: 12px;
+        border-top: 1px solid var(--glass-faint);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        color: var(--glass-soft);
+        font: 500 11px/1.4 var(--ui-mono);
+        letter-spacing: 0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      .stats b {
+        font-weight: 500;
+        color: var(--glass-ink);
+      }
+      .glass-error {
+        margin: 14px 0 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--fail);
+        font: 500 13px/1.4 var(--ui-font);
+      }
+      .glass-error > span {
+        display: grid;
+        gap: 4px;
+      }
+      .glass-error small {
+        color: var(--glass-soft);
+        font: 500 11px/1.4 var(--ui-mono);
+        overflow-wrap: anywhere;
+      }
+      .glass-error .pill {
+        flex: none;
+        white-space: nowrap;
+      }
+      .glass-error[hidden],
+      .no-webgl-note {
+        display: none;
+      }
+      .no-webgl .no-webgl-note {
+        display: block;
+        margin: 14px 0 0;
+        color: var(--glass-soft);
+        font: 500 13px/1.45 var(--ui-font);
+      }
+      .no-webgl .files,
+      .no-webgl .stats,
+      .no-webgl .ring {
+        display: none;
+      }
+      .pill {
+        border: 1px solid var(--glass-edge-soft);
+        border-radius: 999px;
+        padding: 9px 18px;
+        background: color-mix(in srgb, var(--glass-ink) 8%, transparent);
+        color: var(--glass-ink);
+        font: 600 13px/1 var(--ui-font);
+        cursor: pointer;
+      }
+      .pill:focus-visible {
+        outline: 2px solid var(--accent-a);
+        outline-offset: 3px;
+      }
+      .ornament {
+        position: absolute;
+        left: 50%;
+        bottom: -60px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 2px;
+        padding: 4px;
+        border-radius: 999px;
+        background: var(--glass);
+        -webkit-backdrop-filter: blur(30px) saturate(180%);
+        backdrop-filter: blur(30px) saturate(180%);
+        box-shadow: 0 16px 40px -18px var(--glass-shadow), inset 0 0 0 1px var(--glass-edge-soft);
+      }
+      .ornament button {
+        min-width: 64px;
+        padding: 8px 14px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--glass-soft);
+        font: 600 12px/1 var(--ui-font);
+        cursor: pointer;
+        transition:
+          background 0.3s ease,
+          color 0.3s ease;
+      }
+      .ornament button[aria-pressed='true'] {
+        background: color-mix(in srgb, var(--glass-ink) 12%, transparent);
+        color: var(--glass-ink);
+      }
+      .ornament button:focus-visible {
+        outline: 2px solid var(--accent-a);
+        outline-offset: 2px;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @media (max-width: 520px) {
+        .glass {
+          padding: 22px 18px 16px;
+          border-radius: 28px;
+        }
+        .glass-title {
+          font-size: 24px;
+        }
+        .file {
+          grid-template-columns: 14px minmax(0, 1fr) auto 64px;
+          gap: 8px;
+          font-size: 12px;
+        }
+        .files {
+          max-height: 34vh;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .file[data-state='active'] .file-mark {
+          animation: none;
+        }
+        .loader {
+          transition: none;
+        }
+      }
     </style>
   </head>
   <body>
     <canvas id="stage"></canvas>
+    <div class="loader" id="loader">
+      <div class="poster" aria-hidden="true"><i class="poster-tiny"></i><i class="poster-sharp"></i><i class="poster-veil"></i></div>
+      <section class="glass" aria-labelledby="loader-title">
+        <header class="glass-head">
+          <div>
+            <h1 class="glass-title" id="loader-title">baodhg</h1>
+            <p class="glass-sub">Desk in a neon room · <span data-loader="build">loading manifest</span></p>
+          </div>
+          <div class="ring" role="progressbar" aria-label="Loading the room" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-loader="ring">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <defs>
+                <linearGradient id="ring-gradient" x1="0" y1="0" x2="1" y2="1">
+                  <stop class="ring-stop-a" offset="0" />
+                  <stop class="ring-stop-b" offset="1" />
+                </linearGradient>
+              </defs>
+              <circle class="ring-track" cx="32" cy="32" r="28" />
+              <circle class="ring-fill" cx="32" cy="32" r="28" pathLength="1" />
+            </svg>
+            <span class="ring-value" aria-hidden="true"><span><b data-loader="percent">0</b><small>%</small></span></span>
+          </div>
+        </header>
+        <ol class="files" data-loader="files" aria-label="Files and steps">
+          <li class="file" data-state="active"><i class="file-mark"></i><span class="file-name">manifest</span><span class="file-size">5 KB</span><span class="file-state">fetching</span></li>
+        </ol>
+        <p class="stats" data-loader="stats"><span>connecting</span></p>
+        <p class="glass-error" data-loader="error" role="alert" hidden><span data-loader="reason"></span><button class="pill" type="button" data-loader="retry">Try again</button></p>
+        <p class="no-webgl-note">This browser cannot draw WebGL 2, so the room cannot open here. Try a recent Chrome, Safari, Edge or Firefox.</p>
+        <div class="ornament" role="group" aria-label="Open the room in">
+          <button type="button" data-open-mode="day" aria-pressed="true">Day</button>
+          <button type="button" data-open-mode="night" aria-pressed="false">Night</button>
+        </div>
+      </section>
+    </div>
     <button id="mode-toggle" type="button" hidden>Day</button>
     <p id="notice" role="alert" hidden></p>
     <p id="readout" aria-label="Scene readout" hidden>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { planDownloads, type DownloadSource } from './downloads.ts';
+import { blameOn, DownloadError, planDownloads, type DownloadSource } from './downloads.ts';
 
 const manifest: DownloadSource = {
   model: 'scene.glb',
@@ -56,6 +56,21 @@ test('the draft scene looks its sizes up under its own folder', () => {
   });
   assert.equal(model?.id, 'scene-draft/scene.glb');
   assert.equal(model?.bytes, 1200);
+});
+
+test('a failed download names the file that failed and keeps the reason', async () => {
+  const failure = blameOn('scene/walls-night.exr', Promise.reject(new Error('404 Not Found')));
+  await assert.rejects(failure, (error: unknown) => {
+    assert.ok(error instanceof DownloadError);
+    assert.equal(error.id, 'scene/walls-night.exr');
+    assert.equal(error.message, '404 Not Found');
+    return true;
+  });
+});
+
+test('a failure already blamed on a file keeps its first name', async () => {
+  const inner = blameOn('scene/scene.glb', Promise.reject(new Error('broken')));
+  await assert.rejects(blameOn('outer', inner), (error: unknown) => error instanceof DownloadError && error.id === 'scene/scene.glb');
 });
 
 test('extra models are appended after the bakes with their own sizes', () => {

@@ -20,6 +20,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import type { Attention } from '../library/mascot.ts';
+import { blameOn } from '../loading/downloads.ts';
 import { createExrPool, type ExrEvents, type ExrPool } from '../loading/exr.ts';
 import type { LaterPhase } from '../loading/progress.ts';
 import { sceneFileId } from '../loading/sceneDownloads.ts';
@@ -75,17 +76,18 @@ export interface StageReading {
 export interface StageLoadReport {
   bytes(id: string, loaded: number, total: number | null): void;
   fetched(id: string): void;
+  processed(id: string): void;
   step(phase: LaterPhase, done: number, count: number): void;
 }
 
-const SILENT_REPORT: StageLoadReport = { bytes() {}, fetched() {}, step() {} };
+const SILENT_REPORT: StageLoadReport = { bytes() {}, fetched() {}, processed() {}, step() {} };
 
 export interface Stage {
   enter(): void;
   reading(): StageReading;
   objects: number;
   lightmaps: number;
-  setMode(mode: Mode): void;
+  setMode(mode: Mode, instant?: boolean): void;
   showProject(id: string | null): void;
   mode(): Mode;
   previewQuality: boolean;
@@ -110,10 +112,14 @@ async function loadLightmaps(manifest: SceneManifest, report: StageLoadReport): 
   let decoded = 0;
   const load = async (file: string) => {
     const id = sceneFileId(file);
-    const texture = await loadLightmap(pool, assetUrl(manifest, file), {
-      bytes: (loaded, total) => report.bytes(id, loaded, total),
-      decoding: () => report.fetched(id),
-    });
+    const texture = await blameOn(
+      id,
+      loadLightmap(pool, assetUrl(manifest, file), {
+        bytes: (loaded, total) => report.bytes(id, loaded, total),
+        decoding: () => report.fetched(id),
+      }),
+    );
+    report.processed(id);
     report.step('decode', ++decoded, count);
     return texture;
   };
@@ -294,8 +300,9 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   const nightMix: NightMixUniform = { value: 0 };
   const modelId = sceneFileId(manifest.model);
   const [gltf, lightmaps] = await Promise.all([
-    new GLTFLoader().loadAsync(assetUrl(manifest, manifest.model), gltfProgress(report, modelId)).then((loaded) => {
+    blameOn(modelId, new GLTFLoader().loadAsync(assetUrl(manifest, manifest.model), gltfProgress(report, modelId))).then((loaded) => {
       report.fetched(modelId);
+      report.processed(modelId);
       return loaded;
     }),
     loadLightmaps(manifest, report),
@@ -322,11 +329,13 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   const terminal = createTerminal(gltf.scene);
   const performer = await loadMascot(scene, gltf.scene, target, terminal, report);
   report.fetched(MASCOT_MODEL_PATH);
+  report.processed(MASCOT_MODEL_PATH);
   const mascot = performer?.mascot ?? null;
   const projectors = await createProjectors(scene, camera, canvas, (held) => {
     controls.enabled = entered && !held;
   });
   report.fetched(PROJECTOR_MODEL_PATH);
+  report.processed(PROJECTOR_MODEL_PATH);
   const heldKeys = new Map<string, number>();
   let pressing: string | null = null;
   if (mascot) rig.press(heldKeys);
@@ -452,8 +461,9 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
       entered = true;
       controls.enabled = true;
     },
-    setMode(next) {
+    setMode(next, instant = false) {
       mode = next;
+      if (instant) progress = next === 'night' ? 1 : 0;
     },
     mode: () => mode,
     reading: () => reading,
