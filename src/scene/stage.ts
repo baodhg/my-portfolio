@@ -51,6 +51,9 @@ const POINTER_SAMPLE_MS = 90;
 const MASCOT_ROAM = 0.9;
 const TYPING_IDLE_SECONDS = 7;
 const FRAME_SMOOTHING = 0.08;
+const MUSEUM_GLARE = 0.12;
+const NEAR_PLANE = 0.6;
+const PRINT_SHARPNESS = 8;
 const MASCOT_MODEL = `${import.meta.env.BASE_URL}library/mascot.glb`;
 
 type LightmapPair = Record<Mode, Texture>;
@@ -123,10 +126,12 @@ function bakedCopy(
   const key = `${material.uuid}:${maps.day.uuid}`;
   let copy = copies.get(key);
   if (!copy) {
-    if (material.name === 'glass_clear') {
+    if (material.name === 'glass_clear' || material.name === 'glass_museum') {
       copy = clearGlass(material);
+      if (material.name === 'glass_museum') copy.envMapIntensity = MUSEUM_GLARE;
     } else {
       copy = material.clone();
+      if (copy.map) copy.map.anisotropy = PRINT_SHARPNESS;
       copy.emissiveIntensity = Math.min(copy.emissiveIntensity, MAX_EMISSIVE);
       applyBakedLighting(copy, maps.day, maps.night, nightMix);
     }
@@ -185,7 +190,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   const target = new Vector3(...manifest.camera.target);
   const home = new Vector3(...manifest.camera.position);
   const homeDistance = home.distanceTo(target);
-  const camera = new PerspectiveCamera(manifest.camera.verticalFov, 1, 0.1, 200);
+  const camera = new PerspectiveCamera(manifest.camera.verticalFov, 1, NEAR_PLANE, 200);
   camera.position.copy(home);
   camera.lookAt(target);
 

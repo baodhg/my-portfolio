@@ -130,8 +130,9 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
     root.traverse((node) => {
       if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
       node.receiveShadow = true;
-      node.castShadow = node.material.name !== 'glass_clear';
-      if (node.material.name === 'glass_clear') node.material = clearGlass(node.material);
+      const pane = node.material.name === 'glass_clear' || node.material.name === 'glass_museum';
+      node.castShadow = !pane;
+      if (pane) node.material = clearGlass(node.material);
     });
   }
 

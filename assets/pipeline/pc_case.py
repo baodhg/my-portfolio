@@ -15,8 +15,6 @@ SHELL = 'steel_painted_white'
 LINER = 'plastic_matte_black'
 FAN_RADIUS = 0.058
 BLADES = 9
-SIGNATURE = 'baodhg'
-FACE_RIGHT = Matrix(((0.0, 0.0, 1.0, 0.0), (1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
 
 
 def ring_profile(inner, outer, low, high, material):
@@ -111,7 +109,7 @@ def build_pc_case(collection):
     case.rounded_box((half_w - GLASS / 2, -0.008, floor + window / 2), (GLASS, DEPTH - 0.016, window), 'glass_clear', radius=0.001, segments=1)
     case.rounded_box((0.004, -half_d + GLASS / 2, floor + window / 2), (WIDTH - 0.008, GLASS, window), 'glass_clear', radius=0.001, segments=1)
     rotors = add_interior(case, floor, ceiling)
-    case.text(SIGNATURE, Matrix.Translation((half_w + 0.0004, -0.06, FOOT + SHROUD / 2)) @ FACE_RIGHT, 0.04, 'led_pink')
+    case.rounded_box((half_w + 0.0003, -0.066, FOOT + SHROUD / 2), (0.0012, 0.27, 0.0045), 'led_pink', radius=0.0005, segments=2)
     for slot in range(9):
         case.rounded_box((half_w + 0.0002, 0.09 + slot * 0.012, FOOT + SHROUD / 2), (0.0008, 0.005, 0.05), 'plastic_matte_black', radius=0.0002, segments=1)
     case.rounded_box((0.02, 0.03, HEIGHT + 0.0003), (0.13, 0.3, 0.0008), 'plastic_matte_black', radius=0.0002, segments=1)

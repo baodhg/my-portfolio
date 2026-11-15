@@ -119,7 +119,7 @@ def add_body(part):
 def add_display(part):
     half_w = WIDTH / 2 - GLASS_INSET - BEZEL
     half_l = LENGTH / 2 - GLASS_INSET - BEZEL
-    z = THICKNESS + 0.00003
+    z = THICKNESS + 0.0002
     outline = rounded_rect(0.0, 0.0, half_w, half_l, DISPLAY_CORNER, corner=10)
     part.poly(
         [(x, y, z) for x, y in outline],
@@ -129,11 +129,11 @@ def add_display(part):
     )
     island_y = half_l - ISLAND_TOP - ISLAND[1] / 2
     pill = rounded_rect(0.0, island_y, ISLAND[0] / 2, ISLAND[1] / 2, ISLAND[1] / 2, corner=10)
-    part.poly([(x, y, z + 0.00003) for x, y in pill], 'screen_off', outward=(0, 0, 1))
-    circle(part, 0.0066, island_y, z + 0.00006, 0.0021, 'lens_glass', 1)
-    circle(part, 0.0066, island_y, z + 0.00008, 0.0011, 'lens_coating', 1)
-    circle(part, 0.0061, island_y + 0.0005, z + 0.0001, 0.00028, 'flash_lens', 1)
-    circle(part, -0.0068, island_y, z + 0.00006, 0.0009, 'lens_coating', 1)
+    part.poly([(x, y, z + 0.00012) for x, y in pill], 'screen_off', outward=(0, 0, 1))
+    circle(part, 0.0066, island_y, z + 0.00024, 0.0021, 'lens_glass', 1)
+    circle(part, 0.0066, island_y, z + 0.00036, 0.0011, 'lens_coating', 1)
+    circle(part, 0.0061, island_y + 0.0005, z + 0.00048, 0.00028, 'flash_lens', 1)
+    circle(part, -0.0068, island_y, z + 0.00024, 0.0009, 'lens_coating', 1)
     part.rounded_box((0.0, LENGTH / 2 - GLASS_INSET - 0.0007, THICKNESS + 0.00002), (0.013, 0.0007, 0.0002), HOLE, radius=0.00008, segments=1)
 
 

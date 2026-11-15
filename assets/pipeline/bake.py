@@ -14,6 +14,10 @@ ISLAND_ANGLE = 66
 SMOOTH_RADIUS = 4
 SMOOTH_REACH = 0.012
 SMOOTH_FACING = 0.8
+CALM_RADIUS = 14
+CALM_STRIDE = 2
+CALM_CONTRAST = 0.3
+CALM_FLOOR = 1e-4
 
 
 def select_objects(objects):
@@ -190,6 +194,24 @@ def smooth_over_surface(image, guides, margin):
         grow = ~filled & (count > 0.0)
         light[grow] = spread[grow] / count[grow, None]
         filled |= grow
+    image.pixels.foreach_set(pixels.reshape(-1))
+
+
+def calm_dim_light(image):
+    pixels = read_pixels(image)
+    light = pixels[:, :, :3]
+    level = numpy.log(light.mean(axis=2) + CALM_FLOOR)
+    total = numpy.zeros_like(light)
+    weight = numpy.zeros(level.shape, dtype=numpy.float32)
+    for dy in range(-CALM_RADIUS, CALM_RADIUS + 1, CALM_STRIDE):
+        for dx in range(-CALM_RADIUS, CALM_RADIUS + 1, CALM_STRIDE):
+            if dy * dy + dx * dx > CALM_RADIUS * CALM_RADIUS:
+                continue
+            near = numpy.roll(light, (dy, dx), axis=(0, 1))
+            share = numpy.exp(-((numpy.roll(level, (dy, dx), axis=(0, 1)) - level) ** 2) / (2.0 * CALM_CONTRAST ** 2)).astype(numpy.float32)
+            total += near * share[:, :, None]
+            weight += share
+    light[:] = total / weight[:, :, None]
     image.pixels.foreach_set(pixels.reshape(-1))
 
 

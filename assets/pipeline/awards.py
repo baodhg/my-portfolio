@@ -22,6 +22,10 @@ LEG_LENGTH = 0.218
 LEG_WIDTH = 0.05
 RING_RADIUS = 0.0065
 GOLD = 'frame_gold'
+LAMP_REACH = 0.07
+LAMP_RISE = 0.03
+LAMP_SPAN = 0.24
+LAMP_RADIUS = 0.009
 PROFILE = [
     (0.0, DEPTH_BACK),
     (0.0, -0.003),
@@ -41,13 +45,13 @@ PROFILE = [
     (0.03, DEPTH_BACK),
     (0.0, DEPTH_BACK),
 ]
-PAPER = '#f6f0df'
+PAPER = '#eae1c8'
 INK = '#22304f'
 GILT = '#b8923a'
 SEAL = '#a23a2e'
 NAVY = '#2f4a7a'
 MAROON = '#7a2a22'
-WATERMARK = '#f1e9d2'
+WATERMARK = '#e3d9bd'
 LOTUS = '#d9788f'
 SHEET_PIXELS = (1980, 1400)
 GLYPH_WIDTH = {'upper': 0.7, 'lower': 0.5, 'space': 0.28, 'other': 0.5}
@@ -159,6 +163,19 @@ def bead_centres(half_w, half_h, centre_z):
     return centres
 
 
+def add_picture_light(frame, top):
+    head = Vector((0.0, -LAMP_REACH, top + LAMP_RISE))
+    frame.rounded_box((0.0, 0.006, top + 0.006), (0.05, 0.008, 0.016), GOLD, radius=0.002, segments=2)
+    frame.tube([Vector((0.0, 0.006, top + 0.008)), Vector((0.0, 0.004, top + LAMP_RISE * 0.8)), Vector((0.0, -LAMP_REACH * 0.45, top + LAMP_RISE + 0.012)), head + Vector((0.0, 0.0, LAMP_RADIUS * 0.6))], 0.003, GOLD, sides=10)
+    frame.revolve((0.0, head.y, head.z), 'x', [
+        (0.0005, -LAMP_SPAN / 2, GOLD),
+        (LAMP_RADIUS, -LAMP_SPAN / 2, GOLD),
+        (LAMP_RADIUS, LAMP_SPAN / 2, GOLD),
+        (0.0005, LAMP_SPAN / 2, GOLD),
+    ], segments=24)
+    frame.rounded_box((0.0, head.y + 0.003, head.z - LAMP_RADIUS - 0.0004), (LAMP_SPAN - 0.02, 0.008, 0.0016), 'picture_lamp', radius=0.0005, segments=1)
+
+
 def build_frame(collection, name, mounted):
     frame = Part(name)
     opening = (SHEET[0] - 2 * SHEET_COVER, SHEET[1] - 2 * SHEET_COVER)
@@ -195,7 +212,9 @@ def build_frame(collection, name, mounted):
         circle = [centre + Vector((RING_RADIUS * math.cos(2 * math.pi * i / 20), 0.0, RING_RADIUS * math.sin(2 * math.pi * i / 20))) for i in range(20)]
         frame.tube(circle, 0.0011, GOLD, sides=8, closed=True)
     glass = Part(name + '_glass')
-    glass.rounded_box((0.0, -0.0018, centre_z), (mat[0] - 0.002, 0.002, mat[1] - 0.002), 'glass_clear', radius=0.0004, segments=1)
+    glass.rounded_box((0.0, -0.0018, centre_z), (mat[0] - 0.002, 0.002, mat[1] - 0.002), 'glass_museum', radius=0.0004, segments=1)
+    if mounted:
+        add_picture_light(frame, 2 * half_h)
     if not mounted:
         hinge = Vector((0.0, DEPTH_BACK + 0.004, HINGE_HEIGHT))
         frame.rounded_box((0.0, DEPTH_BACK + 0.0012, HINGE_HEIGHT), (LEG_WIDTH + 0.016, 0.0024, 0.026), 'steel_brushed', radius=0.0008, segments=1)

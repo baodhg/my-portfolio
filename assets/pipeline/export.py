@@ -70,6 +70,10 @@ def build_assets(out_dir, preview=False):
             means[key] = bake.image_mean(image)
             path = os.path.join(out_dir, key + '.exr')
             bake.denoise_to_exr(image, path)
+            if atlas['unwrap'] == 'polar' and dim:
+                bake.load_pixels(image, path)
+                bake.calm_dim_light(image)
+                bake.denoise_to_exr(image, path, denoise=False)
             if atlas['unwrap'] == 'tiles':
                 if 'guides' not in atlas:
                     atlas['guides'] = bake.bake_guides(scene, atlas['objects'], atlas['size'])
