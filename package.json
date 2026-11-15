@@ -17,7 +17,8 @@
     "test:unit": "node --experimental-strip-types --test \"assets/tools/blender.test.mjs\" \"src/**/*.test.ts\"",
     "gallery": "node assets/tools/gallery.mjs",
     "library": "node assets/tools/export-library.mjs",
-    "skyline": "node -e \"import('./assets/tools/blender.mjs').then(m=>process.exit(m.runBlender('assets/pipeline/city_view.py',[require('node:path').resolve('public/view')])))\""
+    "skyline": "node -e \"import('./assets/tools/blender.mjs').then(m=>process.exit(m.runBlender('assets/pipeline/city_view.py',[require('node:path').resolve('public/view')])))\"",
+    "deploy": "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"
   },
   "dependencies": {
     "three": "0.187.0"
@@ -26,6 +27,7 @@
     "@types/node": "^22.20.5",
     "@types/three": "0.187.0",
     "typescript": "~7.0.2",
+    "vercel": "65.9.0",
     "vite": "^8.3.8"
   }
 }

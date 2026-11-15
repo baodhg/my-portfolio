@@ -8,3 +8,4 @@ assets/previews/
 public/scene/
 public/scene-draft/
 public/library/
+.vercel/
