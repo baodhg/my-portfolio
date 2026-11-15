@@ -41,6 +41,8 @@ const NIGHT_BACKGROUND = new Color('#07080b');
 const TRANSITION_SECONDS = 1.4;
 const DAY_ENVIRONMENT = 0.55;
 const NIGHT_ENVIRONMENT = 0.08;
+const ORBIT_LEFT = 0.54;
+const ORBIT_RIGHT = 1.55;
 const ORBIT_POLAR_UP = 0.3;
 const ORBIT_POLAR_DOWN = 0.42;
 const MAX_EMISSIVE = 2.5;
@@ -195,8 +197,9 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   controls.rotateSpeed = 0.45;
   controls.update();
   const homePolar = controls.getPolarAngle();
-  controls.minAzimuthAngle = -Infinity;
-  controls.maxAzimuthAngle = Infinity;
+  const homeAzimuth = controls.getAzimuthalAngle();
+  controls.minAzimuthAngle = homeAzimuth - ORBIT_LEFT;
+  controls.maxAzimuthAngle = homeAzimuth + ORBIT_RIGHT;
   controls.minPolarAngle = homePolar - ORBIT_POLAR_UP;
   controls.maxPolarAngle = homePolar + ORBIT_POLAR_DOWN;
 
