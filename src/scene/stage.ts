@@ -13,20 +13,23 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import type { Object3D, Texture } from 'three';
+import { Texture } from 'three';
+import type { Material, Object3D } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import type { Attention } from '../library/mascot.ts';
+import { createExrPool, type ExrEvents, type ExrPool } from '../loading/exr.ts';
+import type { LaterPhase } from '../loading/progress.ts';
+import { sceneFileId } from '../loading/sceneDownloads.ts';
 import { createMascot } from '../library/mascotRig.ts';
 import type { Mascot } from '../library/mascotRig.ts';
 import { clearGlass, createRig } from '../library/rig.ts';
 import { frameFor } from './framing.ts';
 import { applyBakedLighting } from './lightmapMaterial.ts';
 import type { NightMixUniform } from './lightmapMaterial.ts';
-import { assetUrl, loadManifest } from './manifest.ts';
+import { assetUrl, MASCOT_MODEL, MASCOT_MODEL_PATH, PROJECTOR_MODEL_PATH } from './manifest.ts';
 import { createProjectors } from './projectors.ts';
 import { createTerminal } from './terminal.ts';
 import type { Terminal } from './terminal.ts';
@@ -34,6 +37,7 @@ import { besideKeyboard, centreOf, createPerchScout, createTerrain, findStart, k
 import { SESSIONS, responseSeconds } from './transcript.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
+import { firstPixelRatio, materialBatches, nextPixelRatio } from './warmup.ts';
 import { createWeather } from './weather.ts';
 
 const DAY_BACKGROUND = new Color('#c9cacd');
@@ -54,7 +58,9 @@ const FRAME_SMOOTHING = 0.08;
 const MUSEUM_GLARE = 0.12;
 const NEAR_PLANE = 0.6;
 const PRINT_SHARPNESS = 8;
-const MASCOT_MODEL = `${import.meta.env.BASE_URL}library/mascot.glb`;
+const COMPILE_LANES = 6;
+const WARMUP_FRAMES = 24;
+const WARMUP_ROUNDS = 3;
 
 type LightmapPair = Record<Mode, Texture>;
 
@@ -66,7 +72,16 @@ export interface StageReading {
   height: number;
 }
 
+export interface StageLoadReport {
+  bytes(id: string, loaded: number, total: number | null): void;
+  fetched(id: string): void;
+  step(phase: LaterPhase, done: number, count: number): void;
+}
+
+const SILENT_REPORT: StageLoadReport = { bytes() {}, fetched() {}, step() {} };
+
 export interface Stage {
+  enter(): void;
   reading(): StageReading;
   objects: number;
   lightmaps: number;
@@ -76,8 +91,8 @@ export interface Stage {
   previewQuality: boolean;
 }
 
-async function loadLightmap(loader: EXRLoader, url: string): Promise<Texture> {
-  const texture = await loader.loadAsync(url);
+async function loadLightmap(pool: ExrPool, url: string, events: ExrEvents): Promise<Texture> {
+  const texture = await pool.load(url, events);
   texture.colorSpace = NoColorSpace;
   texture.channel = 1;
   texture.minFilter = LinearFilter;
@@ -88,18 +103,30 @@ async function loadLightmap(loader: EXRLoader, url: string): Promise<Texture> {
   return texture;
 }
 
-async function loadLightmaps(manifest: SceneManifest): Promise<Map<string, LightmapPair>> {
-  const loader = new EXRLoader();
+async function loadLightmaps(manifest: SceneManifest, report: StageLoadReport): Promise<Map<string, LightmapPair>> {
+  const pool = createExrPool();
   const byObject = new Map<string, LightmapPair>();
-  await Promise.all(
-    manifest.atlases.map(async (atlas) => {
-      const [day, night] = await Promise.all([
-        loadLightmap(loader, assetUrl(manifest, atlas.maps.day)),
-        loadLightmap(loader, assetUrl(manifest, atlas.maps.night)),
-      ]);
-      for (const name of atlas.objects) byObject.set(name, { day, night });
-    }),
-  );
+  const count = manifest.atlases.length * 2;
+  let decoded = 0;
+  const load = async (file: string) => {
+    const id = sceneFileId(file);
+    const texture = await loadLightmap(pool, assetUrl(manifest, file), {
+      bytes: (loaded, total) => report.bytes(id, loaded, total),
+      decoding: () => report.fetched(id),
+    });
+    report.step('decode', ++decoded, count);
+    return texture;
+  };
+  try {
+    await Promise.all(
+      manifest.atlases.map(async (atlas) => {
+        const [day, night] = await Promise.all([load(atlas.maps.day), load(atlas.maps.night)]);
+        for (const name of atlas.objects) byObject.set(name, { day, night });
+      }),
+    );
+  } finally {
+    pool.dispose();
+  }
   return byObject;
 }
 
@@ -145,7 +172,62 @@ interface Performer {
   scout: () => void;
 }
 
-async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal: Terminal | null): Promise<Performer | null> {
+function gltfProgress(report: StageLoadReport, id: string): (event: ProgressEvent) => void {
+  return (event) => report.bytes(id, event.loaded, event.lengthComputable && event.total > 0 ? event.total : null);
+}
+
+function materialsOf(mesh: Mesh): Material[] {
+  return Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+}
+
+function sceneTextures(root: Object3D, extra: Iterable<Texture>): Texture[] {
+  const found = new Set<Texture>(extra);
+  root.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    for (const material of materialsOf(node)) {
+      for (const value of Object.values(material)) if (value instanceof Texture) found.add(value);
+      const uniforms: unknown = (material as { uniforms?: unknown }).uniforms;
+      if (uniforms && typeof uniforms === 'object') {
+        for (const uniform of Object.values(uniforms)) {
+          const value: unknown = (uniform as { value?: unknown } | null)?.value;
+          if (value instanceof Texture) found.add(value);
+        }
+      }
+    }
+  });
+  return [...found];
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+async function uploadTextures(renderer: WebGLRenderer, textures: readonly Texture[], report: StageLoadReport): Promise<void> {
+  for (let index = 0; index < textures.length; index++) {
+    const texture = textures[index];
+    if (texture) renderer.initTexture(texture);
+    report.step('upload', index + 1, textures.length);
+    await nextFrame();
+  }
+  report.step('upload', 1, 1);
+}
+
+async function compileScene(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, report: StageLoadReport): Promise<void> {
+  const meshes: Mesh[] = [];
+  scene.traverse((node) => {
+    if (node instanceof Mesh) meshes.push(node);
+  });
+  const batches = materialBatches(meshes, (mesh) => materialsOf(mesh).map((material) => material.uuid), COMPILE_LANES);
+  const count = batches.length + 1;
+  for (let index = 0; index < batches.length; index++) {
+    await Promise.all((batches[index] ?? []).map((mesh) => renderer.compileAsync(mesh, camera, scene).catch(() => undefined)));
+    report.step('compile', index + 1, count);
+  }
+  await renderer.compileAsync(scene, camera).catch(() => undefined);
+  report.step('compile', count, count);
+}
+
+async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal: Terminal | null, report: StageLoadReport): Promise<Performer | null> {
   const keys: Object3D[] = [];
   const seats: Object3D[] = [];
   room.traverse((node) => {
@@ -161,7 +243,7 @@ async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal
     ? { keys: keyTops(keys), lines: SESSIONS.map((session) => session.prompt), screen: terminal.place, watchSeconds: responseSeconds(SESSIONS) + 1, idleSeconds: TYPING_IDLE_SECONDS }
     : undefined;
   try {
-    const gltf = await new GLTFLoader().loadAsync(MASCOT_MODEL);
+    const gltf = await new GLTFLoader().loadAsync(MASCOT_MODEL, gltfProgress(report, MASCOT_MODEL_PATH));
     scene.add(gltf.scene);
     const perches = seat ? [seat] : [];
     const mascot = createMascot(gltf.scene, { terrain, start, roamRadius: MASCOT_ROAM, watchSpots, perches, typing, contactShadow: true });
@@ -171,8 +253,7 @@ async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal
   }
 }
 
-export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
-  const manifest = await loadManifest();
+export async function createStage(canvas: HTMLCanvasElement, manifest: SceneManifest, report: StageLoadReport = SILENT_REPORT): Promise<Stage> {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1;
@@ -207,11 +288,17 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   controls.maxAzimuthAngle = homeAzimuth + ORBIT_RIGHT;
   controls.minPolarAngle = homePolar - ORBIT_POLAR_UP;
   controls.maxPolarAngle = homePolar + ORBIT_POLAR_DOWN;
+  controls.enabled = false;
+  let entered = false;
 
   const nightMix: NightMixUniform = { value: 0 };
+  const modelId = sceneFileId(manifest.model);
   const [gltf, lightmaps] = await Promise.all([
-    new GLTFLoader().loadAsync(assetUrl(manifest, manifest.model)),
-    loadLightmaps(manifest),
+    new GLTFLoader().loadAsync(assetUrl(manifest, manifest.model), gltfProgress(report, modelId)).then((loaded) => {
+      report.fetched(modelId);
+      return loaded;
+    }),
+    loadLightmaps(manifest, report),
   ]);
   const copies = new Map<string, MeshStandardMaterial>();
   gltf.scene.traverse((node) => {
@@ -233,11 +320,13 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
 
   const weather = createWeather(gltf.scene, exportedName, target);
   const terminal = createTerminal(gltf.scene);
-  const performer = await loadMascot(scene, gltf.scene, target, terminal);
+  const performer = await loadMascot(scene, gltf.scene, target, terminal, report);
+  report.fetched(MASCOT_MODEL_PATH);
   const mascot = performer?.mascot ?? null;
   const projectors = await createProjectors(scene, camera, canvas, (held) => {
-    controls.enabled = !held;
+    controls.enabled = entered && !held;
   });
+  report.fetched(PROJECTOR_MODEL_PATH);
   const heldKeys = new Map<string, number>();
   let pressing: string | null = null;
   if (mascot) rig.press(heldKeys);
@@ -272,12 +361,13 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   }
 
   const viewDirection = home.clone().sub(target).normalize();
+  let pixelRatio = firstPixelRatio(window.devicePixelRatio);
   function resize(): void {
     const width = window.innerWidth;
     const height = window.innerHeight;
     if (width === 0 || height === 0) return;
     const aspect = width / height;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     const framing = frameFor(aspect, manifest.camera.verticalFov);
     camera.aspect = aspect;
@@ -293,14 +383,20 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   window.addEventListener('resize', resize);
   resize();
 
+  const bakes = [...lightmaps.values()].flatMap((pair) => [pair.day, pair.night]);
+  await uploadTextures(renderer, sceneTextures(scene, bakes), report);
+  await compileScene(renderer, scene, camera, report);
+
   let mode: Mode = 'day';
   let progress = 0;
   let last = performance.now();
   let frameSeconds = 1 / 60;
+  let frameSink: number[] | null = null;
   const reading: StageReading = { framesPerSecond: 60, drawCalls: 0, triangles: 0, width: 0, height: 0 };
   renderer.setAnimationLoop((now) => {
     const elapsed = (now - last) / 1000;
     if (elapsed > 0 && elapsed < 1) frameSeconds += (elapsed - frameSeconds) * FRAME_SMOOTHING;
+    frameSink?.push(elapsed * 1000);
     const delta = Math.min(0.1, elapsed);
     last = now;
     progress = stepToward(progress, mode === 'night' ? 1 : 0, delta, TRANSITION_SECONDS);
@@ -333,7 +429,29 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     reading.height = canvas.height;
   });
 
+  async function medianFrameMs(): Promise<number> {
+    const sink: number[] = [];
+    frameSink = sink;
+    while (sink.length < WARMUP_FRAMES) await nextFrame();
+    frameSink = null;
+    const settled = sink.slice(4).sort((a, b) => a - b);
+    return settled[Math.floor(settled.length / 2)] ?? 0;
+  }
+
+  for (let round = 1; round <= WARMUP_ROUNDS; round++) {
+    const next = nextPixelRatio(pixelRatio, await medianFrameMs());
+    report.step('warmup', round, WARMUP_ROUNDS);
+    if (next === pixelRatio) break;
+    pixelRatio = next;
+    resize();
+  }
+  report.step('warmup', 1, 1);
+
   return {
+    enter() {
+      entered = true;
+      controls.enabled = true;
+    },
     setMode(next) {
       mode = next;
     },

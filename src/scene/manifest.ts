@@ -21,7 +21,12 @@ export interface SceneManifest {
 }
 
 const DRAFT = new URLSearchParams(window.location.search).has('draft');
-const SCENE_BASE = `${import.meta.env.BASE_URL}${DRAFT ? 'scene-draft' : 'scene'}/`;
+export const SCENE_FOLDER = DRAFT ? 'scene-draft' : 'scene';
+const SCENE_BASE = `${import.meta.env.BASE_URL}${SCENE_FOLDER}/`;
+export const MASCOT_MODEL_PATH = 'library/mascot.glb';
+export const PROJECTOR_MODEL_PATH = 'library/projector.glb';
+export const MASCOT_MODEL = `${import.meta.env.BASE_URL}${MASCOT_MODEL_PATH}`;
+export const PROJECTOR_MODEL = `${import.meta.env.BASE_URL}${PROJECTOR_MODEL_PATH}`;
 const MISSING_ASSETS = 'Scene assets are missing. Run "npm run assets" to bake them.';
 
 export async function loadManifest(): Promise<SceneManifest> {

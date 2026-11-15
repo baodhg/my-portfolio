@@ -3,6 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 import { shipsToProduction } from './src/deploy/publicFiles.ts';
+import { assetSizes } from './src/loading/assetSizes.ts';
 
 function filesUnder(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -32,7 +33,7 @@ function pruneUnshippedPublicFiles(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [pruneUnshippedPublicFiles()],
+  plugins: [pruneUnshippedPublicFiles(), assetSizes()],
   build: {
     target: 'es2022',
     sourcemap: false,

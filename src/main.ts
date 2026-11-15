@@ -1,4 +1,7 @@
-import { createStage } from './scene/stage.ts';
+import { createProgress } from './loading/progress.ts';
+import { sceneDownloads } from './loading/sceneDownloads.ts';
+import { loadManifest } from './scene/manifest.ts';
+import { createStage, type StageLoadReport } from './scene/stage.ts';
 import { mountModeToggle } from './ui/modeToggle.ts';
 import { mountReadout } from './ui/readout.ts';
 
@@ -16,16 +19,27 @@ function announce(message: string): void {
   notice.hidden = false;
 }
 
-createStage(canvas)
-  .then((stage) => {
-    const query = new URLSearchParams(window.location.search);
-    if (query.get('mode') === 'night') stage.setMode('night');
-    stage.showProject(query.get('show'));
+async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
+  const manifest = await loadManifest();
+  const progress = createProgress(sceneDownloads(manifest));
+  const report: StageLoadReport = {
+    bytes: (id, loaded, total) => progress.received(id, loaded, total, performance.now()),
+    fetched: (id) => progress.finished(id, performance.now()),
+    step: (phase, done, count) => progress.step(phase, done, count),
+  };
+  const stage = await createStage(stageCanvas, manifest, report);
+  const query = new URLSearchParams(window.location.search);
+  if (query.get('mode') === 'night') stage.setMode('night');
+  stage.showProject(query.get('show'));
+  stage.enter();
+  if (toggle) {
     mountModeToggle(toggle, stage.mode, stage.setMode);
     toggle.hidden = false;
-    mountReadout(readout, { objects: stage.objects, lightmaps: stage.lightmaps }, stage.reading);
-    if (stage.previewQuality) announce(PREVIEW_NOTICE);
-  })
-  .catch((error: unknown) => {
-    announce(error instanceof Error ? error.message : String(error));
-  });
+  }
+  if (readout) mountReadout(readout, { objects: stage.objects, lightmaps: stage.lightmaps }, stage.reading);
+  if (stage.previewQuality) announce(PREVIEW_NOTICE);
+}
+
+start(canvas).catch((error: unknown) => {
+  announce(error instanceof Error ? error.message : String(error));
+});

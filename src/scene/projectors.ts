@@ -23,6 +23,7 @@ import {
 import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+import { PROJECTOR_MODEL } from './manifest.ts';
 import { PROJECTS } from './projectUi.ts';
 import {
   CHIP_HEIGHT,
@@ -88,7 +89,6 @@ interface BeamUniforms {
   clock: { value: number };
 }
 
-const MODEL = `${import.meta.env.BASE_URL}library/projector.glb`;
 const DESK_TOP = 0.73;
 const STAND = new Vector3(-1.28, DESK_TOP, 0.82);
 const FACING = -Math.PI / 2;
@@ -349,7 +349,7 @@ async function fontsReady(): Promise<void> {
 export async function createProjectors(scene: Scene, camera: PerspectiveCamera, canvas: HTMLCanvasElement, hold: (held: boolean) => void): Promise<Projectors | null> {
   let model: Object3D;
   try {
-    model = (await new GLTFLoader().loadAsync(MODEL)).scene;
+    model = (await new GLTFLoader().loadAsync(PROJECTOR_MODEL)).scene;
   } catch {
     return null;
   }
