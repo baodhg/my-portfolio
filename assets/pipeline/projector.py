@@ -66,10 +66,10 @@ def cradle(part):
         (0.0005, 0.027, DARK),
     ], segments=72)
     part.revolve((0.0, 0.0, 0.0), 'z', [
-        (0.0405, 0.0096, FACE),
-        (0.0445, 0.0087, FACE),
-        (0.0445, 0.0092, FACE),
-        (0.0405, 0.0101, FACE),
+        (0.0405, 0.0096, 'led_cyan'),
+        (0.0445, 0.0087, 'led_cyan'),
+        (0.0445, 0.0092, 'led_cyan'),
+        (0.0405, 0.0101, 'led_cyan'),
     ], segments=72, cap=False)
 
 

@@ -27,6 +27,7 @@ TRIM_AT = 0.7
 QUILT_STEPS = 24
 UPHOLSTERY = 'leather_black'
 TRIM = 'trim_pink'
+PIPING = 'led_cyan'
 FRAME = 'aluminium_silver'
 
 
@@ -81,7 +82,7 @@ def add_backrest(chair):
     chair.loft(rings, lambda r, c: UPHOLSTERY, levels=1)
     for side in (-1, 1):
         path = [back_front(0.04 + 0.92 * step / 30, side * TRIM_AT) + Vector((0.0, -0.0025, 0.0)) for step in range(31)]
-        chair.tube(path, 0.0045, TRIM, sides=10)
+        chair.tube(path, 0.0045, PIPING, sides=10)
         belt = back_front(0.8, side * 0.36)
         chair.rounded_box((belt.x, belt.y - 0.001, belt.z), (0.075, 0.005, 0.034), 'plastic_matte_black', radius=0.002, segments=2)
 
@@ -94,7 +95,7 @@ def add_seat(chair):
     chair.loft(rings, lambda r, c: UPHOLSTERY, levels=1)
     for side in (-1, 1):
         path = [seat_top(0.06 + 0.9 * step / 20, side * TRIM_AT) + Vector((0.0, 0.0, 0.0025)) for step in range(21)]
-        chair.tube(path, 0.0045, TRIM, sides=10)
+        chair.tube(path, 0.0045, PIPING, sides=10)
 
 
 def add_quilting(chair, surface, low, high, reach, lines, lift):

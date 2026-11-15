@@ -128,7 +128,8 @@ def build_snake_plant(collection):
     plant.revolve((0.0, 0.0, 0.0), 'z', [
         (0.1, 0.0, 'ceramic_white'),
         (0.136, 0.0, 'ceramic_white'),
-        (0.142, 0.004, 'ceramic_white'),
+        (0.142, 0.004, 'led_cyan'),
+        (0.142, 0.009, 'ceramic_white'),
         (0.142, 0.015, 'ceramic_white'),
         (0.136, 0.015, 'ceramic_white'),
         (0.13, 0.006, 'ceramic_white'),

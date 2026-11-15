@@ -98,7 +98,7 @@ def build_desk(collection):
     desk = Part('desk')
     top_low = HEIGHT - TOP_THICKNESS
     outline = top_outline()
-    layers = [(top_low, TOP_MATERIAL), (top_low + 0.007, ACCENT), (HEIGHT - 0.007, TOP_MATERIAL), (HEIGHT, TOP_MATERIAL)]
+    layers = [(top_low, TOP_MATERIAL), (top_low + 0.007, LIGHT), (top_low + 0.012, ACCENT), (HEIGHT - 0.007, TOP_MATERIAL), (HEIGHT, TOP_MATERIAL)]
     desk.loft([[Vector((x, y, z)) for x, y in outline] for z, _ in layers], lambda r, c: layers[r][1], smooth=False)
     bracket_low = top_low - BRACKET_HEIGHT
     add_leg(desk, 1.2, 0.0, 0.0, 1, bracket_low)
