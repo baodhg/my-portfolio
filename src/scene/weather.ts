@@ -104,10 +104,10 @@ void main() {
     view = mix(view, mix(vec3(0.78, 0.84, 0.84), vec3(0.16, 0.18, 0.22), night), trail * 0.45 * seen);
     float shade = (1.0 - smoothstep(len * 0.8, len * 1.05, abs(a))) * (1.0 - smoothstep(wide * 0.7, wide * 1.2, abs(c + wide * 0.45)));
     view = mix(view, view * 0.45, shade * seen * (1.0 - wake) * (1.0 - night));
-    float nose = mix(1.0, 1.0 - smoothstep(len * 0.2, len, a), wake);
+    float nose = mix(1.0, (1.0 - 0.85 * smoothstep(len * 0.1, len, a)) * (1.0 - 0.3 * smoothstep(len * 0.5, len, -a)), wake);
     float body = (1.0 - smoothstep(len * 0.82, len, abs(a))) * (1.0 - smoothstep(wide * 0.7 * nose, wide * nose, abs(c)));
-    float cabin = (1.0 - smoothstep(len * 0.38, len * 0.54, abs(a + len * 0.1))) * (1.0 - smoothstep(wide * 0.45, wide * 0.72, abs(c)));
-    vec3 paint = mix(carTone[index].rgb, vec3(0.03, 0.04, 0.05), cabin);
+    float cabin = (1.0 - smoothstep(len * mix(0.38, 0.22, wake), len * mix(0.54, 0.34, wake), abs(a + len * 0.1))) * (1.0 - smoothstep(wide * mix(0.45, 0.28, wake), wide * mix(0.72, 0.46, wake), abs(c)));
+    vec3 paint = mix(carTone[index].rgb, mix(vec3(0.03, 0.04, 0.05), vec3(0.62, 0.7, 0.78), wake), cabin);
     paint *= 0.78 + 0.22 * smoothstep(-wide, wide, c);
     view = mix(view, paint * mix(1.0, 0.07, night), body * seen);
     vec2 front = offset - reach * 1.2;
