@@ -45,7 +45,7 @@ DAY = {
     'lights': [
         {'name': 'key', 'location': (-3.0, -2.2, 7.6), 'target': (0.0, 0.0, 0.5), 'size': 3.6, 'watts_per_m2': 28.0, 'color': (1.0, 0.985, 0.96)},
         {'name': 'sun', 'location': behind_window(), 'target': WINDOW_BEAM_TARGET, 'rect': WINDOW_SIZE, 'spread_degrees': 4.0, 'watts': 420.0, 'color': (1.0, 0.86, 0.66)},
-        {'name': 'skylight', 'location': (-5.2, -3.4, 2.9), 'target': (-1.7, WALL_Y, 1.1), 'rect': (1.3, 1.5), 'spread_degrees': 7.0, 'watts': 110.0, 'color': (1.0, 0.9, 0.74)},
+        {'name': 'skylight', 'location': (-5.2, -3.4, 2.9), 'target': (-2.6, WALL_Y, 1.2), 'rect': (1.3, 1.5), 'spread_degrees': 7.0, 'watts': 110.0, 'color': (1.0, 0.9, 0.74)},
         {'name': 'top', 'location': (0.0, 0.5, 9.5), 'target': (0.0, 0.0, 0.0), 'size': 9.0, 'watts_per_m2': 6.0, 'color': (0.97, 0.98, 1.0)},
     ],
 }
