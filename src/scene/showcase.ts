@@ -17,13 +17,13 @@ export const PANEL_HEIGHT = 900;
 export const THUMB_WIDTH = 800;
 export const THUMB_HEIGHT = 520;
 export const CHIP_HEIGHT = 64;
-export const CHIP_ROW = 760;
+export const CHIP_ROW = 780;
 export const MARGIN = 104;
 export const TAG_WIDTH = 384;
 export const TAG_HEIGHT = 96;
 export const REVEAL_SECONDS = 3.4;
 
-export const FONTS = ['700 96px Unbounded', '500 40px Inter', '600 40px Inter', '500 24px "JetBrains Mono"'];
+export const FONTS = ['700 96px Unbounded', '500 40px Inter', '600 40px Inter', '700 96px Inter', '500 24px "JetBrains Mono"'];
 
 const DISPLAY = 'Unbounded, "Segoe UI", sans-serif';
 const BODY = 'Inter, "Segoe UI", sans-serif';
@@ -31,8 +31,11 @@ const MONO = '"JetBrains Mono", Consolas, monospace';
 const WHITE = '#f6f8ff';
 const SOFT = 'rgba(226, 232, 250, 0.78)';
 const FAINT = 'rgba(226, 232, 250, 0.5)';
-const TITLE_ROOM = 720;
-const TITLE_SIZE = 108;
+const TITLE_ROOM = 690;
+const TITLE_SIZE = 112;
+const TILE_TOP = 628;
+const TILE_HEIGHT = 118;
+const TILE_GAP = 20;
 
 const DETAILS: Record<string, Omit<Story, 'id' | 'title' | 'accent'>> = {
   qizhub: {
@@ -160,23 +163,76 @@ function fadeIn(context: CanvasRenderingContext2D, seconds: number, start: numbe
   context.restore();
 }
 
+export function drawSheen(context: CanvasRenderingContext2D): void {
+  const width = context.canvas.width;
+  const height = context.canvas.height;
+  context.clearRect(0, 0, width, height);
+  context.save();
+  context.transform(1, 0, -0.45, 1, height * 0.22, 0);
+  const band = context.createLinearGradient(width * 0.34, 0, width * 0.66, 0);
+  band.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  band.addColorStop(0.5, 'rgba(255, 255, 255, 0.9)');
+  band.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  context.fillStyle = band;
+  context.fillRect(width * 0.34, 0, width * 0.32, height);
+  context.restore();
+}
+
+function wrapped(context: CanvasRenderingContext2D, text: string, room: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && context.measureText(next).width > room) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 export function drawContent(context: CanvasRenderingContext2D, story: Story, index: number, seconds: number): void {
   context.clearRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
   context.textBaseline = 'alphabetic';
   context.textAlign = 'left';
-  fadeIn(context, seconds, 0.1, (rise) => {
+  fadeIn(context, seconds, 0, (rise) => {
     context.fillStyle = story.accent;
     context.beginPath();
-    context.arc(MARGIN + 7, 128 + rise, 7, 0, Math.PI * 2);
+    context.arc(MARGIN + 9, 112 + rise, 9, 0, Math.PI * 2);
     context.fill();
-    context.font = `500 24px ${MONO}`;
+    context.font = `600 30px ${BODY}`;
+    context.fillStyle = WHITE;
+    context.fillText('baodhg', MARGIN + 34, 122 + rise);
+    const brand = context.measureText('baodhg').width;
+    context.font = `500 30px ${BODY}`;
+    context.fillStyle = FAINT;
+    context.fillText('Projects', MARGIN + 34 + brand + 22, 122 + rise);
+    let dot = PANEL_WIDTH - MARGIN;
+    for (let order = STORIES.length - 1; order >= 0; order -= 1) {
+      const wide = order === index ? 38 : 12;
+      dot -= wide;
+      context.beginPath();
+      context.roundRect(dot, 106 + rise, wide, 12, 6);
+      context.fillStyle = order === index ? WHITE : 'rgba(226, 232, 250, 0.32)';
+      context.fill();
+      dot -= 10;
+    }
+    context.font = `500 22px ${MONO}`;
+    context.fillStyle = FAINT;
+    context.textAlign = 'right';
+    context.fillText(`${String(index + 1).padStart(2, '0')} / ${String(STORIES.length).padStart(2, '0')}`, dot - 14, 120 + rise);
+    context.textAlign = 'left';
+  });
+  fadeIn(context, seconds, 0.15, (rise) => {
+    context.font = `500 30px ${BODY}`;
     context.fillStyle = SOFT;
-    spaced(context, `PROJECT 0${index + 1} / 0${STORIES.length}`, MARGIN + 30, 137 + rise, 3);
+    context.fillText(`Project ${String(index + 1).padStart(2, '0')}`, MARGIN, 236 + rise);
   });
   const title = story.title;
-  context.font = `700 ${TITLE_SIZE}px ${DISPLAY}`;
+  context.font = `700 ${TITLE_SIZE}px ${BODY}`;
   const size = Math.min(TITLE_SIZE, (TITLE_SIZE * TITLE_ROOM) / context.measureText(title).width);
-  context.font = `700 ${size}px ${DISPLAY}`;
+  context.font = `700 ${size}px ${BODY}`;
   let x = MARGIN - 4;
   [...title].forEach((char, order) => {
     const shown = ease((seconds - 0.25 - order * 0.055) / 0.8);
@@ -184,45 +240,44 @@ export function drawContent(context: CanvasRenderingContext2D, story: Story, ind
     if (shown > 0) {
       context.save();
       context.globalAlpha = shown;
-      context.shadowColor = tint(story.accent, 0.9);
-      context.shadowBlur = 34;
+      context.shadowColor = tint(story.accent, 0.7);
+      context.shadowBlur = 26;
       context.fillStyle = WHITE;
-      context.fillText(char, x, 268 + 46 * (1 - shown));
+      context.fillText(char, x, 350 + 46 * (1 - shown));
       context.shadowBlur = 0;
-      context.fillText(char, x, 268 + 46 * (1 - shown));
+      context.fillText(char, x, 350 + 46 * (1 - shown));
       context.restore();
     }
-    x += width;
+    x += width - size * 0.02;
   });
   fadeIn(context, seconds, 0.95, (rise) => {
-    context.font = `500 38px ${BODY}`;
+    context.font = `500 36px ${BODY}`;
     context.fillStyle = SOFT;
-    context.fillText(story.tagline, MARGIN, 346 + rise);
+    wrapped(context, story.tagline, TITLE_ROOM).forEach((line, order) => context.fillText(line, MARGIN, 424 + order * 50 + rise));
   });
-  const line = ease((seconds - 1.25) / 1.0);
-  if (line > 0) {
-    const rule = context.createLinearGradient(MARGIN, 0, MARGIN + 720, 0);
-    rule.addColorStop(0, tint(story.accent, 0.9));
-    rule.addColorStop(1, tint(story.accent, 0));
-    context.fillStyle = rule;
-    context.fillRect(MARGIN, 404, 720 * line, 2);
-  }
   const facts: [string, string][] = [['ROLE', story.role], ['TIMELINE', story.timeline], ['BUILT AT', story.place]];
+  const wide = (PANEL_WIDTH - MARGIN * 2 - TILE_GAP * (facts.length - 1)) / facts.length;
   facts.forEach(([name, value], order) => {
-    fadeIn(context, seconds, 1.45 + order * 0.16, (rise) => {
-      const y = 470 + order * 84 + rise;
-      context.font = `500 21px ${MONO}`;
+    fadeIn(context, seconds, 1.3 + order * 0.14, (rise) => {
+      const left = MARGIN + order * (wide + TILE_GAP);
+      const top = TILE_TOP + rise;
+      context.beginPath();
+      context.roundRect(left, top, wide, TILE_HEIGHT, 28);
+      const body = context.createLinearGradient(0, top, 0, top + TILE_HEIGHT);
+      body.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+      body.addColorStop(0.6, 'rgba(255, 255, 255, 0.06)');
+      context.fillStyle = body;
+      context.fill();
+      context.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+      context.lineWidth = 1.5;
+      context.stroke();
+      context.font = `500 19px ${MONO}`;
       context.fillStyle = FAINT;
-      spaced(context, name, MARGIN, y, 3);
-      context.font = `600 34px ${BODY}`;
+      spaced(context, name, left + 30, top + 44, 3);
+      context.font = `600 31px ${BODY}`;
       context.fillStyle = WHITE;
-      context.fillText(value, MARGIN + 210, y + 4);
+      context.fillText(value, left + 30, top + 90);
     });
-  });
-  fadeIn(context, seconds, 2.0, (rise) => {
-    context.font = `500 21px ${MONO}`;
-    context.fillStyle = FAINT;
-    spaced(context, 'STACK', MARGIN, CHIP_ROW - 26 + rise, 3);
   });
 }
 

@@ -41,6 +41,7 @@ import {
   drawContent,
   drawGlass,
   drawHalo,
+  drawSheen,
   drawTag,
   drawThumbnail,
 } from './showcase.ts';
@@ -65,6 +66,7 @@ interface BeamUniforms {
   [uniform: string]: { value: unknown };
   tint: { value: Color };
   strength: { value: number };
+  reach: { value: number };
   clock: { value: number };
 }
 
@@ -81,6 +83,7 @@ interface Unit {
   glass: Layer;
   content: Layer;
   back: Layer;
+  sheen: Layer;
   contentTexture: CanvasTexture;
   contentContext: CanvasRenderingContext2D | null;
   thumbnail: Layer;
@@ -88,8 +91,6 @@ interface Unit {
   chips: Chip[];
   tag: Layer;
   centre: Vector3;
-  yaw: number;
-  reach: number;
   apex: Vector3;
   on: boolean;
   power: number;
@@ -99,13 +100,23 @@ interface Unit {
 
 const MODEL = `${import.meta.env.BASE_URL}library/projector.glb`;
 const DESK_TOP = 0.73;
-const STANDS: [number, number][] = [[-1.28, 0.52], [-1.28, 0.82], [-1.28, 1.12]];
+const STAND_X = -1.28;
+const STAND_MIDDLE = 0.82;
+const STAND_GAP = 0.3;
+const STAND_ROOM = 1.0;
 const FACING = -Math.PI / 2;
-const SLOTS: { centre: [number, number, number]; yaw: number; reach: number }[] = [
-  { centre: [-1.5, 2.15, -0.62], yaw: Math.PI / 2 - 0.5, reach: 1.25 },
-  { centre: [-2.1, 2.2, 0.95], yaw: Math.PI / 2, reach: 1.8 },
-  { centre: [-1.5, 2.15, 2.52], yaw: Math.PI / 2 + 0.5, reach: 1.25 },
-];
+const PANEL_CENTRE = new Vector3(-2.1, 2.1, 0.82);
+const PANEL_YAW = Math.PI / 2;
+const PANEL_REACH = 1.8;
+const BEAM_REACH = 1.15;
+const BEAM_STARTS = 0.1;
+const BEAM_SECONDS = 0.55;
+const UNFOLD_STARTS = 0.55;
+const UNFOLD_SECONDS = 0.6;
+const SWEEP_STARTS = 0.95;
+const SWEEP_SECONDS = 1.0;
+const CONTENT_STARTS = 1.0;
+const FLARE = 6;
 const FALLBACK_LENS = new Vector3(0, 0.056, 0.058);
 const SPAN = 1;
 const RISE = (SPAN * PANEL_HEIGHT) / PANEL_WIDTH;
@@ -119,7 +130,7 @@ const BEHIND_FADE = 0.28;
 const TAG_SPAN = 0.15;
 const TAG_LIFT = 0.19;
 const THUMB_SPAN = 0.41;
-const DEPTH = { shadow: -0.056, halo: -0.03, back: -0.012, content: 0.012, chips: 0.045, thumbnail: 0.08 };
+const DEPTH = { shadow: -0.056, halo: -0.03, back: -0.012, sheen: 0.006, content: 0.012, chips: 0.045, thumbnail: 0.08 };
 
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new Vector3(((x ?? 0) * SPAN) / 2, ((y ?? 0) * RISE) / 2, 0));
 const corner = new Vector3();
@@ -137,6 +148,7 @@ void main() {
 const BEAM_FRAGMENT = `
 uniform vec3 tint;
 uniform float strength;
+uniform float reach;
 uniform float clock;
 varying float vAlong;
 varying vec3 vWorld;
@@ -146,7 +158,9 @@ float grain(vec3 p) {
 void main() {
   float fall = mix(1.0, 0.16, smoothstep(0.0, 1.0, vAlong));
   float dust = 0.82 + 0.36 * grain(vWorld * 90.0 + vec3(0.0, clock * 6.0, clock * 3.0));
-  float alpha = strength * fall * dust;
+  float lit = 1.0 - smoothstep(reach - 0.12, reach, vAlong);
+  float edge = exp(-pow((vAlong - reach) / 0.07, 2.0)) * (1.0 - smoothstep(0.92, 1.05, reach));
+  float alpha = strength * (fall * dust * lit + edge * 1.8);
   gl_FragColor = vec4(mix(tint, vec3(1.0), 0.35), alpha);
 }`;
 
@@ -218,12 +232,16 @@ function beamOf(apex: Vector3, corners: Vector3[], uniforms: BeamUniforms): Mesh
   return beam;
 }
 
+function standOf(index: number, count: number): [number, number] {
+  const gap = Math.min(STAND_GAP, STAND_ROOM / Math.max(1, count - 1));
+  return [STAND_X, STAND_MIDDLE + (index - (count - 1) / 2) * gap];
+}
+
 function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
   const story = STORIES[index];
   const project = PROJECTS[index];
-  const stand = STANDS[index];
-  const slot = SLOTS[index];
-  if (!story || !project || !stand || !slot) return null;
+  const stand = standOf(index, STORIES.length);
+  if (!story || !project) return null;
   const root = model.clone(true);
   root.position.set(stand[0], DESK_TOP, stand[1]);
   root.rotation.y = FACING;
@@ -237,11 +255,11 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
     band.color.copy(accent);
     band.emissive.copy(accent);
   }
-  const centre = new Vector3(...slot.centre);
+  const centre = PANEL_CENTRE.clone();
   const stage = new Group();
   stage.position.copy(centre);
-  stage.rotation.y = slot.yaw;
-  stage.scale.setScalar(slot.reach);
+  stage.rotation.y = PANEL_YAW;
+  stage.scale.setScalar(PANEL_REACH);
   stage.visible = false;
   scene.add(stage);
 
@@ -265,6 +283,10 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
   const back = layerOf(textureOf(backCanvas), SPAN, RISE, 5, false, FrontSide);
   back.position.z = DEPTH.back;
   back.rotation.y = Math.PI;
+  const [sheenCanvas, sheenContext] = canvasOf(512, 288);
+  if (sheenContext) drawSheen(sheenContext);
+  const sheen = layerOf(textureOf(sheenCanvas), SPAN * 0.97, RISE * 0.95, 5, true, FrontSide);
+  sheen.position.z = DEPTH.sheen;
   const [thumbCanvas, thumbContext] = canvasOf(THUMB_WIDTH, THUMB_HEIGHT);
   if (thumbContext) drawThumbnail(thumbContext, project);
   const thumbnail = layerOf(textureOf(thumbCanvas), THUMB_SPAN, (THUMB_SPAN * THUMB_HEIGHT) / THUMB_WIDTH, 7, false, FrontSide);
@@ -281,10 +303,10 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
     const layer = layerOf(textureOf(chipCanvas), width * UNIT, CHIP_HEIGHT * UNIT, 6, false, FrontSide);
     const home = new Vector3(-SPAN / 2 + (cursor + width / 2) * UNIT, RISE / 2 - (CHIP_ROW + CHIP_HEIGHT / 2) * UNIT, DEPTH.chips);
     layer.position.copy(home);
-    chips.push({ layer, home, delay: 2.1 + order * 0.09 });
+    chips.push({ layer, home, delay: CONTENT_STARTS + 1.9 + order * 0.09 });
     cursor += width + 14;
   });
-  stage.add(shadow, halo, glass, content, back, thumbnail, ...chips.map((chip) => chip.layer));
+  stage.add(shadow, halo, glass, sheen, content, back, thumbnail, ...chips.map((chip) => chip.layer));
   stage.updateMatrixWorld(true);
 
   const [tagCanvas, tagContext] = canvasOf(TAG_WIDTH, TAG_HEIGHT);
@@ -297,10 +319,10 @@ function buildUnit(scene: Scene, model: Object3D, index: number): Unit | null {
 
   const apex = lensOf(root);
   const corners = CORNERS.map((corner) => stage.localToWorld(corner.clone()));
-  const beamUniforms: BeamUniforms = { tint: { value: accent }, strength: { value: 0 }, clock: { value: 0 } };
+  const beamUniforms: BeamUniforms = { tint: { value: accent }, strength: { value: 0 }, reach: { value: 0 }, clock: { value: 0 } };
   const beam = beamOf(apex, corners, beamUniforms);
   scene.add(beam);
-  return { root, story, lens, band, beam, beamUniforms, stage, shadow, halo, glass, content, back, contentTexture, contentContext, thumbnail, thumbnailHome, chips, tag, centre, yaw: slot.yaw, reach: slot.reach, apex, on: false, power: 0, seconds: 0, settled: false };
+  return { root, story, lens, band, beam, beamUniforms, stage, shadow, halo, glass, content, back, sheen, contentTexture, contentContext, thumbnail, thumbnailHome, chips, tag, centre, apex, on: false, power: 0, seconds: 0, settled: false };
 }
 
 async function fontsReady(): Promise<void> {
@@ -320,15 +342,12 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   const raycaster = new Raycaster();
   const pointer = new Vector2();
   const pressed = new Vector2();
-  let latest = -1;
   let clock = 0;
 
-  function turn(index: number, on: boolean): void {
-    const unit = units[index];
-    if (!unit) return;
-    unit.on = on;
-    if (on) latest = index;
-    else if (latest === index) latest = units.findIndex((other) => other.on);
+  function light(index: number): void {
+    units.forEach((unit, order) => {
+      unit.on = order === index;
+    });
   }
 
   function unitAt(event: PointerEvent): number {
@@ -341,8 +360,7 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   canvas.addEventListener('pointerup', (event) => {
     if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_SLOP) return;
     const hit = unitAt(event);
-    if (hit >= 0) turn(hit, !units[hit]?.on);
-    else units.forEach((_, index) => turn(index, false));
+    light(hit >= 0 && !units[hit]?.on ? hit : -1);
   });
   canvas.addEventListener('pointermove', (event) => {
     if (event.buttons !== 0) return;
@@ -350,9 +368,9 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   });
 
   return {
-    focus: () => units[latest]?.centre ?? null,
+    focus: () => units.find((unit) => unit.on)?.centre ?? null,
     show(id) {
-      units.forEach((unit, index) => turn(index, id === 'all' || unit.story.id === id));
+      light(units.findIndex((unit) => unit.story.id === id));
     },
     update(deltaSeconds, night) {
       clock += deltaSeconds;
@@ -363,7 +381,8 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
         else if (unit.power === 0) unit.seconds = 0;
         const glow = smoothstep(unit.power);
         const standby = STANDBY_GLOW * (0.7 + 0.3 * Math.sin(clock * 1.6 + index * 2.1));
-        if (unit.lens) unit.lens.emissiveIntensity = standby + (LENS_GLOW - standby) * glow;
+        const flare = on ? FLARE * Math.exp(-unit.seconds * 5) : 0;
+        if (unit.lens) unit.lens.emissiveIntensity = standby + (LENS_GLOW + flare - standby) * glow;
         if (unit.band) unit.band.emissiveIntensity = NIGHT_BAND * night + 0.6 * glow;
         unit.tag.material.opacity = 0.92 - 0.3 * glow;
         unit.tag.visible = !on;
@@ -378,9 +397,11 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
         }
         unit.beamUniforms.strength.value = (0.3 - 0.08 * night) * glow;
         unit.beamUniforms.clock.value = clock;
-        unit.stage.scale.setScalar(unit.reach * (0.94 + 0.06 * glow));
+        unit.beamUniforms.reach.value = on ? BEAM_REACH * smoothstep(Math.min(1, Math.max(0, (unit.seconds - BEAM_STARTS) / BEAM_SECONDS))) : BEAM_REACH;
+        const unfold = on ? smoothstep(Math.min(1, Math.max(0, (unit.seconds - UNFOLD_STARTS) / UNFOLD_SECONDS))) : 1;
+        const lit = glow * unfold;
+        unit.stage.scale.set(PANEL_REACH * (0.5 + 0.5 * unfold), PANEL_REACH * (0.015 + 0.985 * unfold), PANEL_REACH);
         unit.stage.position.y = unit.centre.y + 0.006 * Math.sin(clock * 1.1 + index);
-        unit.stage.rotation.y = unit.yaw;
         unit.stage.updateMatrixWorld(true);
         const positions = unit.beam.geometry.getAttribute('position');
         CORNERS.forEach((local, order) => {
@@ -389,15 +410,19 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
         });
         positions.needsUpdate = true;
         for (const layer of [unit.shadow, unit.halo, unit.glass, unit.content, unit.back]) layer.visible = true;
-        const facing = (Math.sin(unit.yaw) * (camera.position.x - unit.centre.x) + Math.cos(unit.yaw) * (camera.position.z - unit.centre.z)) / camera.position.distanceTo(unit.centre);
+        const facing = (Math.sin(PANEL_YAW) * (camera.position.x - unit.centre.x) + Math.cos(PANEL_YAW) * (camera.position.z - unit.centre.z)) / camera.position.distanceTo(unit.centre);
         const front = smoothstep(Math.min(1, Math.max(0, (facing + 0.15) / 0.4)));
-        unit.shadow.material.opacity = (0.5 - 0.3 * night) * glow * front;
+        unit.shadow.material.opacity = (0.5 - 0.3 * night) * lit * front;
         unit.halo.material.opacity = (0.1 + 0.2 * night) * glow * (BEHIND_FADE + (1 - BEHIND_FADE) * front);
-        unit.glass.material.opacity = glow * (BEHIND_FADE + (1 - BEHIND_FADE) * front);
-        unit.content.material.opacity = glow;
-        unit.back.material.opacity = glow * (1 - front);
+        unit.glass.material.opacity = (0.35 + 0.65 * unfold) * glow * (BEHIND_FADE + (1 - BEHIND_FADE) * front);
+        unit.content.material.opacity = lit;
+        unit.back.material.opacity = lit * (1 - front);
+        const sweep = on ? (unit.seconds - SWEEP_STARTS) / SWEEP_SECONDS : 2;
+        unit.sheen.visible = sweep > 0 && sweep < 1;
+        unit.sheen.material.opacity = 0.55 * glow * Math.sin(Math.PI * Math.min(1, Math.max(0, sweep)));
+        unit.sheen.material.map?.offset.set(1.1 - 2.2 * sweep, 0);
         const float = Math.sin(clock * 0.9 + index);
-        const opened = smoothstep(Math.min(1, Math.max(0, (unit.seconds - 0.6) / 1.1))) * glow;
+        const opened = smoothstep(Math.min(1, Math.max(0, (unit.seconds - CONTENT_STARTS - 0.5) / 1.1))) * glow;
         unit.thumbnail.visible = opened > 0.001;
         unit.thumbnail.material.opacity = opened;
         unit.thumbnail.position.set(unit.thumbnailHome.x + 0.05 * (1 - opened), unit.thumbnailHome.y + 0.006 * float, unit.thumbnailHome.z * (0.3 + 0.7 * opened));
@@ -408,9 +433,9 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
           chip.layer.position.set(chip.home.x, chip.home.y - 0.02 * (1 - popped), chip.home.z * popped);
         }
         if (unit.contentContext && !unit.settled) {
-          drawContent(unit.contentContext, unit.story, index, unit.seconds);
+          drawContent(unit.contentContext, unit.story, index, unit.seconds - CONTENT_STARTS);
           unit.contentTexture.needsUpdate = true;
-          unit.settled = unit.seconds > REVEAL_SECONDS;
+          unit.settled = unit.seconds > REVEAL_SECONDS + CONTENT_STARTS;
         }
       });
     },
