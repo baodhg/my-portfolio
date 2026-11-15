@@ -16,7 +16,7 @@ test('modelling kit builds closed, correctly sized parts with named materials', 
   assert.equal(runBlender(join(PIPELINE, 'test_kit.py')), 0);
 });
 
-test('studio scene has a bright day backdrop that falls off and a dark night', () => {
+test('studio scene has a bright day room, floor and walls, and a dark night', () => {
   assert.equal(runBlender(join(PIPELINE, 'test_scene.py')), 0);
 });
 
@@ -73,7 +73,7 @@ test('preview bake exports a scene with lightmap coordinates and a complete mani
     assert.equal(runBlender(join(PIPELINE, 'test_bake.py'), [out]), 0);
     const glb = readGlb(join(out, 'scene.glb'));
     const nodeNames = glb.json.nodes.map((node) => node.name);
-    for (const name of ['backdrop', 'desk', 'chair', 'pc_case', 'pc_case_rotor_0', 'curved_monitor', 'macbook', 'neon_sign', 'keyboard_graphite']) {
+    for (const name of ['backdrop', 'walls', 'wall_lines', 'desk', 'chair', 'pc_case', 'pc_case_rotor_0', 'curved_monitor', 'macbook', 'neon_sign', 'keyboard_graphite']) {
       assert.ok(nodeNames.includes(name), name);
     }
     assert.equal(glb.json.nodes.filter((node) => node.extras && typeof node.extras.key === 'string').length, 82);
@@ -90,15 +90,17 @@ test('preview bake exports a scene with lightmap coordinates and a complete mani
       const high = Math.max(...values);
       assert.ok(low >= 0 && low < 0.05 && high > 0.95 && high <= 1, `backdrop lightmap axis ${axis} spans ${low}..${high}`);
     }
-    const centred = lightmapUv.filter(([u, v]) => Math.hypot(u - 0.5, v - 0.5) < 0.1).length;
-    assert.ok(centred > lightmapUv.length * 0.05, 'backdrop lightmap has vertices packed around the desk');
+    const middle = (axis) => lightmapUv.map((pair) => pair[axis]).sort((a, b) => a - b)[Math.floor(lightmapUv.length / 2)];
+    const [midU, midV] = [middle(0), middle(1)];
+    const packed = lightmapUv.filter(([u, v]) => Math.hypot(u - midU, v - midV) < 0.1).length;
+    assert.ok(packed > lightmapUv.length * 0.05, 'backdrop lightmap has vertices packed around the desk');
     assert.ok(glb.json.accessors[backdrop.attributes.POSITION].count < 8000, 'backdrop vertices are not split per face');
     const manifest = JSON.parse(readFileSync(join(out, 'scene.json'), 'utf8'));
     assert.deepEqual(manifest.modes, ['day', 'night']);
     for (const atlas of manifest.atlases) {
       for (const mode of manifest.modes) assert.ok(existsSync(join(out, atlas.maps[mode])), atlas.maps[mode]);
     }
-    assert.deepEqual(manifest.atlases.map((atlas) => atlas.name), ['backdrop', 'furniture', 'room', 'devices', 'keyboard']);
+    assert.deepEqual(manifest.atlases.map((atlas) => atlas.name), ['backdrop', 'walls', 'furniture', 'room', 'devices', 'keyboard']);
     const baked = manifest.atlases.flatMap((atlas) => atlas.objects);
     for (const name of nodeNames) assert.ok(baked.includes(name), name);
   } finally {

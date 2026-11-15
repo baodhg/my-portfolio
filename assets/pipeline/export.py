@@ -22,7 +22,10 @@ PREVIEW_SAMPLES = 8
 
 
 def atlases_of(built):
-    atlases = [{'name': 'backdrop', 'objects': [built['backdrop']], 'size': 1024, 'unwrap': 'polar'}]
+    atlases = [
+        {'name': 'backdrop', 'objects': [built['backdrop']], 'size': 1024, 'unwrap': 'polar'},
+        {'name': 'walls', 'objects': [built['walls']], 'riders': [built['wall_lines']], 'size': 2048, 'unwrap': 'walls'},
+    ]
     for name, objects in built['groups'].items():
         atlases.append({'name': name, 'objects': objects, 'size': GROUP_SIZES[name], 'unwrap': 'tiles'})
     return atlases
@@ -52,6 +55,11 @@ def build_assets(out_dir, preview=False):
         if atlas['unwrap'] == 'polar':
             for ob in atlas['objects']:
                 bake.unwrap_polar(ob)
+        elif atlas['unwrap'] == 'walls':
+            for ob in atlas['objects']:
+                bake.unwrap_walls(ob, atlas['size'])
+            for ob in atlas['riders']:
+                bake.unwrap_walls(ob, atlas['size'], pinned=True)
         else:
             bake.unwrap_into_tiles(atlas['objects'], atlas['size'])
     bake.configure(scene, PREVIEW_SAMPLES if preview else SAMPLES)
@@ -70,7 +78,7 @@ def build_assets(out_dir, preview=False):
             means[key] = bake.image_mean(image)
             path = os.path.join(out_dir, key + '.exr')
             bake.denoise_to_exr(image, path)
-            if atlas['unwrap'] == 'polar' and dim:
+            if atlas['unwrap'] != 'tiles' and dim:
                 bake.load_pixels(image, path)
                 bake.calm_dim_light(image)
                 bake.denoise_to_exr(image, path, denoise=False)
@@ -84,7 +92,7 @@ def build_assets(out_dir, preview=False):
             atlas['maps'][mode] = key + '.exr'
             print('BAKED', key, round(means[key], 4))
         studio.clear_lights(lights)
-    meshes = [ob for atlas in atlases for ob in atlas['objects']]
+    meshes = [ob for atlas in atlases for ob in atlas['objects'] + atlas.get('riders', [])]
     for ob in meshes:
         for layer in ob.data.uv_layers:
             layer.active_render = layer.name == bake.BASE_UV
@@ -112,7 +120,7 @@ def build_assets(out_dir, preview=False):
         'preview': preview,
         'model': 'scene.glb',
         'modes': MODES,
-        'atlases': [{'name': atlas['name'], 'objects': [ob.name for ob in atlas['objects']], 'maps': atlas['maps']} for atlas in atlases],
+        'atlases': [{'name': atlas['name'], 'objects': [ob.name for ob in atlas['objects'] + atlas.get('riders', [])], 'maps': atlas['maps']} for atlas in atlases],
         'sources': [],
         'camera': {
             'position': three_position(camera.location),

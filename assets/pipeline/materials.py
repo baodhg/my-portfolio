@@ -70,6 +70,8 @@ LIBRARY = {
     'glass_museum': {'color': '#ffffff', 'roughness': 0.02, 'transmission': 1.0, 'ior': 1.5, 'surface': 'plain'},
     'picture_lamp': {'color': '#fff1dd', 'roughness': 0.3, 'emission': ('#ffe0b4', 60.0), 'surface': 'plain'},
     'lamp_warm': {'color': '#fff1dd', 'roughness': 0.3, 'emission': ('#ffd6a0', 20.0), 'surface': 'plain'},
+    'led_wall_cyan': {'color': '#d9f6ff', 'roughness': 0.3, 'emission': ('#35d6ff', 10.0), 'surface': 'plain'},
+    'led_wall_pink': {'color': '#ffd9e6', 'roughness': 0.3, 'emission': ('#ff2d78', 10.0), 'surface': 'plain'},
     'led_pink': {'color': '#ffd9e6', 'roughness': 0.3, 'emission': ('#ff2d78', 5.0), 'surface': 'plain'},
     'led_cyan': {'color': '#d9f6ff', 'roughness': 0.3, 'emission': ('#35d6ff', 5.0), 'surface': 'plain'},
     'keycap_white': {'color': '#ecebe6', 'roughness': 0.62, 'surface': 'satin'},

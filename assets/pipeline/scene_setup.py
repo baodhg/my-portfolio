@@ -52,9 +52,9 @@ LAYOUT = [
     ('furniture', decor.build_snake_plant, at((2.35, 0.3, 0.0), 1.3)),
     ('furniture', pc_case.build_pc_case, at((0.58, -1.32, TOP), -math.pi / 2)),
     ('room', window.build_window, at((studio.WINDOW_CENTRE[0], studio.WINDOW_CENTRE[1], studio.WINDOW_CENTRE[2] - window.OPENING_HEIGHT / 2))),
-    ('room', awards.build_certificate_wall, at((-0.74, 0.6, 1.62))),
+    ('room', awards.build_certificate_wall, at((-0.74, studio.WALL_Y - 0.0126, 1.62))),
     ('devices', phone.build_iphone, at((-0.7, -0.3, MAT), 0.15)),
-    ('furniture', neon.build_neon_sign, at((-0.05, 0.5, 1.52))),
+    ('furniture', neon.build_neon_sign, at((-0.05, studio.WALL_Y - 0.022, 1.52))),
     ('devices', displays.build_curved_monitor, at((-0.25, 0.12, TOP))),
     ('devices', displays.build_vertical_monitor, at((-1.05, -0.01, TOP), 0.3)),
     ('devices', laptop_stand.build_laptop_stand, STAND),
@@ -85,6 +85,7 @@ def build_scene(mode=None):
     scene.render.resolution_x, scene.render.resolution_y = RESOLUTION
     collection = scene.collection
     backdrop = studio.build_backdrop(collection)
+    walls, wall_lines = studio.build_walls(collection)
     groups = {}
     for group, builder, matrix in LAYOUT:
         groups.setdefault(group, []).extend(place(collection, builder, matrix))
@@ -97,7 +98,7 @@ def build_scene(mode=None):
     studio.aim_at(camera, CAMERA_TARGET)
     collection.objects.link(camera)
     scene.camera = camera
-    return {'scene': scene, 'backdrop': backdrop, 'groups': groups, 'lights': lights, 'camera': camera}
+    return {'scene': scene, 'backdrop': backdrop, 'walls': walls, 'wall_lines': wall_lines, 'groups': groups, 'lights': lights, 'camera': camera}
 
 
 def render_scene(mode, path, samples=256, scale=100):

@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scene_setup
 
 FLOOR_POINTS = [(0.14, 0.3), (0.94, 0.3)]
-CORNER_POINTS = [(0.03, 0.96), (0.97, 0.96)]
+WALL_POINTS = [(0.03, 0.96), (0.97, 0.96)]
 
 
 def luminance_at(image, u, v, half=4):
@@ -36,13 +36,14 @@ def render_and_measure(mode, points):
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def check_day_backdrop_is_bright_near_the_desk_and_falls_off():
-    values = render_and_measure('day', FLOOR_POINTS + CORNER_POINTS)
-    floor, corners = values[:2], values[2:]
-    print('FLOOR', [round(v, 3) for v in floor], 'CORNERS', [round(v, 3) for v in corners])
+def check_day_room_is_bright_on_the_floor_and_the_walls():
+    values = render_and_measure('day', FLOOR_POINTS + WALL_POINTS)
+    floor, walls = values[:2], values[2:]
+    print('FLOOR', [round(v, 3) for v in floor], 'WALLS', [round(v, 3) for v in walls])
     for value in floor:
         assert 0.80 <= value <= 0.89, value
-    assert max(corners) < min(floor) - 0.03, (corners, floor)
+    for value in walls:
+        assert 0.75 <= value <= 0.93, value
 
 
 def check_night_backdrop_is_dark():
@@ -51,6 +52,6 @@ def check_night_backdrop_is_dark():
     assert max(floor) < 0.4 and min(floor) < 0.2, floor
 
 
-for check in (check_day_backdrop_is_bright_near_the_desk_and_falls_off, check_night_backdrop_is_dark):
+for check in (check_day_room_is_bright_on_the_floor_and_the_walls, check_night_backdrop_is_dark):
     check()
     print('PASS', check.__name__)

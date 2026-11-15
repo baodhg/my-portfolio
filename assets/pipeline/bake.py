@@ -2,6 +2,7 @@ import math
 
 import bpy
 import numpy
+from mathutils import Vector
 
 import studio
 
@@ -14,8 +15,8 @@ ISLAND_ANGLE = 66
 SMOOTH_RADIUS = 4
 SMOOTH_REACH = 0.012
 SMOOTH_FACING = 0.8
-CALM_RADIUS = 14
-CALM_STRIDE = 2
+CALM_RADIUS_PER_1024 = 14
+CALM_STRIDE_PER_1024 = 2
 CALM_CONTRAST = 0.3
 CALM_FLOOR = 1e-4
 
@@ -94,14 +95,34 @@ def unwrap_polar(ob):
     layer = ensure_uv_layers(ob)
     mesh = ob.data
     reach = max(math.hypot(v.co.x, v.co.y) + v.co.z for v in mesh.vertices)
-    for loop in mesh.loops:
-        co = mesh.vertices[loop.vertex_index].co
+    spots = []
+    for vertex in mesh.vertices:
+        co = vertex.co
         radius = math.hypot(co.x, co.y)
-        spread = ((radius + co.z) / reach) ** POLAR_POWER * POLAR_FILL
-        if radius < 1e-9:
-            layer.data[loop.index].uv = (0.5, 0.5)
-        else:
-            layer.data[loop.index].uv = (0.5 + spread * co.x / radius, 0.5 + spread * co.y / radius)
+        spread = ((radius + co.z) / reach) ** POLAR_POWER
+        spots.append((0.0, 0.0) if radius < 1e-9 else (spread * co.x / radius, spread * co.y / radius))
+    lows = [min(spot[axis] for spot in spots) for axis in (0, 1)]
+    spans = [max(spot[axis] for spot in spots) - lows[axis] for axis in (0, 1)]
+    for loop in mesh.loops:
+        spot = spots[loop.vertex_index]
+        layer.data[loop.index].uv = tuple(0.5 - POLAR_FILL + 2 * POLAR_FILL * (spot[axis] - lows[axis]) / spans[axis] for axis in (0, 1))
+    mirror_into_base(ob)
+
+
+def unwrap_walls(ob, size, pinned=False):
+    layer = ensure_uv_layers(ob)
+    mesh = ob.data
+    runs = studio.wall_runs()
+    gap = tile_gap(size)
+    band = (1.0 - gap * (len(runs) + 1)) / len(runs)
+    for polygon in mesh.polygons:
+        row = max(range(len(runs)), key=lambda index: abs(polygon.normal.dot(runs[index][1].cross(Vector((0.0, 0.0, 1.0))))))
+        origin, along, length = runs[row]
+        for loop_index in polygon.loop_indices:
+            co = polygon.center if pinned else mesh.vertices[mesh.loops[loop_index].vertex_index].co
+            u = gap + (1.0 - 2 * gap) * (co - origin).dot(along) / length
+            v = gap + row * (band + gap) + band * co.z / studio.WALL_HEIGHT
+            layer.data[loop_index].uv = (u, v)
     mirror_into_base(ob)
 
 
@@ -203,9 +224,11 @@ def calm_dim_light(image):
     level = numpy.log(light.mean(axis=2) + CALM_FLOOR)
     total = numpy.zeros_like(light)
     weight = numpy.zeros(level.shape, dtype=numpy.float32)
-    for dy in range(-CALM_RADIUS, CALM_RADIUS + 1, CALM_STRIDE):
-        for dx in range(-CALM_RADIUS, CALM_RADIUS + 1, CALM_STRIDE):
-            if dy * dy + dx * dx > CALM_RADIUS * CALM_RADIUS:
+    radius = CALM_RADIUS_PER_1024 * image.size[0] // 1024
+    stride = CALM_STRIDE_PER_1024 * image.size[0] // 1024
+    for dy in range(-radius, radius + 1, stride):
+        for dx in range(-radius, radius + 1, stride):
+            if dy * dy + dx * dx > radius * radius:
                 continue
             near = numpy.roll(light, (dy, dx), axis=(0, 1))
             share = numpy.exp(-((numpy.roll(level, (dy, dx), axis=(0, 1)) - level) ** 2) / (2.0 * CALM_CONTRAST ** 2)).astype(numpy.float32)
