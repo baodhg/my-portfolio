@@ -34,6 +34,6 @@
     { "id": "microphone", "group": "peripherals", "title": "Microphone on a boom arm", "module": "peripherals", "builder": "build_microphone", "size": [0.385, 0.54, 0.682], "tolerance": 0.003, "glow": true },
     { "id": "chair", "group": "seating", "title": "Gaming chair", "module": "chair", "builder": "build_chair", "size": [0.706, 0.657, 1.36], "tolerance": 0.003 },
     { "id": "pc_case", "group": "computer", "title": "Glass PC case with LED fans", "module": "pc_case", "builder": "build_pc_case", "size": [0.2306, 0.45, 0.483], "tolerance": 0.002, "glow": true },
-    { "id": "neon_sign", "group": "lighting", "title": "Wall-mounted neon sign", "module": "neon", "builder": "build_neon_sign", "size": [0.8365, 0.0614, 0.4668], "tolerance": 0.003, "glow": true }
+    { "id": "neon_sign", "group": "lighting", "title": "Wall-mounted neon sign", "module": "neon", "builder": "build_neon_sign", "size": [0.8365, 0.0794, 0.4668], "tolerance": 0.003, "glow": true }
   ]
 }

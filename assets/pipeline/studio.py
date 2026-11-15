@@ -37,9 +37,11 @@ def behind_window(distance=0.3):
 
 
 STREET_LAMP_COLOR = (1.0, 0.58, 0.22)
+PICTURE_LAMP_GLOW = 60.0
 DAY = {
     'world_color': (0.80, 0.82, 0.86),
     'world_strength': 0.16,
+    'glow': {'picture_lamp': 0.0},
     'lights': [
         {'name': 'key', 'location': (-3.0, -2.2, 7.6), 'target': (0.0, 0.0, 0.5), 'size': 3.6, 'watts_per_m2': 28.0, 'color': (1.0, 0.985, 0.96)},
         {'name': 'sun', 'location': behind_window(), 'target': WINDOW_BEAM_TARGET, 'rect': WINDOW_SIZE, 'spread_degrees': 4.0, 'watts': 420.0, 'color': (1.0, 0.86, 0.66)},
@@ -50,6 +52,7 @@ DAY = {
 NIGHT = {
     'world_color': (0.10, 0.13, 0.22),
     'world_strength': 0.035,
+    'glow': {'picture_lamp': PICTURE_LAMP_GLOW},
     'lights': [
         {'name': 'moon', 'location': (3.5, 4.0, 8.0), 'target': (0.0, 0.0, 0.5), 'size': 6.0, 'watts_per_m2': 0.35, 'color': (0.62, 0.72, 1.0)},
         {'name': 'street', 'location': behind_window(), 'target': WINDOW_BEAM_TARGET, 'rect': WINDOW_SIZE, 'spread_degrees': 12.0, 'watts': 26.0, 'color': STREET_LAMP_COLOR},
@@ -188,6 +191,12 @@ def light_scene(scene, collection, mode):
     background = world.node_tree.nodes['Background']
     background.inputs['Color'].default_value = (*rig['world_color'], 1.0)
     background.inputs['Strength'].default_value = rig['world_strength']
+    for name, strength in rig['glow'].items():
+        material = bpy.data.materials.get(name)
+        if material is not None:
+            for node in material.node_tree.nodes:
+                if node.type == 'BSDF_PRINCIPLED':
+                    node.inputs['Emission Strength'].default_value = strength
     return [add_light(collection, spec) for spec in rig['lights']]
 
 

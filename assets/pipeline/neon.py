@@ -11,7 +11,7 @@ CROSSING_GAP = 30
 LIFT_BLUR = 8
 LIFT = 2.4 * TUBE
 SIGN_LOW = 0.0
-WALL_GAP = 0.022
+WALL_GAP = 0.04
 PANEL_MARGIN = 0.075
 PANEL_THICKNESS = 0.006
 BOWL = [(0.55, 0.9), (0.3, 1.0), (0.05, 0.75), (0.0, 0.4), (0.12, 0.08), (0.35, 0.03), (0.58, 0.35)]
@@ -77,7 +77,8 @@ def build_neon_sign(collection):
         if lift[index] < 0.05:
             point = path[index]
             sign.tube([(point.x, tube_y + TUBE * 0.6, point.z), (point.x, -PANEL_THICKNESS / 2, point.z)], 0.0025, 'glass_clear', sides=10)
-    sign.slab_y(0.0, panel_z, panel_w / 2, panel_h / 2, 0.03, [
+    panel = Part('neon_sign_panel')
+    panel.slab_y(0.0, panel_z, panel_w / 2, panel_h / 2, 0.03, [
         (-PANEL_THICKNESS / 2, 0.001, 'glass_clear'),
         (-PANEL_THICKNESS / 2 + 0.001, 0.0, 'glass_clear'),
         (PANEL_THICKNESS / 2 - 0.001, 0.0, 'glass_clear'),
@@ -88,4 +89,6 @@ def build_neon_sign(collection):
         for z in (SIGN_LOW + 0.03, SIGN_LOW + panel_h - 0.03):
             sign.tube([(x, -PANEL_THICKNESS / 2 - 0.005, z), (x, WALL_GAP, z)], 0.007, 'steel_brushed', sides=20)
             sign.tube([(x, -PANEL_THICKNESS / 2 - 0.008, z), (x, -PANEL_THICKNESS / 2 - 0.004, z)], 0.0095, 'steel_brushed', sides=24)
-    return [sign.finish(collection)]
+    sheet = panel.finish(collection)
+    sheet.visible_shadow = False
+    return [sign.finish(collection), sheet]

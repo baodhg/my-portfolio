@@ -64,7 +64,7 @@ LIBRARY = {
     'tumbler_lid': {'color': '#f3eef0', 'roughness': 0.3, 'surface': 'satin'},
     'coffee': {'color': '#1c100a', 'roughness': 0.04, 'surface': 'gloss'},
     'key_black': {'color': '#17181a', 'roughness': 0.44, 'surface': 'satin'},
-    'neon_pink': {'color': '#ff3d82', 'roughness': 0.2, 'emission': ('#ff2d78', 9.0), 'surface': 'plain'},
+    'neon_pink': {'color': '#5a1830', 'roughness': 0.2, 'emission': ('#ff2d78', 15.0), 'surface': 'plain'},
     'trim_pink': {'color': '#e0245f', 'roughness': 0.55, 'surface': 'leather'},
     'key_glow': {'color': '#2a1118', 'roughness': 0.5, 'emission': ('#ff2d78', 5.0), 'surface': 'plain'},
     'glass_museum': {'color': '#ffffff', 'roughness': 0.02, 'transmission': 1.0, 'ior': 1.5, 'surface': 'plain'},

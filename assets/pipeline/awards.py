@@ -26,6 +26,7 @@ LAMP_REACH = 0.07
 LAMP_RISE = 0.03
 LAMP_SPAN = 0.24
 LAMP_RADIUS = 0.009
+LAMP_SKIRT = 0.007
 PROFILE = [
     (0.0, DEPTH_BACK),
     (0.0, -0.003),
@@ -45,13 +46,14 @@ PROFILE = [
     (0.03, DEPTH_BACK),
     (0.0, DEPTH_BACK),
 ]
-PAPER = '#eae1c8'
-INK = '#22304f'
+PAPER = '#cfc5a6'
+INK = '#0c1020'
 GILT = '#b8923a'
 SEAL = '#a23a2e'
+HEADLINE = '#8c1d14'
 NAVY = '#2f4a7a'
-MAROON = '#7a2a22'
-WATERMARK = '#e3d9bd'
+MAROON = '#5e1a14'
+WATERMARK = '#c6bb9a'
 LOTUS = '#d9788f'
 SHEET_PIXELS = (1980, 1400)
 GLYPH_WIDTH = {'upper': 0.7, 'lower': 0.5, 'space': 0.28, 'other': 0.5}
@@ -119,7 +121,7 @@ def certificate(name='print_certificate'):
             board.rect(x, y, 50, 50, SEAL, radius=10)
             board.rect(x + 13, y + 13, 24, 24, PAPER, radius=12)
     for ring, tone in enumerate((WATERMARK, PAPER, WATERMARK, PAPER, WATERMARK, PAPER)):
-        disc(board, width / 2, 760, 330 - ring * 52, tone)
+        disc(board, width / 2, 800, 330 - ring * 52, tone)
     rosette(board, width / 2, 206, 58)
     disc(board, width / 2, 206, 16, GILT)
     centred(board, 286, 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', 40, MAROON, 'viet_bold')
@@ -127,13 +129,13 @@ def certificate(name='print_certificate'):
     board.rect(width / 2 - 190, 386, 380, 3, MAROON)
     centred(board, 418, 'CHỦ TỊCH ỦY BAN NHÂN DÂN PHƯỜNG TĂNG NHƠN PHÚ', 50, MAROON, 'viet_bold')
     centred(board, 484, 'Tặng', 50, MAROON, 'viet_italic')
-    centred(board, 548, 'GIẤY KHEN', 118, SEAL, 'viet_bold')
-    centred(board, 706, 'Em Đỗ Hoàng Gia Bảo', 68, INK, 'viet_bold')
-    centred(board, 808, 'Sinh viên Trường Đại học FPT', 46, INK, 'viet_italic')
-    centred(board, 878, 'Đã tích cực hỗ trợ xây dựng Ứng dụng SOS Khu phố Tăng Nhơn Phú', 44, INK, 'viet_italic')
-    board.text(1010, 962, 'Tăng Nhơn Phú, ngày 06 tháng 01 năm 2026', 36, INK, 'viet_italic')
-    board.text(1250, 1014, 'KT. CHỦ TỊCH', 38, MAROON, 'viet_bold')
-    board.text(1236, 1060, 'PHÓ CHỦ TỊCH', 38, MAROON, 'viet_bold')
+    centred(board, 530, 'GIẤY KHEN', 230, HEADLINE, 'viet_bold')
+    centred(board, 790, 'Em Đỗ Hoàng Gia Bảo', 110, INK, 'viet_bold')
+    centred(board, 925, 'Sinh viên Trường Đại học FPT', 46, INK, 'viet_italic')
+    centred(board, 985, 'Đã tích cực hỗ trợ xây dựng Ứng dụng SOS Khu phố Tăng Nhơn Phú', 44, INK, 'viet_italic')
+    board.text(1010, 1050, 'Tăng Nhơn Phú, ngày 06 tháng 01 năm 2026', 36, INK, 'viet_italic')
+    board.text(1250, 1096, 'KT. CHỦ TỊCH', 38, MAROON, 'viet_bold')
+    board.text(1236, 1138, 'PHÓ CHỦ TỊCH', 38, MAROON, 'viet_bold')
     board.text(150, 1172, 'Quyết định: 06/QĐ-UBND ngày 06/01/2026', 28, INK, 'viet_italic')
     for petal, shift in enumerate((-34, -17, 0, 17, 34)):
         board.rect(width / 2 + shift - 13, 1206 - (22 if petal == 2 else 10 if petal in (1, 3) else 0), 26, 52, LOTUS, radius=13)
@@ -174,6 +176,7 @@ def add_picture_light(frame, top):
         (0.0005, LAMP_SPAN / 2, GOLD),
     ], segments=24)
     frame.rounded_box((0.0, head.y + 0.003, head.z - LAMP_RADIUS - 0.0004), (LAMP_SPAN - 0.02, 0.008, 0.0016), 'picture_lamp', radius=0.0005, segments=1)
+    frame.rounded_box((0.0, head.y + 0.0085, head.z - LAMP_RADIUS - LAMP_SKIRT / 2 + 0.002), (LAMP_SPAN, 0.001, LAMP_SKIRT + 0.004), GOLD, radius=0.0003, segments=1)
 
 
 def build_frame(collection, name, mounted):
