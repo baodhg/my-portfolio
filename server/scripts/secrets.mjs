@@ -1,22 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const SERVER = join(dirname(fileURLToPath(import.meta.url)), '..');
-const API = 'https://api.baodhg.id.vn';
-const MANAGEMENT = 'https://api.supabase.com/v1';
-
-export function parseEnvFile(text) {
-  const values = {};
-  for (const line of text.split(/\r?\n/)) {
-    const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-    if (!match) continue;
-    values[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2');
-  }
-  return values;
-}
+import { API, SERVER, isMain, loadEnv, management, sql, supabaseKeyHeaders } from './ops.mjs';
 
 function step(name, outcome) {
   console.log(`${outcome === true ? 'ok  ' : outcome === false ? 'FAIL' : 'skip'}  ${name}`);
@@ -36,26 +20,8 @@ function putWorkerSecret(name, value) {
   });
 }
 
-async function management(token, path, init = {}) {
-  const response = await fetch(`${MANAGEMENT}${path}`, {
-    ...init,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...init.headers },
-  });
-  const text = await response.text();
-  return { ok: response.ok, status: response.status, body: text ? JSON.parse(text) : null };
-}
-
-function sql(token, ref, query) {
-  return management(token, `/projects/${ref}/database/query`, { method: 'POST', body: JSON.stringify({ query }) });
-}
-
 async function main() {
-  const file = join(SERVER, '.env');
-  if (!existsSync(file)) {
-    console.error('server/.env is missing');
-    process.exit(1);
-  }
-  const env = parseEnvFile(readFileSync(file, 'utf8'));
+  const env = loadEnv();
   const ref = env.SUPABASE_PROJECT_REF;
   const supabaseUrl = `https://${ref}.supabase.co`;
   let failed = false;
@@ -65,8 +31,7 @@ async function main() {
     step('SUPABASE_SECRET_KEY looks like a Supabase secret key (sb_secret_...)', false);
     process.exit(1);
   }
-  const headers = { apikey: key, ...(key.startsWith('eyJ') ? { authorization: `Bearer ${key}` } : {}) };
-  const probe = await fetch(`${supabaseUrl}/rest/v1/visits?select=id&limit=1`, { headers });
+  const probe = await fetch(`${supabaseUrl}/rest/v1/visits?select=id&limit=1`, { headers: supabaseKeyHeaders(key) });
   step(`Supabase accepts the secret key (HTTP ${probe.status})`, probe.ok);
   if (!probe.ok) process.exit(1);
 
@@ -132,7 +97,7 @@ async function main() {
   if (failed) process.exit(1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMain(import.meta.url)) {
   main().catch((error) => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

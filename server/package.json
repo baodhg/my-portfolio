@@ -11,7 +11,8 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test/node",
     "test": "vitest run",
-    "secrets": "node scripts/secrets.mjs"
+    "secrets": "node scripts/secrets.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "hono": "4.13.16"
