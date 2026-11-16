@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { apiEndpoint, createTelemetry, outboundLink, type TelemetryEnvironment } from './telemetry.ts';
+import { apiEndpoint, createTelemetry, epochNow, guarded, outboundLink, randomUuid, type TelemetryEnvironment } from './telemetry.ts';
 
 type Sent = { url: string; batch: { visit: Record<string, string>; events: { name: string; at: number; props?: Record<string, unknown> }[] } };
 
@@ -157,4 +157,35 @@ test('production sends to the API, local builds stay quiet unless told otherwise
   assert.equal(apiEndpoint({ configured: undefined, production: true, hostname: 'localhost' }), null);
   assert.equal(apiEndpoint({ configured: undefined, production: false, hostname: 'localhost' }), null);
   assert.equal(apiEndpoint({ configured: 'http://localhost:8787/', production: false, hostname: 'localhost' }), 'http://localhost:8787');
+});
+
+test('event times are wall-clock milliseconds the server can accept', () => {
+  assert.ok(Math.abs(epochNow() - Date.now()) < 1000);
+});
+
+test('ids are valid v4 UUIDs even where crypto.randomUUID is missing', () => {
+  const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const fallback = randomUuid({ getRandomValues: (bytes) => globalThis.crypto.getRandomValues(bytes) });
+  assert.match(fallback, pattern);
+  assert.notEqual(fallback, randomUuid({ getRandomValues: (bytes) => globalThis.crypto.getRandomValues(bytes) }));
+  assert.match(randomUuid(globalThis.crypto), pattern);
+});
+
+test('a very long landing URL is cut so the visit is not refused', () => {
+  const { telemetry, sent } = harness({ pageUrl: `https://baodhg.id.vn/?utm_source=ads&click=${'x'.repeat(5000)}` });
+  telemetry.flush();
+  assert.equal(sent[0]?.batch.visit.url?.length, 2048);
+});
+
+test('a telemetry that fails to start leaves the page running with tracking off', () => {
+  const quiet = guarded(() => {
+    throw new TypeError('crypto.randomUUID is not a function');
+  });
+  assert.equal(quiet.enabled, false);
+  assert.doesNotThrow(() => {
+    quiet.track('enter_room');
+    quiet.flush();
+    quiet.visible(false);
+    quiet.leave();
+  });
 });

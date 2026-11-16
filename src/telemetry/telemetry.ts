@@ -5,6 +5,7 @@ const OPT_OUT_KEY = 'baodhg.notrack';
 const MAX_BATCH = 50;
 const FLUSH_EVERY_MS = 10_000;
 const LABEL_LIMIT = 80;
+const URL_LIMIT = 2048;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -60,6 +61,29 @@ export function outboundLink(href: string, pageHost: string): string | null {
   return bareHost(url.host) === bareHost(pageHost) ? null : url.href;
 }
 
+export function epochNow(): number {
+  return performance.timeOrigin + performance.now();
+}
+
+export function randomUuid(source: Pick<Crypto, 'getRandomValues'> & { randomUUID?: () => string }): string {
+  if (typeof source.randomUUID === 'function') return source.randomUUID();
+  const bytes = source.getRandomValues(new Uint8Array(16));
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+const DISABLED: Telemetry = { enabled: false, track() {}, flush() {}, visible() {}, leave() {} };
+
+export function guarded(start: () => Telemetry): Telemetry {
+  try {
+    return start();
+  } catch {
+    return DISABLED;
+  }
+}
+
 function safely<T>(work: () => T, fallback: T): T {
   try {
     return work();
@@ -90,8 +114,8 @@ export function createTelemetry(environment: TelemetryEnvironment): Telemetry {
   const visit = {
     id: environment.randomId(),
     visitorId: enabled ? visitorIdOf(environment) : '',
-    url: environment.pageUrl,
-    referrer: environment.referrer,
+    url: environment.pageUrl.slice(0, URL_LIMIT),
+    referrer: environment.referrer.slice(0, URL_LIMIT),
     language: environment.language,
     screen: environment.screen,
   };
@@ -145,7 +169,7 @@ export function createTelemetry(environment: TelemetryEnvironment): Telemetry {
 
 function beacon(url: string, body: string): void {
   const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' });
-  if (navigator.sendBeacon?.(url, blob)) return;
+  if (safely(() => navigator.sendBeacon?.(url, blob) === true, false)) return;
   void fetch(url, { method: 'POST', body, keepalive: true, headers: { 'content-type': 'text/plain;charset=UTF-8' } }).catch(() => undefined);
 }
 
@@ -154,6 +178,10 @@ function browserStorage(): KeyValueStore | null {
 }
 
 export function startTelemetry(endpoint: string | null, extra: () => EventProps = () => ({})): Telemetry {
+  return guarded(() => listen(endpoint, extra));
+}
+
+function listen(endpoint: string | null, extra: () => EventProps): Telemetry {
   const telemetry = createTelemetry({
     endpoint,
     pageUrl: window.location.href,
@@ -162,8 +190,8 @@ export function startTelemetry(endpoint: string | null, extra: () => EventProps 
     screen: `${window.screen.width}x${window.screen.height}`,
     storage: browserStorage(),
     send: beacon,
-    now: () => performance.now(),
-    randomId: () => crypto.randomUUID(),
+    now: epochNow,
+    randomId: () => randomUuid(crypto),
   });
   if (!telemetry.enabled) return telemetry;
   telemetry.visible(document.visibilityState === 'visible');
