@@ -39,6 +39,7 @@ export interface AnalyticsStore {
   listVisits(page: VisitPage): Promise<StoredVisit[]>;
   visitEvents(visitId: string): Promise<EventRow[]>;
   stats(from: string, to: string): Promise<Stats>;
+  ping(): Promise<void>;
 }
 
 export interface MemoryStore extends AnalyticsStore {
@@ -76,6 +77,7 @@ export function memoryStore(fixtures: { summary?: Summary; stats?: Stats } = {})
     async stats() {
       return fixtures.stats ?? EMPTY_STATS;
     },
+    async ping() {},
   };
 }
 
@@ -127,6 +129,9 @@ export function supabaseStore(config: SupabaseConfig, fetcher: typeof fetch = de
     },
     async stats(from, to) {
       return (await call('rpc/analytics_stats', { body: { range_from: from, range_to: to } })).json<Stats>();
+    },
+    async ping() {
+      await (await call('visits?select=id&limit=1')).arrayBuffer();
     },
   };
 }
