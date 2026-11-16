@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-const migration = readFileSync(new URL('../../supabase/migrations/0001_analytics.sql', import.meta.url), 'utf8');
+const migrations = ['0001_analytics.sql', '0002_profile_views.sql'].map((file) => readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8'));
 
 const ALICE = '00000000-0000-4000-8000-00000000000a';
 const BOT = '00000000-0000-4000-8000-00000000000b';
@@ -24,7 +24,7 @@ async function event(visitId: string, name: string, props: Record<string, unknow
 
 beforeEach(async () => {
   db = new PGlite();
-  await db.exec(migration);
+  for (const migration of migrations) await db.exec(migration);
   await visit('10000000-0000-4000-8000-000000000001', ALICE, { utm_source: 'zalo', zarsrc: '30', country: 'VN', ip: '113.161.1.2' });
   await visit('10000000-0000-4000-8000-000000000002', ALICE, { referrer_host: 'github.com', country: 'VN' });
   await visit('10000000-0000-4000-8000-000000000003', BOT, { is_bot: true, country: 'US' });
@@ -99,5 +99,17 @@ describe('analytics schema', () => {
       { relname: 'events', relrowsecurity: true },
       { relname: 'visits', relrowsecurity: true },
     ]);
+  });
+
+  it('counts GitHub profile views next to portfolio visits for the profile card', async () => {
+    await visit('10000000-0000-4000-8000-000000000009', ALICE, { utm_source: 'github', country: 'VN' });
+    await db.query("insert into public.profile_views (page, at) values ('github', now()), ('github', now() - interval '3 days'), ('other', now())");
+    const { rows } = await db.query<{ card: Record<string, number> }>('select public.profile_card() as card');
+    expect(rows[0]?.card).toEqual({ profileViews: 2, profileViewsToday: 1, portfolioViews: 3, visitors: 1, fromGithub: 2, countries: 1 });
+  });
+
+  it('keeps profile views out of reach of anonymous clients', async () => {
+    const { rows } = await db.query<{ relrowsecurity: boolean }>("select relrowsecurity from pg_class where relname = 'profile_views'");
+    expect(rows[0]?.relrowsecurity).toBe(true);
   });
 });

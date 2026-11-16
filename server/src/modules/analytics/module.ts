@@ -4,6 +4,7 @@ import type { Env } from '../../env.ts';
 import type { Api, ApiModule } from '../registry.ts';
 import { mountAdmin } from './admin.ts';
 import { mountCollect } from './collect.ts';
+import { mountProfileCard } from './profileCard.ts';
 import type { AnalyticsStore } from './store.ts';
 import { mountSummary } from './summary.ts';
 
@@ -21,6 +22,7 @@ export function analyticsModule(storeFor: StoreFor, options: AnalyticsOptions = 
       const routes: Api = new Hono();
       mountCollect(routes, storeFor);
       mountSummary(routes, storeFor, options.cache === undefined ? caches.default : options.cache);
+      mountProfileCard(routes, storeFor);
       mountAdmin(routes, storeFor, options.adminKeys);
       return routes;
     },

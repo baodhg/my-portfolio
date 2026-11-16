@@ -27,6 +27,21 @@ export interface Stats {
   events: { name: string; count: number }[];
 }
 
+export interface ProfileCard {
+  profileViews: number;
+  profileViewsToday: number;
+  portfolioViews: number;
+  visitors: number;
+  fromGithub: number;
+  countries: number;
+}
+
+export interface ProfileViewRow {
+  page: string;
+  user_agent: string | null;
+  colo: string | null;
+}
+
 export interface VisitPage {
   before?: string | undefined;
   limit: number;
@@ -40,22 +55,28 @@ export interface AnalyticsStore {
   visitEvents(visitId: string): Promise<EventRow[]>;
   stats(from: string, to: string): Promise<Stats>;
   ping(): Promise<void>;
+  recordProfileView(row: ProfileViewRow): Promise<void>;
+  profileCard(): Promise<ProfileCard>;
 }
 
 export interface MemoryStore extends AnalyticsStore {
   visits: StoredVisit[];
   events: EventRow[];
+  profileViews: ProfileViewRow[];
 }
 
 export const EMPTY_SUMMARY: Summary = { views: 0, visitors: 0, since: null, countries: [] };
 export const EMPTY_STATS: Stats = { days: [], sources: [], links: [], countries: [], projects: [], events: [] };
+export const EMPTY_PROFILE_CARD: ProfileCard = { profileViews: 0, profileViewsToday: 0, portfolioViews: 0, visitors: 0, fromGithub: 0, countries: 0 };
 
-export function memoryStore(fixtures: { summary?: Summary; stats?: Stats } = {}): MemoryStore {
+export function memoryStore(fixtures: { summary?: Summary; stats?: Stats; profileCard?: ProfileCard | undefined } = {}): MemoryStore {
   const visits: StoredVisit[] = [];
   const events: EventRow[] = [];
+  const profileViews: ProfileViewRow[] = [];
   return {
     visits,
     events,
+    profileViews,
     async saveVisit(row) {
       if (!visits.some((existing) => existing.id === row.id)) visits.push({ ...row, started_at: new Date().toISOString() });
     },
@@ -78,6 +99,12 @@ export function memoryStore(fixtures: { summary?: Summary; stats?: Stats } = {})
       return fixtures.stats ?? EMPTY_STATS;
     },
     async ping() {},
+    async recordProfileView(row) {
+      profileViews.push(row);
+    },
+    async profileCard() {
+      return fixtures.profileCard ?? EMPTY_PROFILE_CARD;
+    },
   };
 }
 
@@ -132,6 +159,12 @@ export function supabaseStore(config: SupabaseConfig, fetcher: typeof fetch = de
     },
     async ping() {
       await (await call('visits?select=id&limit=1')).arrayBuffer();
+    },
+    async recordProfileView(row) {
+      await call('profile_views', { body: row, prefer: 'return=minimal' });
+    },
+    async profileCard() {
+      return (await call('rpc/profile_card', { body: {} })).json<ProfileCard>();
     },
   };
 }
