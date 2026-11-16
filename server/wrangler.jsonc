@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "baodhg-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-15",
+  "routes": [{ "pattern": "api.baodhg.id.vn", "custom_domain": true }],
+  "triggers": { "crons": ["0 3 * * *"] },
+  "observability": { "enabled": true },
+  "vars": {
+    "ALLOWED_ORIGINS": "https://baodhg.id.vn"
+  }
+}

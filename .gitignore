@@ -12,3 +12,5 @@ public/library/
 
 .vercel
 .env*
+.wrangler/
+.dev.vars*
