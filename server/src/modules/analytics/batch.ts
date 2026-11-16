@@ -9,7 +9,7 @@ export const MAX_EVENTS = 50;
 const MAX_PROPS = 16;
 const MAX_PROP_TEXT = 512;
 const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export interface EventInput {
   name: EventName;
@@ -39,7 +39,7 @@ function readVisitPayload(value: unknown): VisitPayload | null {
   const id = boundedText(value.id, 36);
   const visitorId = boundedText(value.visitorId, 36);
   const url = boundedText(value.url, 2048);
-  if (!id || !visitorId || !url || !UUID.test(id) || !UUID.test(visitorId)) return null;
+  if (!id || !visitorId || !url || !UUID_PATTERN.test(id) || !UUID_PATTERN.test(visitorId)) return null;
   return {
     id,
     visitorId,

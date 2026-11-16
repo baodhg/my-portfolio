@@ -9,6 +9,8 @@ export interface EventRow {
   props: EventProps;
 }
 
+export type StoredVisit = VisitRow & { started_at: string };
+
 export interface Summary {
   views: number;
   visitors: number;
@@ -16,33 +18,63 @@ export interface Summary {
   countries: { country: string; views: number }[];
 }
 
+export interface Stats {
+  days: { day: string; views: number; visitors: number }[];
+  sources: { source: string; views: number }[];
+  links: { href: string; clicks: number }[];
+  countries: { country: string; views: number }[];
+  projects: { project: string; opens: number }[];
+  events: { name: string; count: number }[];
+}
+
+export interface VisitPage {
+  before?: string | undefined;
+  limit: number;
+}
+
 export interface AnalyticsStore {
   saveVisit(row: VisitRow): Promise<void>;
   saveEvents(rows: readonly EventRow[]): Promise<void>;
   summary(): Promise<Summary>;
+  listVisits(page: VisitPage): Promise<StoredVisit[]>;
+  visitEvents(visitId: string): Promise<EventRow[]>;
+  stats(from: string, to: string): Promise<Stats>;
 }
 
 export interface MemoryStore extends AnalyticsStore {
-  visits: VisitRow[];
+  visits: StoredVisit[];
   events: EventRow[];
 }
 
 export const EMPTY_SUMMARY: Summary = { views: 0, visitors: 0, since: null, countries: [] };
+export const EMPTY_STATS: Stats = { days: [], sources: [], links: [], countries: [], projects: [], events: [] };
 
-export function memoryStore(fixtures: { summary?: Summary } = {}): MemoryStore {
-  const visits: VisitRow[] = [];
+export function memoryStore(fixtures: { summary?: Summary; stats?: Stats } = {}): MemoryStore {
+  const visits: StoredVisit[] = [];
   const events: EventRow[] = [];
   return {
     visits,
     events,
     async saveVisit(row) {
-      if (!visits.some((existing) => existing.id === row.id)) visits.push(row);
+      if (!visits.some((existing) => existing.id === row.id)) visits.push({ ...row, started_at: new Date().toISOString() });
     },
     async saveEvents(rows) {
       events.push(...rows);
     },
     async summary() {
       return fixtures.summary ?? EMPTY_SUMMARY;
+    },
+    async listVisits({ before, limit }) {
+      return visits
+        .filter((visit) => before === undefined || visit.started_at < before)
+        .sort((a, b) => b.started_at.localeCompare(a.started_at))
+        .slice(0, limit);
+    },
+    async visitEvents(visitId) {
+      return events.filter((event) => event.visit_id === visitId).sort((a, b) => a.at.localeCompare(b.at));
+    },
+    async stats() {
+      return fixtures.stats ?? EMPTY_STATS;
     },
   };
 }
@@ -63,26 +95,38 @@ export function supabaseHeaders(key: string, extra: Record<string, string> = {})
 export function supabaseStore(config: SupabaseConfig, fetcher: typeof fetch = defaultFetch): AnalyticsStore {
   const base = `${config.url.replace(/\/+$/, '')}/rest/v1`;
 
-  async function send(path: string, body: unknown, prefer?: string): Promise<Response> {
+  async function call(path: string, init: { body?: unknown; prefer?: string } = {}): Promise<Response> {
     const response = await fetcher(`${base}/${path}`, {
-      method: 'POST',
-      headers: supabaseHeaders(config.key, prefer ? { prefer } : {}),
-      body: JSON.stringify(body),
+      method: init.body === undefined ? 'GET' : 'POST',
+      headers: supabaseHeaders(config.key, init.prefer ? { prefer: init.prefer } : {}),
+      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
     });
-    if (!response.ok) throw new Error(`Supabase refused ${path}: ${response.status} ${await response.text()}`);
+    if (!response.ok) throw new Error(`Supabase refused ${path.split('?')[0]}: ${response.status} ${await response.text()}`);
     return response;
   }
 
   return {
     async saveVisit(row) {
-      await send('visits?on_conflict=id', row, 'resolution=ignore-duplicates,return=minimal');
+      await call('visits?on_conflict=id', { body: row, prefer: 'resolution=ignore-duplicates,return=minimal' });
     },
     async saveEvents(rows) {
       if (rows.length === 0) return;
-      await send('events', rows, 'return=minimal');
+      await call('events', { body: rows, prefer: 'return=minimal' });
     },
     async summary() {
-      return (await send('rpc/analytics_summary', {})).json<Summary>();
+      return (await call('rpc/analytics_summary', { body: {} })).json<Summary>();
+    },
+    async listVisits({ before, limit }) {
+      const query = new URLSearchParams({ select: '*', order: 'started_at.desc', limit: String(limit) });
+      if (before !== undefined) query.set('started_at', `lt.${before}`);
+      return (await call(`visits?${query.toString().replace(/%2C/g, ',').replace(/%2A/g, '*')}`)).json<StoredVisit[]>();
+    },
+    async visitEvents(visitId) {
+      const query = new URLSearchParams({ select: 'visit_id,name,at,props', visit_id: `eq.${visitId}`, order: 'at.asc' });
+      return (await call(`events?${query.toString().replace(/%2C/g, ',')}`)).json<EventRow[]>();
+    },
+    async stats(from, to) {
+      return (await call('rpc/analytics_stats', { body: { range_from: from, range_to: to } })).json<Stats>();
     },
   };
 }

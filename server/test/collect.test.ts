@@ -4,7 +4,7 @@ import type { Env } from '../src/env.ts';
 import { analyticsModule } from '../src/modules/analytics/module.ts';
 import { memoryStore } from '../src/modules/analytics/store.ts';
 
-const ENV: Env = { ALLOWED_ORIGINS: 'https://baodhg.id.vn', SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SECRET_KEY: 'test' };
+const ENV: Env = { ALLOWED_ORIGINS: 'https://baodhg.id.vn', SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SECRET_KEY: 'test', ADMIN_USER_IDS: '' };
 const SITE = 'https://baodhg.id.vn';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Version/18.1 Mobile Safari/604.1';
 
