@@ -10,6 +10,12 @@ const PHASE_ROWS: readonly { phase: LaterPhase; label: string }[] = [
 ];
 const STATS_EVERY_MS = 250;
 const SCROLL_MARGIN = 36;
+const ROW_STAGGER_MS = 40;
+const STAGGERED_ROWS = 14;
+const PARALLAX_PX = 12;
+const PARALLAX_EASE = 0.08;
+const GLOW_REACH_PX = 120;
+const LEAVE_MS = 900;
 
 type RowState = 'queued' | 'active' | 'done' | 'failed';
 
@@ -25,8 +31,10 @@ export interface LoaderView {
   track(progress: Progress, downloads: readonly Download[], build: string): void;
   fail(reason: string, id?: string): void;
   finished(): Promise<void>;
-  dismiss(): void;
+  awaitEnter(): Promise<void>;
+  leave(): void;
   chosenMode(): Mode;
+  onModeChange(listener: (mode: Mode) => void): void;
 }
 
 function part<T extends HTMLElement>(root: HTMLElement, name: string): T {
@@ -114,6 +122,58 @@ function gpuName(): string {
   }
 }
 
+interface PointerLight {
+  rest(): void;
+  stop(): void;
+}
+
+function mountPointerLight(root: HTMLElement, glass: HTMLElement): PointerLight {
+  const inactive = { rest() {}, stop() {} };
+  if (!window.matchMedia('(pointer: fine)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return inactive;
+  let targetX = 0;
+  let targetY = 0;
+  let x = 0;
+  let y = 0;
+  let frame = 0;
+  const easeParallax = () => {
+    x += (targetX - x) * PARALLAX_EASE;
+    y += (targetY - y) * PARALLAX_EASE;
+    root.style.setProperty('--shift-x', `${(-x * PARALLAX_PX).toFixed(2)}px`);
+    root.style.setProperty('--shift-y', `${(-y * PARALLAX_PX).toFixed(2)}px`);
+    frame = Math.abs(targetX - x) + Math.abs(targetY - y) > 0.002 ? requestAnimationFrame(easeParallax) : 0;
+  };
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(easeParallax);
+  };
+  const move = (event: PointerEvent) => {
+    const rect = glass.getBoundingClientRect();
+    glass.style.setProperty('--px', `${(event.clientX - rect.left).toFixed(0)}px`);
+    glass.style.setProperty('--py', `${(event.clientY - rect.top).toFixed(0)}px`);
+    const outside = Math.max(rect.left - event.clientX, event.clientX - rect.right, rect.top - event.clientY, event.clientY - rect.bottom, 0);
+    glass.style.setProperty('--glow', (1 - Math.min(1, outside / GLOW_REACH_PX)).toFixed(3));
+    targetX = (event.clientX / window.innerWidth) * 2 - 1;
+    targetY = (event.clientY / window.innerHeight) * 2 - 1;
+    schedule();
+  };
+  const leave = () => {
+    glass.style.setProperty('--glow', '0');
+    targetX = 0;
+    targetY = 0;
+    schedule();
+  };
+  root.addEventListener('pointermove', move);
+  root.addEventListener('pointerleave', leave);
+  return {
+    rest: leave,
+    stop() {
+      root.removeEventListener('pointermove', move);
+      root.removeEventListener('pointerleave', leave);
+      cancelAnimationFrame(frame);
+      frame = 0;
+    },
+  };
+}
+
 function statSpans(values: readonly (readonly [string, string])[]): HTMLElement[] {
   return values.map(([value, unit]) => {
     const span = document.createElement('span');
@@ -134,6 +194,9 @@ export function mountLoader(root: HTMLElement): LoaderView {
   const error = part<HTMLElement>(root, 'error');
   const reason = part<HTMLElement>(root, 'reason');
   const retry = part<HTMLButtonElement>(root, 'retry');
+  const enter = part<HTMLButtonElement>(root, 'enter');
+  const glass = root.querySelector<HTMLElement>('.glass') ?? root;
+  const light = mountPointerLight(root, glass);
   const gpu = gpuName();
   const page = document.documentElement;
   let rows: Row[] = [];
@@ -148,6 +211,7 @@ export function mountLoader(root: HTMLElement): LoaderView {
 
   retry.addEventListener('click', () => window.location.reload());
 
+  const modeListeners: ((mode: Mode) => void)[] = [];
   const modeButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-open-mode]')];
   const chosenMode = (): Mode => (page.dataset.mode === 'night' ? 'night' : 'day');
   const syncModeButtons = () => {
@@ -157,6 +221,7 @@ export function mountLoader(root: HTMLElement): LoaderView {
     button.addEventListener('click', () => {
       page.dataset.mode = button.dataset.openMode === 'night' ? 'night' : 'day';
       syncModeButtons();
+      for (const listener of modeListeners) listener(chosenMode());
     });
   }
   syncModeButtons();
@@ -189,6 +254,7 @@ export function mountLoader(root: HTMLElement): LoaderView {
     track(progress, downloads, buildName) {
       setText(build, buildName);
       rows = [...downloads.map(fileRow), ...PHASE_ROWS.map(({ phase, label }) => phaseRow(phase, label))];
+      rows.forEach((row, index) => row.item.style.setProperty('--row-delay', `${Math.min(index, STAGGERED_ROWS) * ROW_STAGGER_MS}ms`));
       files.replaceChildren(...rows.map((row) => row.item));
       const frame = (now: number) => {
         if (failed) return;
@@ -234,10 +300,22 @@ export function mountLoader(root: HTMLElement): LoaderView {
       retry.focus();
     },
     finished: () => full,
-    dismiss() {
-      root.classList.add('is-gone');
+    awaitEnter() {
+      root.classList.add('is-ready');
+      enter.hidden = false;
+      enter.focus({ preventScroll: true });
+      return new Promise<void>((resolve) => enter.addEventListener('click', () => resolve(), { once: true }));
+    },
+    leave() {
+      light.rest();
+      light.stop();
+      root.classList.add('is-ready', 'is-leaving');
       root.setAttribute('aria-hidden', 'true');
+      window.setTimeout(() => root.classList.add('is-gone'), LEAVE_MS);
     },
     chosenMode,
+    onModeChange(listener) {
+      modeListeners.push(listener);
+    },
   };
 }

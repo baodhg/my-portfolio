@@ -98,7 +98,7 @@ async function openDevtools(chromePath, port, profile) {
 }
 
 async function capture(send, base, mode, outDir) {
-  await send('Page.navigate', { url: `${base}/?mode=${mode}` });
+  await send('Page.navigate', { url: `${base}/?mode=${mode}&hold` });
   await waitFor(
     async () => {
       const { result } = await send('Runtime.evaluate', { expression: "document.documentElement.dataset.stage === 'entered'", returnByValue: true });

@@ -37,12 +37,18 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
     step: (phase, done, count) => progress.step(phase, done, count),
   };
   const stage = await createStage(stageCanvas, manifest, report);
+  const query = new URLSearchParams(window.location.search);
+  const hold = query.has('hold');
+  const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   stage.setMode(loader.chosenMode(), true);
-  stage.showProject(new URLSearchParams(window.location.search).get('show'));
+  stage.showProject(query.get('show'));
+  if (animate || hold) stage.prepareOpening();
   await loader.finished();
   stage.setMode(loader.chosenMode(), true);
-  loader.dismiss();
-  stage.enter();
+  loader.onModeChange((mode) => stage.setMode(mode));
+  if (!hold) await loader.awaitEnter();
+  loader.leave();
+  await stage.enter({ animate, hold });
   document.documentElement.dataset.stage = 'entered';
   if (toggle) {
     mountModeToggle(toggle, stage.mode, stage.setMode);

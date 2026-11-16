@@ -31,6 +31,7 @@ import { frameFor } from './framing.ts';
 import { applyBakedLighting } from './lightmapMaterial.ts';
 import type { NightMixUniform } from './lightmapMaterial.ts';
 import { assetUrl, MASCOT_MODEL, MASCOT_MODEL_PATH, PROJECTOR_MODEL_PATH } from './manifest.ts';
+import { OPENING_SECONDS, OPENING_START, openingDistance } from './opening.ts';
 import { createProjectors } from './projectors.ts';
 import { createTerminal } from './terminal.ts';
 import type { Terminal } from './terminal.ts';
@@ -82,8 +83,14 @@ export interface StageLoadReport {
 
 const SILENT_REPORT: StageLoadReport = { bytes() {}, fetched() {}, processed() {}, step() {} };
 
+export interface EnterOptions {
+  animate?: boolean;
+  hold?: boolean;
+}
+
 export interface Stage {
-  enter(): void;
+  prepareOpening(): void;
+  enter(options?: EnterOptions): Promise<void>;
   reading(): StageReading;
   objects: number;
   lightmaps: number;
@@ -371,6 +378,11 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
 
   const viewDirection = home.clone().sub(target).normalize();
   let pixelRatio = firstPixelRatio(window.devicePixelRatio);
+  let framedDistance = homeDistance;
+  let distanceFactor = 1;
+  function placeCamera(): void {
+    camera.position.copy(target).addScaledVector(viewDirection, framedDistance * distanceFactor);
+  }
   function resize(): void {
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -382,12 +394,12 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     camera.aspect = aspect;
     camera.fov = framing.verticalFov;
     camera.updateProjectionMatrix();
-    const distance = homeDistance * framing.distanceFactor;
-    controls.minDistance = distance * 0.35;
-    controls.maxDistance = distance * 1.25;
+    framedDistance = homeDistance * framing.distanceFactor;
+    controls.minDistance = framedDistance * 0.35;
+    controls.maxDistance = framedDistance * 1.25;
     const offset = camera.position.clone().sub(target);
     if (offset.lengthSq() > 0) viewDirection.copy(offset).normalize();
-    camera.position.copy(viewDirection).multiplyScalar(distance).add(target);
+    placeCamera();
   }
   window.addEventListener('resize', resize);
   resize();
@@ -401,6 +413,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   let last = performance.now();
   let frameSeconds = 1 / 60;
   let frameSink: number[] | null = null;
+  let opening: { elapsed: number; done: () => void } | null = null;
   const reading: StageReading = { framesPerSecond: 60, drawCalls: 0, triangles: 0, width: 0, height: 0 };
   renderer.setAnimationLoop((now) => {
     const elapsed = (now - last) / 1000;
@@ -426,6 +439,12 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
       if (pressing) heldKeys.set(pressing, 1);
       terminal?.hold(pressing);
       terminal?.update(delta);
+    }
+    if (opening) {
+      opening.elapsed += delta;
+      distanceFactor = openingDistance(opening.elapsed / OPENING_SECONDS);
+      placeCamera();
+      if (opening.elapsed >= OPENING_SECONDS) settle();
     }
     controls.update();
     renderer.info.reset();
@@ -456,10 +475,39 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   }
   report.step('warmup', 1, 1);
 
+  const skipOpening = () => {
+    if (opening) opening.elapsed = OPENING_SECONDS;
+  };
+  function settle(): void {
+    distanceFactor = 1;
+    placeCamera();
+    entered = true;
+    controls.enabled = true;
+    canvas.removeEventListener('pointerdown', skipOpening);
+    window.removeEventListener('keydown', skipOpening);
+    window.removeEventListener('wheel', skipOpening);
+    const finished = opening?.done;
+    opening = null;
+    finished?.();
+  }
+
   return {
-    enter() {
-      entered = true;
-      controls.enabled = true;
+    prepareOpening() {
+      distanceFactor = OPENING_START;
+      placeCamera();
+    },
+    enter(options = {}) {
+      if (options.hold) return Promise.resolve();
+      if (!options.animate || distanceFactor === 1) {
+        settle();
+        return Promise.resolve();
+      }
+      return new Promise<void>((resolve) => {
+        opening = { elapsed: 0, done: resolve };
+        canvas.addEventListener('pointerdown', skipOpening);
+        window.addEventListener('keydown', skipOpening);
+        window.addEventListener('wheel', skipOpening, { passive: true });
+      });
     },
     setMode(next, instant = false) {
       mode = next;
