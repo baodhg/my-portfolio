@@ -4,6 +4,7 @@ import { createProgress } from './loading/progress.ts';
 import { sceneDownloads } from './loading/sceneDownloads.ts';
 import { loadManifest } from './scene/manifest.ts';
 import { createStage, type StageLoadReport } from './scene/stage.ts';
+import { apiEndpoint, startTelemetry } from './telemetry/telemetry.ts';
 import { mountModeToggle } from './ui/modeToggle.ts';
 import { mountReadout } from './ui/readout.ts';
 
@@ -18,6 +19,11 @@ if (!canvas || !toggle || !notice || !readout || !loaderRoot) {
   throw new Error('Page is missing the stage, the mode toggle, the notice, the readout or the loader');
 }
 const loader = mountLoader(loaderRoot);
+let entered = false;
+const telemetry = startTelemetry(
+  apiEndpoint({ configured: import.meta.env.VITE_API_URL, production: import.meta.env.PROD, hostname: window.location.hostname }),
+  () => ({ entered, mode: document.documentElement.dataset.mode === 'night' ? 'night' : 'day' }),
+);
 
 function announce(message: string): void {
   if (!notice) return;
@@ -37,6 +43,7 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
     step: (phase, done, count) => progress.step(phase, done, count),
   };
   const stage = await createStage(stageCanvas, manifest, report);
+  stage.onProjectOpen((project) => telemetry.track('project_open', { project }));
   const query = new URLSearchParams(window.location.search);
   const hold = query.has('hold');
   const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,14 +51,24 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   stage.showProject(query.get('show'));
   if (animate || hold) stage.prepareOpening();
   await loader.finished();
+  const readyAt = performance.now();
   stage.setMode(loader.chosenMode(), true);
-  loader.onModeChange((mode) => stage.setMode(mode));
+  loader.onModeChange((mode) => {
+    stage.setMode(mode);
+    telemetry.track('mode_change', { mode, from: 'loader' });
+  });
   if (!hold) await loader.awaitEnter();
+  telemetry.track('enter_room', { loadMs: Math.round(readyAt), waitMs: Math.round(performance.now() - readyAt), mode: stage.mode() });
+  telemetry.flush();
   loader.leave();
   await stage.enter({ animate, hold });
+  entered = true;
   document.documentElement.dataset.stage = 'entered';
   if (toggle) {
-    mountModeToggle(toggle, stage.mode, stage.setMode);
+    mountModeToggle(toggle, stage.mode, (mode) => {
+      stage.setMode(mode);
+      telemetry.track('mode_change', { mode, from: 'toggle' });
+    });
     toggle.hidden = false;
   }
   if (readout) mountReadout(readout, { objects: stage.objects, lightmaps: stage.lightmaps }, stage.reading);

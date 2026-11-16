@@ -96,6 +96,7 @@ export interface Stage {
   lightmaps: number;
   setMode(mode: Mode, instant?: boolean): void;
   showProject(id: string | null): void;
+  onProjectOpen(listener: (id: string) => void): void;
   mode(): Mode;
   previewQuality: boolean;
 }
@@ -518,6 +519,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     objects: manifest.atlases.reduce((count, atlas) => count + atlas.objects.length, 0),
     lightmaps: manifest.atlases.length * manifest.modes.length,
     showProject: (id) => projectors?.show(id),
+    onProjectOpen: (listener) => projectors?.onOpen(listener),
     previewQuality: manifest.preview,
   };
 }

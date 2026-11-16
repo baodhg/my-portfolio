@@ -57,6 +57,7 @@ export interface Projectors {
   capture(renderer: WebGLRenderer): void;
   focus(): Vector3 | null;
   show(id: string | null): void;
+  onOpen(listener: (id: string) => void): void;
 }
 
 type Plate = Mesh<PlaneGeometry, MeshBasicMaterial>;
@@ -511,6 +512,15 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   let position = 0;
   let goal = 0;
   let drag: { from: number; start: number } | null = null;
+  const openListeners: ((id: string) => void)[] = [];
+  let reported: string | null = null;
+
+  function reportOpen(): void {
+    const id = on ? (STORIES[goal]?.id ?? null) : null;
+    if (id === reported) return;
+    reported = id;
+    if (id) for (const listener of openListeners) listener(id);
+  }
 
   function aim(event: PointerEvent): void {
     pointer.set((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
@@ -563,15 +573,18 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
       setTimeout(() => hold(false), 0);
       const picked = cardAt(event);
       if (!moved && picked >= 0) slide(picked);
+      reportOpen();
       return;
     }
     if (moved || event.target !== canvas) return;
     on = onDevice(event) ? !on : false;
+    reportOpen();
   });
   window.addEventListener('keydown', (event) => {
     if (!on) return;
     if (event.key === 'ArrowRight') slide(goal + 1);
     if (event.key === 'ArrowLeft') slide(goal - 1);
+    reportOpen();
   });
 
   return {
@@ -581,6 +594,10 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
       if (index >= 0 && !on) position = index;
       if (index >= 0) slide(index);
       on = index >= 0;
+      reportOpen();
+    },
+    onOpen(listener) {
+      openListeners.push(listener);
     },
     capture(renderer) {
       if (!deck.visible) return;
