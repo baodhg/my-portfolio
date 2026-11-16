@@ -8,7 +8,7 @@ export interface ExrEvents {
 }
 
 export interface ExrPool {
-  load(url: string, events?: ExrEvents): Promise<DataTexture>;
+  load(url: string, events?: ExrEvents, maxSize?: number): Promise<DataTexture>;
   dispose(): void;
 }
 
@@ -87,32 +87,32 @@ export function createExrPool(size = poolSize()): ExrPool {
     return lanes.reduce((best, lane) => (lane.pending.size < best.pending.size ? lane : best));
   }
 
-  function decodeInWorker(lane: Lane, buffer: ArrayBuffer): Promise<DecodedExr> {
+  function decodeInWorker(lane: Lane, buffer: ArrayBuffer, maxSize: number): Promise<DecodedExr> {
     const id = nextId++;
     return new Promise((resolve, reject) => {
       lane.pending.set(id, { resolve, reject });
-      lane.worker.postMessage({ id, buffer }, [buffer]);
+      lane.worker.postMessage({ id, buffer, maxSize }, [buffer]);
     });
   }
 
-  async function decodeOnMainThread(url: string, events: ExrEvents): Promise<DataTexture> {
+  async function decodeOnMainThread(url: string, events: ExrEvents, maxSize: number): Promise<DataTexture> {
     const buffer = await fetchBuffer(url, events);
     events.decoding?.();
-    return textureFromDecoded(decodeExr(buffer));
+    return textureFromDecoded(decodeExr(buffer, maxSize));
   }
 
   return {
-    async load(url, events = {}) {
+    async load(url, events = {}, maxSize = Number.POSITIVE_INFINITY) {
       const buffer = await fetchBuffer(url, events);
       if (disposed) throw new Error('The lightmap decoder was closed');
       events.decoding?.();
       const lane = freeLane();
-      if (!lane) return textureFromDecoded(decodeExr(buffer));
+      if (!lane) return textureFromDecoded(decodeExr(buffer, maxSize));
       try {
-        return textureFromDecoded(await decodeInWorker(lane, buffer));
+        return textureFromDecoded(await decodeInWorker(lane, buffer, maxSize));
       } catch (error) {
         if (!workersBroken) throw error;
-        return decodeOnMainThread(url, events);
+        return decodeOnMainThread(url, events, maxSize);
       }
     },
     dispose() {

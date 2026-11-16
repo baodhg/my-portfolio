@@ -60,3 +60,25 @@ test('a decoder closed after a failed load refuses late downloads instead of sta
   pool.dispose();
   await assert.rejects(pool.load(url), /closed/);
 });
+
+test('a phone-sized decode halves the atlas by averaging each 2x2 block', async () => {
+  const { DataUtils } = await import('three');
+  const buffer = await sampleExr();
+  const full = decodeExr(buffer.slice(0));
+  const small = decodeExr(buffer.slice(0), 4);
+  assert.equal(small.width, 4);
+  assert.equal(small.height, 2);
+  assert.equal(small.data.length, 4 * 2 * 4);
+  const read = (data: Uint16Array | Float32Array, index: number) => (data instanceof Uint16Array ? DataUtils.fromHalfFloat(data[index] ?? 0) : (data[index] ?? 0));
+  for (const [x, y, channel] of [[0, 0, 0], [3, 1, 2], [1, 0, 3]] as const) {
+    const at = (px: number, py: number) => read(full.data, (py * full.width + px) * 4 + channel);
+    const expected = (at(2 * x, 2 * y) + at(2 * x + 1, 2 * y) + at(2 * x, 2 * y + 1) + at(2 * x + 1, 2 * y + 1)) / 4;
+    assert.ok(Math.abs(read(small.data, (y * small.width + x) * 4 + channel) - expected) < 0.01, `pixel ${x},${y} channel ${channel}`);
+  }
+});
+
+test('an atlas already within the limit is left at full size', async () => {
+  const decoded = decodeExr(await sampleExr(), 8);
+  assert.equal(decoded.width, 8);
+  assert.equal(decoded.height, 4);
+});

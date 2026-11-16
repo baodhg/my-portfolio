@@ -22,6 +22,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Attention } from '../library/mascot.ts';
 import { blameOn } from '../loading/downloads.ts';
 import { createExrPool, type ExrEvents, type ExrPool } from '../loading/exr.ts';
+import { browserTraits, freeAfterUpload, lightmapLimit } from '../loading/memoryBudget.ts';
 import type { LaterPhase } from '../loading/progress.ts';
 import { sceneFileId } from '../loading/sceneDownloads.ts';
 import { createMascot } from '../library/mascotRig.ts';
@@ -101,8 +102,9 @@ export interface Stage {
   previewQuality: boolean;
 }
 
-async function loadLightmap(pool: ExrPool, url: string, events: ExrEvents): Promise<Texture> {
-  const texture = await pool.load(url, events);
+async function loadLightmap(pool: ExrPool, url: string, events: ExrEvents, maxSize: number): Promise<Texture> {
+  const texture = await pool.load(url, events, maxSize);
+  freeAfterUpload(texture);
   texture.colorSpace = NoColorSpace;
   texture.channel = 1;
   texture.minFilter = LinearFilter;
@@ -115,6 +117,7 @@ async function loadLightmap(pool: ExrPool, url: string, events: ExrEvents): Prom
 
 async function loadLightmaps(manifest: SceneManifest, report: StageLoadReport): Promise<Map<string, LightmapPair>> {
   const pool = createExrPool();
+  const maxSize = lightmapLimit(browserTraits());
   const byObject = new Map<string, LightmapPair>();
   const count = manifest.atlases.length * 2;
   let decoded = 0;
@@ -122,10 +125,15 @@ async function loadLightmaps(manifest: SceneManifest, report: StageLoadReport): 
     const id = sceneFileId(file);
     const texture = await blameOn(
       id,
-      loadLightmap(pool, assetUrl(manifest, file), {
-        bytes: (loaded, total) => report.bytes(id, loaded, total),
-        decoding: () => report.fetched(id),
-      }),
+      loadLightmap(
+        pool,
+        assetUrl(manifest, file),
+        {
+          bytes: (loaded, total) => report.bytes(id, loaded, total),
+          decoding: () => report.fetched(id),
+        },
+        maxSize,
+      ),
     );
     report.processed(id);
     report.step('decode', ++decoded, count);

@@ -1,7 +1,8 @@
-import { Box3, CanvasTexture, Mesh, PlaneGeometry, SRGBColorSpace, ShaderMaterial, TextureLoader, Vector2, Vector3 } from 'three';
-import type { Camera, Object3D, Texture } from 'three';
+import { Box3, CanvasTexture, ImageLoader, Mesh, PlaneGeometry, SRGBColorSpace, ShaderMaterial, Texture, Vector2, Vector3 } from 'three';
+import type { Camera, Object3D } from 'three';
 
 import view from '../../assets/view.json' with { type: 'json' };
+import { browserTraits, fitWidth, viewWidthLimit } from '../loading/memoryBudget.ts';
 import { CARS, createTraffic } from './traffic.ts';
 
 export interface Weather {
@@ -122,11 +123,28 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function viewOf(file: string, layered = false): Texture {
-  const texture = new TextureLoader().load(`${VIEW_BASE}${file}`);
+function shrunk(image: HTMLImageElement, maxWidth: number): HTMLImageElement | HTMLCanvasElement {
+  const size = fitWidth(image.naturalWidth, image.naturalHeight, maxWidth);
+  if (size.width === image.naturalWidth) return image;
+  const canvas = document.createElement('canvas');
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const context = canvas.getContext('2d');
+  if (!context) return image;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, size.width, size.height);
+  return canvas;
+}
+
+function viewOf(file: string, layered = false, maxWidth = Number.POSITIVE_INFINITY): Texture {
+  const texture = new Texture();
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
   texture.premultiplyAlpha = layered;
+  new ImageLoader().load(`${VIEW_BASE}${file}`, (image) => {
+    texture.image = shrunk(image, maxWidth);
+    texture.needsUpdate = true;
+  });
   return texture;
 }
 
@@ -148,19 +166,20 @@ export function createWeather(room: Object3D, named: (node: Object3D) => string,
   const context = canvas.getContext('2d');
   if (!context) return null;
   const rainMap = new CanvasTexture(canvas);
+  const viewWidth = viewWidthLimit(browserTraits());
   rainMap.colorSpace = SRGBColorSpace;
   const traffic = createTraffic();
   const uniforms = {
     carAt: { value: traffic.at },
     carTone: { value: traffic.tone },
     carKind: { value: traffic.kind },
-    dayMid: { value: viewOf('day-mid.webp', true) },
-    nightMid: { value: viewOf('night-mid.webp', true) },
-    dayNear: { value: viewOf('day-near.webp', true) },
-    nightNear: { value: viewOf('night-near.webp', true) },
+    dayMid: { value: viewOf('day-mid.webp', true, viewWidth) },
+    nightMid: { value: viewOf('night-mid.webp', true, viewWidth) },
+    dayNear: { value: viewOf('day-near.webp', true, viewWidth) },
+    nightNear: { value: viewOf('night-near.webp', true, viewWidth) },
     depth: { value: DEPTH },
-    dayMap: { value: viewOf('day.jpg') },
-    nightMap: { value: viewOf('night.jpg') },
+    dayMap: { value: viewOf('day.jpg', false, viewWidth) },
+    nightMap: { value: viewOf('night.jpg', false, viewWidth) },
     rainMap: { value: rainMap },
     night: { value: 0 },
     gaze: { value: GAZE },
