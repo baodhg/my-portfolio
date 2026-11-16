@@ -9,9 +9,17 @@ export interface EventRow {
   props: EventProps;
 }
 
+export interface Summary {
+  views: number;
+  visitors: number;
+  since: string | null;
+  countries: { country: string; views: number }[];
+}
+
 export interface AnalyticsStore {
   saveVisit(row: VisitRow): Promise<void>;
   saveEvents(rows: readonly EventRow[]): Promise<void>;
+  summary(): Promise<Summary>;
 }
 
 export interface MemoryStore extends AnalyticsStore {
@@ -19,7 +27,9 @@ export interface MemoryStore extends AnalyticsStore {
   events: EventRow[];
 }
 
-export function memoryStore(): MemoryStore {
+export const EMPTY_SUMMARY: Summary = { views: 0, visitors: 0, since: null, countries: [] };
+
+export function memoryStore(fixtures: { summary?: Summary } = {}): MemoryStore {
   const visits: VisitRow[] = [];
   const events: EventRow[] = [];
   return {
@@ -30,6 +40,9 @@ export function memoryStore(): MemoryStore {
     },
     async saveEvents(rows) {
       events.push(...rows);
+    },
+    async summary() {
+      return fixtures.summary ?? EMPTY_SUMMARY;
     },
   };
 }
@@ -50,22 +63,26 @@ export function supabaseHeaders(key: string, extra: Record<string, string> = {})
 export function supabaseStore(config: SupabaseConfig, fetcher: typeof fetch = defaultFetch): AnalyticsStore {
   const base = `${config.url.replace(/\/+$/, '')}/rest/v1`;
 
-  async function insert(path: string, rows: unknown, prefer: string): Promise<void> {
+  async function send(path: string, body: unknown, prefer?: string): Promise<Response> {
     const response = await fetcher(`${base}/${path}`, {
       method: 'POST',
-      headers: supabaseHeaders(config.key, { prefer }),
-      body: JSON.stringify(rows),
+      headers: supabaseHeaders(config.key, prefer ? { prefer } : {}),
+      body: JSON.stringify(body),
     });
     if (!response.ok) throw new Error(`Supabase refused ${path}: ${response.status} ${await response.text()}`);
+    return response;
   }
 
   return {
-    saveVisit(row) {
-      return insert('visits?on_conflict=id', row, 'resolution=ignore-duplicates,return=minimal');
+    async saveVisit(row) {
+      await send('visits?on_conflict=id', row, 'resolution=ignore-duplicates,return=minimal');
     },
     async saveEvents(rows) {
       if (rows.length === 0) return;
-      await insert('events', rows, 'return=minimal');
+      await send('events', rows, 'return=minimal');
+    },
+    async summary() {
+      return (await send('rpc/analytics_summary', {})).json<Summary>();
     },
   };
 }
