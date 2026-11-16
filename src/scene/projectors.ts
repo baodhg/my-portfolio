@@ -3,12 +3,14 @@ import {
   BufferGeometry,
   CanvasTexture,
   Color,
+  DepthTexture,
   DoubleSide,
+  ExtrudeGeometry,
   FrontSide,
   Group,
   HalfFloatType,
   LinearFilter,
-  LinearMipmapLinearFilter,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -16,6 +18,7 @@ import {
   Raycaster,
   SRGBColorSpace,
   ShaderMaterial,
+  Shape,
   Vector2,
   Vector3,
   WebGLRenderTarget,
@@ -61,23 +64,26 @@ type Plate = Mesh<PlaneGeometry, MeshBasicMaterial>;
 interface Shared {
   [uniform: string]: { value: unknown };
   backdrop: { value: unknown };
+  depth: { value: unknown };
   screen: { value: Vector2 };
   night: { value: number };
+  inverseProjection: { value: Matrix4 };
+  cameraWorld: { value: Matrix4 };
+  toClip: { value: Matrix4 };
 }
 
 interface CardUniforms {
   [uniform: string]: { value: unknown };
   opacity: { value: number };
   shown: { value: number };
-  shell: { value: number };
+  toWorld: { value: Matrix4 };
+  eye: { value: Vector3 };
 }
 
 interface Card {
   pivot: Group;
-  face: Mesh<PlaneGeometry, ShaderMaterial>;
+  face: Mesh<ExtrudeGeometry, ShaderMaterial>;
   faceUniforms: CardUniforms;
-  shell: Mesh<PlaneGeometry, ShaderMaterial>;
-  shellUniforms: CardUniforms;
   thumbnail: Plate;
 }
 
@@ -106,7 +112,9 @@ const ORBIT_STEP = 1.05;
 const ORBIT_TURN = 0.78;
 const ORBIT_SHRINK = 0.16;
 const ORBIT_LIFT = 0.07;
-const SHELL_DEPTH = 0.035;
+const SLAB_DEPTH = 0.035;
+const GLASS_INDEX = 1.5;
+const CORNER_SEGMENTS = 10;
 const THUMB_SPAN = 0.41;
 const THUMB_LIFT = 0.05;
 const HEADER_SPAN = 0.86;
@@ -139,68 +147,121 @@ const corner = new Vector3();
 const size = new Vector2();
 
 const CARD_VERTEX = `
-varying vec2 vUv;
+varying vec3 vLocal;
+varying vec3 vNormal;
 void main() {
-  vUv = uv;
+  vLocal = position;
+  vNormal = normal;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const CARD_FRAGMENT = `
 uniform sampler2D backdrop;
+uniform sampler2D depth;
 uniform sampler2D content;
+uniform mat4 inverseProjection;
+uniform mat4 cameraWorld;
+uniform mat4 toClip;
+uniform mat4 toWorld;
+uniform vec3 eye;
 uniform vec2 screen;
 uniform vec2 extent;
 uniform float radius;
+uniform float thickness;
+uniform float index;
 uniform float opacity;
 uniform float shown;
-uniform float shell;
 uniform float night;
-varying vec2 vUv;
+varying vec3 vLocal;
+varying vec3 vNormal;
 
 float slab(vec2 point) {
   vec2 q = abs(point) - extent * 0.5 + radius;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
 }
 
-vec3 behind(vec2 at, float blur) {
-  return textureLod(backdrop, clamp(at, 0.002, 0.998), blur).rgb;
+vec2 slabNormal(vec2 point) {
+  vec2 probe = vec2(0.002, 0.0);
+  vec2 slope = vec2(slab(point + probe.xy) - slab(point - probe.xy), slab(point + probe.yx) - slab(point - probe.yx));
+  return slope / max(length(slope), 0.0001);
 }
 
-vec3 frosted(vec2 at, float blur) {
-  vec2 reach = 5.0 / screen;
-  return behind(at, blur) * 0.36 + 0.16 * (behind(at + reach, blur) + behind(at - reach, blur) + behind(at + vec2(reach.x, -reach.y), blur) + behind(at + vec2(-reach.x, reach.y), blur));
+float room(vec3 point) {
+  return min(-slab(point.xy), min(-point.z, point.z + thickness));
+}
+
+vec3 wall(vec3 point) {
+  float side = -slab(point.xy);
+  float front = -point.z;
+  float back = point.z + thickness;
+  if (front <= side && front <= back) return vec3(0.0, 0.0, 1.0);
+  if (back <= side) return vec3(0.0, 0.0, -1.0);
+  return vec3(slabNormal(point.xy), 0.0);
+}
+
+vec3 leave(vec3 from, vec3 heading) {
+  float travelled = 0.002;
+  for (int step = 0; step < 24; step += 1) {
+    travelled += max(room(from + heading * travelled), 0.0004);
+    if (room(from + heading * travelled) <= 0.0) break;
+  }
+  return from + heading * travelled;
+}
+
+vec3 sceneAt(vec2 at) {
+  vec4 view = inverseProjection * vec4(at * 2.0 - 1.0, texture2D(depth, at).r * 2.0 - 1.0, 1.0);
+  return (cameraWorld * (view / view.w)).xyz;
+}
+
+vec3 seen(vec3 origin, vec3 heading, vec2 at) {
+  for (int pass = 0; pass < 3; pass += 1) {
+    float reach = max(dot(sceneAt(at) - origin, heading), 0.0);
+    vec4 clip = toClip * vec4(origin + heading * reach, 1.0);
+    at = clamp(clip.xy / clip.w * 0.5 + 0.5, 0.001, 0.999);
+  }
+  return texture2D(backdrop, at).rgb;
 }
 
 void main() {
-  vec2 point = (vUv - 0.5) * extent;
-  float away = slab(point);
-  float soft = fwidth(away);
-  float inside = 1.0 - smoothstep(-soft, soft, away);
-  if (inside <= 0.0) discard;
-  float bevel = smoothstep(-0.085, 0.0, away);
-  vec2 probe = vec2(0.003, 0.0);
-  vec2 slope = vec2(slab(point + probe.xy) - slab(point - probe.xy), slab(point + probe.yx) - slab(point - probe.yx));
-  vec2 normal = slope / max(length(slope), 0.0001);
-  vec2 at = gl_FragCoord.xy / screen;
-  vec2 bend = -normal * bevel * bevel * 0.06;
-  float blur = mix(3.4, 1.6, bevel);
-  vec3 glass = vec3(frosted(at + bend * 0.78, blur).r, frosted(at + bend, blur).g, frosted(at + bend * 1.22, blur).b);
-  float luma = dot(glass, vec3(0.2126, 0.7152, 0.0722));
-  glass = mix(vec3(luma), glass, 1.4);
-  glass = mix(glass, mix(vec3(1.0), vec3(0.46, 0.64, 1.0), night), mix(0.1, 0.085, night) * mix(0.55, 1.35, vUv.y));
-  float face = 1.0 - shell;
-  float ink = mix(0.68, 0.26, night) * mix(0.55, 1.0, smoothstep(0.0, 0.62, 1.0 - vUv.y));
-  glass = mix(glass, vec3(0.004, 0.006, 0.014), ink * face);
-  glass += vec3(1.0) * mix(0.04, 0.012, night) * smoothstep(0.4, 1.0, vUv.y) * face;
-  glass += vec3(0.78, 0.87, 1.0) * mix(0.2, 0.12, night) * bevel * bevel;
-  vec4 ui = texture2D(content, vUv);
-  float facing = gl_FrontFacing ? 1.0 : 0.0;
-  glass = mix(glass, ui.rgb * 2.0, ui.a * shown * face * facing);
-  float across = (vUv.x + 1.0 - vUv.y) * 0.5;
-  float lobe = across < 0.5 ? 1.0 - smoothstep(0.0, 0.5, across) : 0.45 * smoothstep(0.5, 1.0, across);
-  float rim = 1.0 - smoothstep(0.0, 0.009, -away);
-  float light = mix(1.8, 3.2, night);
-  glass = mix(glass, vec3(light), rim * max(lobe, 0.22));
-  gl_FragColor = vec4(glass, inside * opacity);
+  vec3 normal = normalize(vNormal);
+  vec3 incoming = normalize(vLocal - eye);
+  float facing = clamp(dot(-incoming, normal), 0.0, 1.0);
+  float mirror = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
+  bool display = normal.z > 0.5;
+  vec2 plate = vLocal.xy;
+  vec3 point = vLocal;
+  vec3 heading = refract(incoming, normal, 1.0 / index);
+  vec3 outgoing = heading;
+  for (int bounce = 0; bounce < 3; bounce += 1) {
+    point = leave(point, heading);
+    vec3 side = wall(point);
+    if (side.z > 0.5 && !display) {
+      display = true;
+      plate = point.xy;
+    }
+    outgoing = refract(heading, -side, index);
+    if (dot(outgoing, outgoing) > 0.0) break;
+    heading = reflect(heading, -side);
+    outgoing = heading;
+  }
+  vec3 origin = (toWorld * vec4(point, 1.0)).xyz;
+  vec3 glass = seen(origin, normalize(mat3(toWorld) * outgoing), gl_FragCoord.xy / screen);
+  glass *= vec3(0.95, 0.975, 1.0);
+  if (display) {
+    vec2 uv = plate / extent + 0.5;
+    float low = smoothstep(0.0, 0.62, 1.0 - uv.y);
+    float ink = mix(0.97 * mix(0.9, 1.0, low), 0.26 * mix(0.55, 1.0, low), night);
+    glass = mix(glass, vec3(0.004, 0.006, 0.014), ink);
+    vec4 ui = texture2D(content, uv);
+    glass = mix(glass, ui.rgb * 2.0, ui.a * shown * step(0.5, normal.z));
+  }
+  glass = mix(glass, mix(vec3(0.9, 0.92, 0.95), vec3(0.03, 0.04, 0.07), night), mirror);
+  if (normal.z > 0.5) {
+    float across = (vLocal.x / extent.x + 1.0 - vLocal.y / extent.y) * 0.5;
+    float lobe = across < 0.5 ? 1.0 - smoothstep(0.0, 0.5, across) : 0.45 * smoothstep(0.5, 1.0, across);
+    float rim = 1.0 - smoothstep(0.0, 0.009, -slab(vLocal.xy));
+    glass = mix(glass, vec3(mix(1.8, 3.2, night)), rim * max(lobe, 0.22));
+  }
+  gl_FragColor = vec4(glass, opacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -296,20 +357,51 @@ function beamOf(apex: Vector3, uniforms: BeamUniforms): Mesh<BufferGeometry, Sha
   return beam;
 }
 
-function glassOf(shared: Shared, content: CanvasTexture, shell: number): [Mesh<PlaneGeometry, ShaderMaterial>, CardUniforms] {
+function slabGeometry(): ExtrudeGeometry {
+  const halfWidth = SPAN / 2;
+  const halfHeight = RISE / 2;
+  const outline = new Shape();
+  outline.moveTo(-halfWidth + RADIUS, -halfHeight);
+  outline.lineTo(halfWidth - RADIUS, -halfHeight);
+  outline.absarc(halfWidth - RADIUS, -halfHeight + RADIUS, RADIUS, -Math.PI / 2, 0, false);
+  outline.lineTo(halfWidth, halfHeight - RADIUS);
+  outline.absarc(halfWidth - RADIUS, halfHeight - RADIUS, RADIUS, 0, Math.PI / 2, false);
+  outline.lineTo(-halfWidth + RADIUS, halfHeight);
+  outline.absarc(-halfWidth + RADIUS, halfHeight - RADIUS, RADIUS, Math.PI / 2, Math.PI, false);
+  outline.lineTo(-halfWidth, -halfHeight + RADIUS);
+  outline.absarc(-halfWidth + RADIUS, -halfHeight + RADIUS, RADIUS, Math.PI, Math.PI * 1.5, false);
+  const geometry = new ExtrudeGeometry(outline, { depth: SLAB_DEPTH, bevelEnabled: false, curveSegments: CORNER_SEGMENTS });
+  geometry.translate(0, 0, -SLAB_DEPTH);
+  return geometry;
+}
+
+function glassOf(shared: Shared, content: CanvasTexture): [Mesh<ExtrudeGeometry, ShaderMaterial>, CardUniforms] {
   const uniforms: CardUniforms = {
     backdrop: shared.backdrop,
+    depth: shared.depth,
     screen: shared.screen,
     night: shared.night,
+    inverseProjection: shared.inverseProjection,
+    cameraWorld: shared.cameraWorld,
+    toClip: shared.toClip,
     content: { value: content },
     extent: { value: new Vector2(SPAN, RISE) },
     radius: { value: RADIUS },
+    thickness: { value: SLAB_DEPTH },
+    index: { value: GLASS_INDEX },
     opacity: { value: 0 },
     shown: { value: 0 },
-    shell: { value: shell },
+    toWorld: { value: new Matrix4() },
+    eye: { value: new Vector3() },
   };
-  const material = new ShaderMaterial({ uniforms, vertexShader: CARD_VERTEX, fragmentShader: CARD_FRAGMENT, transparent: true, depthWrite: false, side: DoubleSide });
-  return [new Mesh(new PlaneGeometry(SPAN, RISE), material), uniforms];
+  const material = new ShaderMaterial({ uniforms, vertexShader: CARD_VERTEX, fragmentShader: CARD_FRAGMENT, transparent: true, depthWrite: false, side: FrontSide });
+  const slab = new Mesh(slabGeometry(), material);
+  slab.onBeforeRender = (_renderer, _scene, viewer) => {
+    uniforms.toWorld.value.copy(slab.matrixWorld);
+    uniforms.eye.value.copy(viewer.position);
+    slab.worldToLocal(uniforms.eye.value);
+  };
+  return [slab, uniforms];
 }
 
 function buildCard(deck: Group, shared: Shared, index: number): Card | null {
@@ -329,16 +421,14 @@ function buildCard(deck: Group, shared: Shared, index: number): Card | null {
   }
   const content = textureOf(canvas);
   const pivot = new Group();
-  const [face, faceUniforms] = glassOf(shared, content, 0);
-  const [shell, shellUniforms] = glassOf(shared, content, 1);
-  shell.position.z = -SHELL_DEPTH;
+  const [face, faceUniforms] = glassOf(shared, content);
   const [thumbCanvas, thumbContext] = canvasOf(THUMB_WIDTH, THUMB_HEIGHT);
   if (thumbContext) drawThumbnail(thumbContext, project);
   const thumbnail = plateOf(textureOf(thumbCanvas), THUMB_SPAN, (THUMB_SPAN * THUMB_HEIGHT) / THUMB_WIDTH, FrontSide);
   thumbnail.position.set(SPAN / 2 - THUMB_SPAN / 2 - MARGIN * UNIT * 0.86, 0.03, THUMB_LIFT);
-  pivot.add(shell, face, thumbnail);
+  pivot.add(face, thumbnail);
   deck.add(pivot);
-  return { pivot, face, faceUniforms, shell, shellUniforms, thumbnail };
+  return { pivot, face, faceUniforms, thumbnail };
 }
 
 async function fontsReady(): Promise<void> {
@@ -370,10 +460,19 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
   const apex = lensOf(root);
 
   const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: true });
-  target.texture.generateMipmaps = true;
-  target.texture.minFilter = LinearMipmapLinearFilter;
+  target.texture.generateMipmaps = false;
+  target.texture.minFilter = LinearFilter;
   target.texture.magFilter = LinearFilter;
-  const shared: Shared = { backdrop: { value: target.texture }, screen: { value: new Vector2(1, 1) }, night: { value: 0 } };
+  target.depthTexture = new DepthTexture(4, 4);
+  const shared: Shared = {
+    backdrop: { value: target.texture },
+    depth: { value: target.depthTexture },
+    screen: { value: new Vector2(1, 1) },
+    night: { value: 0 },
+    inverseProjection: { value: new Matrix4() },
+    cameraWorld: { value: new Matrix4() },
+    toClip: { value: new Matrix4() },
+  };
 
   const deck = new Group();
   deck.position.copy(DECK_CENTRE);
@@ -487,8 +586,11 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
       if (!deck.visible) return;
       renderer.getDrawingBufferSize(size);
       shared.screen.value.copy(size);
-      const width = Math.max(2, Math.floor(size.x / 2));
-      const height = Math.max(2, Math.floor(size.y / 2));
+      const width = Math.max(2, Math.floor(size.x));
+      const height = Math.max(2, Math.floor(size.y));
+      shared.inverseProjection.value.copy(camera.projectionMatrixInverse);
+      shared.cameraWorld.value.copy(camera.matrixWorld);
+      shared.toClip.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       if (target.width !== width || target.height !== height) target.setSize(width, height);
       deck.visible = false;
       beam.visible = false;
@@ -547,11 +649,9 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
         const seen = lit * front * (1 - smoothstep(clamp((round - 2.2) / 0.9))) * (1 - 0.5 * smoothstep(clamp((round - 1.3) / 1.1)));
         const order = 20 - depth * 6;
         card.face.renderOrder = order;
-        card.shell.renderOrder = order - 0.5;
         card.thumbnail.renderOrder = order + 0.3;
         card.pivot.visible = seen > 0.002;
         card.faceUniforms.opacity.value = seen;
-        card.shellUniforms.opacity.value = seen * 0.55;
         card.faceUniforms.shown.value = reveal;
         card.thumbnail.material.opacity = seen * reveal;
         card.thumbnail.position.z = THUMB_LIFT * (0.3 + 0.7 * reveal);
