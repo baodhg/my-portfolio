@@ -40,9 +40,9 @@ async function one(token, ref, query) {
   return Array.isArray(result.body) ? (result.body[0] ?? null) : null;
 }
 
-async function summaryFresh() {
-  const response = await fetch(`${API}/v1/analytics/summary?fresh=${randomUUID()}`);
-  return { response, body: await response.json() };
+async function totals(token, ref) {
+  const row = await one(token, ref, 'select public.analytics_summary() as summary');
+  return row?.summary ?? { views: Number.NaN };
 }
 
 async function main() {
@@ -134,12 +134,16 @@ async function main() {
     const allowedKeys = new Set(['views', 'visitors', 'since', 'countries', 'country']);
     const keys = JSON.stringify(cachedBody).match(/"([a-zA-Z_]+)":/g)?.map((key) => key.slice(1, -2)) ?? [];
     check('summary carries no visitor details', keys.every((key) => allowedKeys.has(key)), [...new Set(keys)].join(','));
-    const before = await summaryFresh();
+    const busted = await fetch(`${API}/v1/analytics/summary?fresh=${randomUUID()}`);
+    check('a query string cannot bypass the summary cache', JSON.stringify(await busted.json()) === JSON.stringify(cachedBody));
+    const headOnly = await fetch(`${API}/v1/analytics/summary`, { method: 'HEAD' });
+    check('HEAD on the summary answers 200', headOnly.status === 200);
+    const before = await totals(token, ref);
     const human = visitBody(site);
     created.push(human.visit.id);
     await collect(site, human, { agent: BROWSER_AGENT });
-    const after = await summaryFresh();
-    check('a browser visit counts in the totals, bots do not', after.body.views === before.body.views + 1, `${before.body.views} -> ${after.body.views}`);
+    const after = await totals(token, ref);
+    check('a browser visit counts in the totals, bots do not', after.views === before.views + 1, `${before.views} -> ${after.views}`);
     const humanRow = await one(token, ref, `select is_bot, browser, os, device from public.visits where id = '${human.visit.id}'`);
     check('a desktop Chrome visit is read as Chrome on Windows', humanRow?.is_bot === false && humanRow?.browser === 'Chrome' && humanRow?.os === 'Windows' && humanRow?.device === 'desktop');
 
@@ -198,6 +202,26 @@ async function main() {
       body: JSON.stringify({ id: randomUUID(), visitor_id: randomUUID() }),
     });
     check('public key cannot write visits', !insert.ok, `HTTP ${insert.status}`);
+
+    console.log('\n-- abuse');
+    const longUrl = visitBody(site, { url: `${site}/?utm_source=${MARK}&click=${'x'.repeat(4000)}` });
+    created.push(longUrl.visit.id);
+    check('a very long landing URL is kept, not refused', (await collect(site, longUrl)).status === 204);
+    const wide = visitBody(site, {}, [{ name: 'view', at: Date.now(), props: { note: '€'.repeat(6000) } }]);
+    check('the size limit counts bytes (6000 three-byte chars refused 413)', (await collect(site, wide)).status === 413);
+    const nul = visitBody(site, { language: 'vi\u0000VN' }, [{ name: 'view', at: Date.now(), props: { 'k\u0000': 'v\u0000' } }]);
+    created.push(nul.visit.id);
+    check('NUL characters are stripped instead of failing 500', (await collect(site, nul)).status === 204);
+    const burst = [];
+    for (let i = 0; i < 70; i++) {
+      const body = visitBody(site);
+      created.push(body.visit.id);
+      burst.push(collect(site, body).then((response) => response.status));
+    }
+    const statuses = await Promise.all(burst);
+    const limited = statuses.filter((status) => status === 429).length;
+    check('one address sending 70 batches at once is slowed down (429)', limited > 0, `${limited} of 70 refused`);
+    await new Promise((resolve) => setTimeout(resolve, 61_000));
 
     console.log('\n-- speed');
     for (let i = 0; i < 3; i++) {

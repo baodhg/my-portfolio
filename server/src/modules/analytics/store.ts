@@ -124,7 +124,7 @@ export function supabaseStore(config: SupabaseConfig, fetcher: typeof fetch = de
       return (await call(`visits?${query.toString().replace(/%2C/g, ',').replace(/%2A/g, '*')}`)).json<StoredVisit[]>();
     },
     async visitEvents(visitId) {
-      const query = new URLSearchParams({ select: 'visit_id,name,at,props', visit_id: `eq.${visitId}`, order: 'at.asc' });
+      const query = new URLSearchParams({ select: 'visit_id,name,at,props', visit_id: `eq.${visitId}`, order: 'at.asc,id.asc' });
       return (await call(`events?${query.toString().replace(/%2C/g, ',')}`)).json<EventRow[]>();
     },
     async stats(from, to) {

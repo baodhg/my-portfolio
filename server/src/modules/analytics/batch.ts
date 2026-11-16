@@ -8,6 +8,8 @@ export const MAX_BODY_BYTES = 16 * 1024;
 export const MAX_EVENTS = 50;
 const MAX_PROPS = 16;
 const MAX_PROP_TEXT = 512;
+const MAX_URL_TEXT = 2048;
+const MAX_SHORT_TEXT = 64;
 const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -34,27 +36,33 @@ function boundedText(value: unknown, limit: number): string | null {
   return typeof value === 'string' && value.length <= limit ? value : null;
 }
 
+export function cleanText(value: unknown, limit: number): string {
+  return typeof value === 'string' ? value.replaceAll('\u0000', '').slice(0, limit) : '';
+}
+
 function readVisitPayload(value: unknown): VisitPayload | null {
   if (!isRecord(value)) return null;
   const id = boundedText(value.id, 36);
   const visitorId = boundedText(value.visitorId, 36);
-  const url = boundedText(value.url, 2048);
+  const url = cleanText(value.url, MAX_URL_TEXT);
   if (!id || !visitorId || !url || !UUID_PATTERN.test(id) || !UUID_PATTERN.test(visitorId)) return null;
   return {
     id,
     visitorId,
     url,
-    referrer: boundedText(value.referrer, 2048) ?? '',
-    language: boundedText(value.language, 64) ?? '',
-    screen: boundedText(value.screen, 64) ?? '',
+    referrer: cleanText(value.referrer, MAX_URL_TEXT),
+    language: cleanText(value.language, MAX_SHORT_TEXT),
+    screen: cleanText(value.screen, MAX_SHORT_TEXT),
   };
 }
 
 function flatProps(value: unknown): EventProps {
   if (!isRecord(value)) return {};
   const props: EventProps = {};
-  for (const [key, item] of Object.entries(value).slice(0, MAX_PROPS)) {
-    if (typeof item === 'string') props[key] = item.slice(0, MAX_PROP_TEXT);
+  for (const [rawKey, item] of Object.entries(value).slice(0, MAX_PROPS)) {
+    const key = cleanText(rawKey, MAX_SHORT_TEXT);
+    if (!key) continue;
+    if (typeof item === 'string') props[key] = cleanText(item, MAX_PROP_TEXT);
     else if (typeof item === 'number' && Number.isFinite(item)) props[key] = item;
     else if (typeof item === 'boolean') props[key] = item;
   }
@@ -72,7 +80,6 @@ function readEvent(value: unknown, now: number): EventInput | null {
 }
 
 export function parseBatch(body: string, now: number): BatchResult {
-  if (body.length > MAX_BODY_BYTES) return { ok: false, reason: 'too_large' };
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);

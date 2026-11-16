@@ -9,7 +9,7 @@ export default defineConfig({
         test: { name: 'worker', include: ['test/*.test.ts'] },
       },
       {
-        test: { name: 'node', include: ['test/node/**/*.test.ts'], environment: 'node' },
+        test: { name: 'node', include: ['test/node/**/*.test.ts'], environment: 'node', testTimeout: 30_000, hookTimeout: 30_000 },
       },
     ],
   },

@@ -51,6 +51,21 @@ describe('summary cache', () => {
     const second = await app.request('https://api.baodhg.id.vn/v1/analytics/summary', {}, ENV);
     expect(asked).toBe(1);
     expect(await second.json()).toEqual(SUMMARY);
+    expect(second.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(second.headers.get('access-control-allow-origin')).toBe('*');
+  });
+
+  it('cannot be bypassed with a query string or a HEAD request', async () => {
+    let asked = 0;
+    const counting = { ...memoryStore(), summary: async () => (asked++, SUMMARY) };
+    const cache = await caches.open(`summary-${crypto.randomUUID()}`);
+    const app = createApp([analyticsModule(() => counting, { cache })]);
+    await app.request('https://api.baodhg.id.vn/v1/analytics/summary', {}, ENV);
+    const busted = await app.request(`https://api.baodhg.id.vn/v1/analytics/summary?fresh=${crypto.randomUUID()}`, {}, ENV);
+    const head = await app.request('https://api.baodhg.id.vn/v1/analytics/summary', { method: 'HEAD' }, ENV);
+    expect(busted.status).toBe(200);
+    expect(head.status).toBe(200);
+    expect(asked).toBe(1);
   });
 });
 

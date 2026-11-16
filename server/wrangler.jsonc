@@ -6,6 +6,7 @@
   "routes": [{ "pattern": "api.baodhg.id.vn", "custom_domain": true }],
   "triggers": { "crons": ["0 3 * * *"] },
   "observability": { "enabled": true },
+  "ratelimits": [{ "name": "COLLECT_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }],
   "vars": {
     "ALLOWED_ORIGINS": "https://baodhg.id.vn",
     "SUPABASE_URL": "https://mwpnfvebcrqzimqdedjs.supabase.co",

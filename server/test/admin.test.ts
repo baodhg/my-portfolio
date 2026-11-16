@@ -128,7 +128,7 @@ describe('supabaseStore admin reads', () => {
     await store.stats('2026-11-01T00:00:00.000Z', '2026-11-17T00:00:00.000Z');
     expect(calls).toEqual([
       { url: `${SUPABASE_URL}/rest/v1/visits?select=*&order=started_at.desc&limit=20&started_at=lt.2026-11-16T03%3A00%3A00.000Z`, method: 'GET', body: null },
-      { url: `${SUPABASE_URL}/rest/v1/events?select=visit_id,name,at,props&visit_id=eq.abc&order=at.asc`, method: 'GET', body: null },
+      { url: `${SUPABASE_URL}/rest/v1/events?select=visit_id,name,at,props&visit_id=eq.abc&order=at.asc,id.asc`, method: 'GET', body: null },
       { url: `${SUPABASE_URL}/rest/v1/rpc/analytics_stats`, method: 'POST', body: { range_from: '2026-11-01T00:00:00.000Z', range_to: '2026-11-17T00:00:00.000Z' } },
     ]);
   });

@@ -107,6 +107,70 @@ describe('POST /v1/analytics/collect', () => {
     expect(response.status).toBe(204);
   });
 
+  it('keeps a visit whose landing URL is very long instead of losing it', async () => {
+    const { app, store } = setup();
+    const long = batch();
+    long.visit.url = `${SITE}/?utm_source=ads&click=${'x'.repeat(4000)}`;
+    const response = await collect(app, long);
+    expect(response.status).toBe(204);
+    expect(store.visits[0]?.utm_source).toBe('ads');
+  });
+
+  it('strips NUL characters that the database would refuse', async () => {
+    const { app, store } = setup();
+    const sent = batch([{ name: 'link_click', at: Date.now(), props: { href: 'https://a.example/\u0000x', 'k\u0000': 'v' } }]);
+    sent.visit.language = 'vi\u0000VN';
+    expect((await collect(app, sent)).status).toBe(204);
+    expect(store.events[0]?.props).toEqual({ href: 'https://a.example/x', k: 'v' });
+    expect(store.visits[0]?.language).toBe('viVN');
+  });
+
+  it('counts the size limit in bytes, not characters', async () => {
+    const { app } = setup();
+    const wide = batch([{ name: 'view', at: Date.now(), props: { note: '€'.repeat(6000) } }]);
+    expect((await collect(app, wide)).status).toBe(413);
+  });
+
+  it('stops reading a streamed body once it passes the limit', async () => {
+    const { app, store } = setup();
+    const chunk = new TextEncoder().encode('x'.repeat(8192));
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        if (pulled > 100) controller.close();
+        else controller.enqueue(chunk);
+      },
+    });
+    const response = await app.request(
+      '/v1/analytics/collect',
+      { method: 'POST', headers: { origin: SITE, 'user-agent': IPHONE }, body, duplex: 'half' } as RequestInit,
+      ENV,
+    );
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(10);
+    expect(store.visits).toHaveLength(0);
+  });
+
+  it('slows down one address that sends too often', async () => {
+    const store = memoryStore();
+    const seen: string[] = [];
+    const limiter = { limit: async ({ key }: { key: string }) => (seen.push(key), { success: seen.length <= 2 }) };
+    const app = createApp([analyticsModule(() => store, { cache: null })]);
+    const limitedEnv = { ...ENV, COLLECT_LIMIT: limiter } as Env;
+    const send = () =>
+      app.request(
+        '/v1/analytics/collect',
+        { method: 'POST', headers: { origin: SITE, 'cf-connecting-ip': '113.161.1.2', 'user-agent': IPHONE }, body: JSON.stringify(batch()) },
+        limitedEnv,
+      );
+    expect((await send()).status).toBe(204);
+    expect((await send()).status).toBe(204);
+    expect((await send()).status).toBe(429);
+    expect(seen).toEqual(['113.161.1.2', '113.161.1.2', '113.161.1.2']);
+    expect(store.visits).toHaveLength(2);
+  });
+
   it('keeps only flat props and replaces a far-off clock with the server time', async () => {
     const { app, store } = setup();
     const before = Date.now();

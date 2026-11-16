@@ -13,18 +13,26 @@ export function publicSummary(summary: Summary): Summary {
   };
 }
 
+export function summaryCacheKey(requestUrl: string): Request {
+  const url = new URL(requestUrl);
+  return new Request(`${url.origin}${url.pathname}`, { method: 'GET' });
+}
+
+function summaryHeaders(): HeadersInit {
+  return {
+    'content-type': 'application/json',
+    'access-control-allow-origin': '*',
+    'cache-control': `public, max-age=${SUMMARY_MAX_AGE_SECONDS}`,
+  };
+}
+
 export function mountSummary(routes: Api, storeFor: StoreFor, cache: Cache | null): void {
   routes.get('/summary', async (c) => {
-    const cached = cache ? await cache.match(c.req.raw) : undefined;
-    if (cached) return cached;
-    const body = publicSummary(await storeFor(c.env).summary());
-    const response = Response.json(body, {
-      headers: {
-        'access-control-allow-origin': '*',
-        'cache-control': `public, max-age=${SUMMARY_MAX_AGE_SECONDS}`,
-      },
-    });
-    if (cache) await cache.put(c.req.raw, response.clone());
-    return response;
+    const key = summaryCacheKey(c.req.url);
+    const cached = cache ? await cache.match(key) : undefined;
+    if (cached) return new Response(await cached.text(), { headers: summaryHeaders() });
+    const body = JSON.stringify(publicSummary(await storeFor(c.env).summary()));
+    if (cache) await cache.put(key, new Response(body, { headers: summaryHeaders() }));
+    return new Response(body, { headers: summaryHeaders() });
   });
 }
