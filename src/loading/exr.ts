@@ -62,6 +62,7 @@ function openLane(onBroken: (lane: Lane, reason: Error) => void): Lane | null {
 export function createExrPool(size = poolSize()): ExrPool {
   const lanes: Lane[] = [];
   let workersBroken = false;
+  let disposed = false;
   let nextId = 0;
 
   const breakLane = (lane: Lane, reason: Error) => {
@@ -103,6 +104,7 @@ export function createExrPool(size = poolSize()): ExrPool {
   return {
     async load(url, events = {}) {
       const buffer = await fetchBuffer(url, events);
+      if (disposed) throw new Error('The lightmap decoder was closed');
       events.decoding?.();
       const lane = freeLane();
       if (!lane) return textureFromDecoded(decodeExr(buffer));
@@ -114,7 +116,13 @@ export function createExrPool(size = poolSize()): ExrPool {
       }
     },
     dispose() {
-      for (const lane of lanes) lane.worker.terminate();
+      disposed = true;
+      const closed = new Error('The lightmap decoder was closed');
+      for (const lane of lanes) {
+        for (const waiting of lane.pending.values()) waiting.reject(closed);
+        lane.pending.clear();
+        lane.worker.terminate();
+      }
       lanes.length = 0;
     },
   };

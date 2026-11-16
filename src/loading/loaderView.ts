@@ -226,11 +226,13 @@ export function mountLoader(root: HTMLElement): LoaderView {
   }
   syncModeButtons();
 
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   function keepActiveInView(): void {
     const next = rows.find((row) => row.item.dataset.state !== 'done');
     if (!next) return;
     const top = Math.max(0, next.item.offsetTop - files.offsetTop - SCROLL_MARGIN);
-    if (Math.abs(files.scrollTop - top) > 2) files.scrollTo({ top, behavior: 'smooth' });
+    if (Math.abs(files.scrollTop - top) > 2) files.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
   }
 
   function renderStats(progress: Progress, now: number): void {
@@ -282,7 +284,7 @@ export function mountLoader(root: HTMLElement): LoaderView {
     },
     fail(message, id) {
       failed = true;
-      const culprit = (id ? rows.find((row) => row.id === id) : undefined)?.item ?? files.querySelector<HTMLElement>('.file');
+      const culprit = id ? rows.find((row) => row.id === id)?.item : rows.length === 0 ? (files.querySelector<HTMLElement>('.file') ?? undefined) : undefined;
       for (const item of files.querySelectorAll<HTMLElement>('.file')) {
         if (item.dataset.state === 'done') continue;
         const failedHere = item === culprit;
@@ -310,7 +312,7 @@ export function mountLoader(root: HTMLElement): LoaderView {
       light.rest();
       light.stop();
       root.classList.add('is-ready', 'is-leaving');
-      root.setAttribute('aria-hidden', 'true');
+      root.inert = true;
       window.setTimeout(() => root.classList.add('is-gone'), LEAVE_MS);
     },
     chosenMode,

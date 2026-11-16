@@ -43,7 +43,6 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
     step: (phase, done, count) => progress.step(phase, done, count),
   };
   const stage = await createStage(stageCanvas, manifest, report);
-  stage.onProjectOpen((project) => telemetry.track('project_open', { project }));
   const query = new URLSearchParams(window.location.search);
   const hold = query.has('hold');
   const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -64,12 +63,14 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   await stage.enter({ animate, hold });
   entered = true;
   document.documentElement.dataset.stage = 'entered';
+  stage.onProjectOpen((project) => telemetry.track('project_open', { project }));
   if (toggle) {
     mountModeToggle(toggle, stage.mode, (mode) => {
       stage.setMode(mode);
       telemetry.track('mode_change', { mode, from: 'toggle' });
     });
     toggle.hidden = false;
+    toggle.focus({ preventScroll: true });
   }
   if (readout) mountReadout(readout, { objects: stage.objects, lightmaps: stage.lightmaps }, stage.reading);
   if (stage.previewQuality) announce(PREVIEW_NOTICE);

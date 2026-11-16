@@ -339,9 +339,15 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   report.fetched(MASCOT_MODEL_PATH);
   report.processed(MASCOT_MODEL_PATH);
   const mascot = performer?.mascot ?? null;
-  const projectors = await createProjectors(scene, camera, canvas, (held) => {
-    controls.enabled = entered && !held;
-  });
+  const projectors = await createProjectors(
+    scene,
+    camera,
+    canvas,
+    (held) => {
+      controls.enabled = entered && !held;
+    },
+    () => entered,
+  );
   report.fetched(PROJECTOR_MODEL_PATH);
   report.processed(PROJECTOR_MODEL_PATH);
   const heldKeys = new Map<string, number>();

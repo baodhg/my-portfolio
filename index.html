@@ -922,8 +922,15 @@
         .glass-gleam {
           display: none;
         }
-        .loader {
+        .loader,
+        .files,
+        .loader.is-ready .glass {
           transition: none;
+        }
+        .loader.is-leaving .glass {
+          filter: none;
+          transform: translateY(var(--ready-shift));
+          transition: opacity 0.3s ease;
         }
       }
     </style>

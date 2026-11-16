@@ -51,3 +51,12 @@ test('the decoded pixels keep their own buffer so they can move between threads'
 test('a file that is not an EXR is refused with a clear reason', () => {
   assert.throws(() => decodeExr(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]).buffer), /EXR/);
 });
+
+test('a decoder closed after a failed load refuses late downloads instead of starting new workers', async () => {
+  const { createExrPool } = await import('./exr.ts');
+  const buffer = await sampleExr();
+  const url = `data:application/octet-stream;base64,${Buffer.from(buffer).toString('base64')}`;
+  const pool = createExrPool(2);
+  pool.dispose();
+  await assert.rejects(pool.load(url), /closed/);
+});

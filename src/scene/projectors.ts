@@ -437,7 +437,13 @@ async function fontsReady(): Promise<void> {
   await Promise.race([loading, new Promise((resolve) => setTimeout(resolve, 4000))]);
 }
 
-export async function createProjectors(scene: Scene, camera: PerspectiveCamera, canvas: HTMLCanvasElement, hold: (held: boolean) => void): Promise<Projectors | null> {
+export async function createProjectors(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  canvas: HTMLCanvasElement,
+  hold: (held: boolean) => void,
+  active: () => boolean = () => true,
+): Promise<Projectors | null> {
   let model: Object3D;
   try {
     model = (await new GLTFLoader().loadAsync(PROJECTOR_MODEL)).scene;
@@ -581,7 +587,7 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
     reportOpen();
   });
   window.addEventListener('keydown', (event) => {
-    if (!on) return;
+    if (!on || !active()) return;
     if (event.key === 'ArrowRight') slide(goal + 1);
     if (event.key === 'ArrowLeft') slide(goal - 1);
     reportOpen();
@@ -598,6 +604,7 @@ export async function createProjectors(scene: Scene, camera: PerspectiveCamera, 
     },
     onOpen(listener) {
       openListeners.push(listener);
+      if (reported) listener(reported);
     },
     capture(renderer) {
       if (!deck.visible) return;
