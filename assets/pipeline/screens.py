@@ -104,11 +104,11 @@ class Board:
         mesh.from_pydata([(px * PIXEL, -py * PIXEL, 0.0) for px, py in outline], [], [list(range(len(outline)))])
         self.place(bpy.data.objects.new('panel', mesh), color)
 
-    def text(self, x, y, body, size, color, kind='sans'):
+    def text(self, x, y, body, size, color, kind='sans', align='LEFT'):
         curve = bpy.data.curves.new('label', 'FONT')
         curve.body = body
         curve.size = size * PIXEL
-        curve.align_x = 'LEFT'
+        curve.align_x = align
         curve.align_y = 'TOP'
         font = load_font(kind)
         if font is not None:

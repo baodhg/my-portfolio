@@ -56,7 +56,6 @@ MAROON = '#5e1a14'
 WATERMARK = '#c6bb9a'
 LOTUS = '#d9788f'
 SHEET_PIXELS = (1980, 1400)
-GLYPH_WIDTH = {'upper': 0.7, 'lower': 0.5, 'space': 0.28, 'other': 0.5}
 
 screens.FONT_FILES.setdefault('serif', 'C:/Windows/Fonts/georgia.ttf')
 screens.FONT_FILES.setdefault('serif_bold', 'C:/Windows/Fonts/georgiab.ttf')
@@ -65,16 +64,8 @@ screens.FONT_FILES.setdefault('viet_bold', 'C:/Windows/Fonts/timesbd.ttf')
 screens.FONT_FILES.setdefault('viet_italic', 'C:/Windows/Fonts/timesi.ttf')
 
 
-def text_width(body, size):
-    total = 0.0
-    for char in body:
-        kind = 'space' if char == ' ' else 'upper' if char.isupper() else 'lower' if char.islower() else 'other'
-        total += GLYPH_WIDTH[kind] * size
-    return total
-
-
 def centred(board, y, body, size, color, kind):
-    board.text(board.width / 2 - text_width(body, size) / 2, y, body, size, color, kind)
+    board.text(board.width / 2, y, body, size, color, kind, align='CENTER')
 
 
 def disc(board, x, y, radius, color):
