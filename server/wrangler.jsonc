@@ -7,6 +7,8 @@
   "triggers": { "crons": ["0 3 * * *"] },
   "observability": { "enabled": true },
   "vars": {
-    "ALLOWED_ORIGINS": "https://baodhg.id.vn"
+    "ALLOWED_ORIGINS": "https://baodhg.id.vn",
+    "SUPABASE_URL": "https://mwpnfvebcrqzimqdedjs.supabase.co",
+    "ADMIN_USER_IDS": ""
   }
 }

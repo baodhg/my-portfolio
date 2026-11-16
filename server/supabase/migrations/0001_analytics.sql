@@ -162,10 +162,11 @@ $$;
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on public.visits, public.events from anon, authenticated;
     revoke all on public.daily_views, public.traffic_sources, public.link_clicks, public.project_opens, public.countries from anon, authenticated;
-    revoke all on function public.analytics_summary() from anon, authenticated;
-    revoke all on function public.analytics_stats(timestamptz, timestamptz) from anon, authenticated;
-    revoke all on function public.visit_source(text, text, text) from anon, authenticated;
+    revoke all on function public.analytics_summary() from public, anon, authenticated;
+    revoke all on function public.analytics_stats(timestamptz, timestamptz) from public, anon, authenticated;
+    revoke all on function public.visit_source(text, text, text) from public, anon, authenticated;
   end if;
 end
 $$;
