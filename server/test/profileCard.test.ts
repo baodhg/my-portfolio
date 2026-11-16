@@ -64,6 +64,12 @@ describe('GET /v1/analytics/github.svg', () => {
 });
 
 describe('renderProfileCard', () => {
+  it('writes one country and one view in the singular', () => {
+    const svg = renderProfileCard({ ...CARD, countries: 1, portfolioViews: 1 }, 'dark');
+    expect(svg).toContain('1 country · 1 view<');
+    expect(renderProfileCard(CARD, 'dark')).toContain('14 countries · 1,350 views<');
+  });
+
   it('escapes nothing it does not own: every value is a formatted number', () => {
     const svg = renderProfileCard({ ...CARD, profileViews: Number.NaN }, 'dark');
     expect(svg).not.toContain('NaN');

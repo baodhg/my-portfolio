@@ -42,7 +42,10 @@ export function renderProfileCard(card: ProfileCard | null, theme: CardTheme): s
   const colour = THEMES[theme];
   const font = `font-family="'Segoe UI', Ubuntu, 'Helvetica Neue', sans-serif"`;
   const today = card && Number.isFinite(card.profileViewsToday) ? `+${count(card.profileViewsToday)} today` : 'live from api.baodhg.id.vn';
-  const reach = card && Number.isFinite(card.countries) ? `${count(card.countries)} countries · ${count(card.portfolioViews)} views` : 'baodhg.id.vn';
+  const reach =
+    card && Number.isFinite(card.countries)
+      ? `${count(card.countries)} ${card.countries === 1 ? 'country' : 'countries'} · ${count(card.portfolioViews)} ${card.portfolioViews === 1 ? 'view' : 'views'}`
+      : 'baodhg.id.vn';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="495" height="195" viewBox="0 0 495 195" role="img" aria-label="GitHub profile views and portfolio visitors">
   <defs>
     <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${colour.edgeFrom}"/><stop offset="1" stop-color="${colour.edgeTo}"/></linearGradient>
