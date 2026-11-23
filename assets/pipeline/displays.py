@@ -34,8 +34,10 @@ WELL_MARGIN = 0.014
 KEY_GAP = 0.0028
 TRACKPAD = (0.131, 0.08)
 TRACKPAD_FRONT = 0.007
-SCREEN_CORNER = 0.0075
-NOTCH = (0.026, 0.0054)
+SCREEN_WIDTH = 0.3024
+SCREEN_HEIGHT = 0.1964
+SCREEN_CORNER = 0.006
+NOTCH = (0.026, 0.0064)
 NOTCH_CORNER = 0.0018
 KEY_ROWS = [
     [1.5] + [1.0] * 12 + [1.0],
@@ -167,6 +169,15 @@ def add_keyboard(part, top_z):
             x += span
 
 
+def top_rounded_rect(half_w, near, far, radius, steps=8):
+    points = [(half_w, far), (-half_w, far)]
+    for cx, start in ((-half_w + radius, 180), (half_w - radius, 270)):
+        for i in range(steps + 1):
+            a = math.radians(start + 90 * i / steps)
+            points.append((cx + radius * math.cos(a), near + radius + radius * math.sin(a)))
+    return points
+
+
 def build_macbook(collection):
     laptop = Part('macbook')
     aluminium = 'aluminium_anodised'
@@ -199,11 +210,11 @@ def build_macbook(collection):
         (inner, 0.0, 'bezel_black'),
         (0.0002, 0.0, 'bezel_black'),
     ], corner=10)
-    half_w = LAPTOP_WIDTH / 2 - bezel - 0.0012
+    half_w = SCREEN_WIDTH / 2
     near = -LAPTOP_DEPTH + bezel + 0.0012
-    far = -0.011
+    far = near + SCREEN_HEIGHT
     screen_z = inner - 0.0003
-    outline = rounded_rect(0.0, (near + far) / 2, half_w, (far - near) / 2, SCREEN_CORNER, corner=6)
+    outline = top_rounded_rect(half_w, near, far, SCREEN_CORNER)
     laptop.poly(
         [(x, y, screen_z) for x, y in outline],
         'screen_code',

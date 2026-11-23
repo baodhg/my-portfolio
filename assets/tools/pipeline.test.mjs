@@ -28,6 +28,10 @@ test('the GitHub wall hangs clear of the LED line and the certificate, inside th
   assert.equal(runBlender(join(PIPELINE, 'test_layout.py')), 0);
 });
 
+test('the MacBook glass has the real display aspect, square bottom corners and rounded top ones', () => {
+  assert.equal(runBlender(join(PIPELINE, 'test_devices.py')), 0);
+});
+
 test('the review gallery shows every catalogue item with its size and five views', () => {
   const items = readCatalog();
   const html = galleryHtml(items);
