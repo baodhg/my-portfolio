@@ -33,6 +33,18 @@ export type GithubNotification =
   | { kind: 'merged'; at: string; repo: string; number: number; title: string }
   | { kind: 'follower'; at: string; total: number; gained: number };
 
+export interface LocWeek {
+  week: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface GithubLoc {
+  syncedAt: string;
+  written: { additions: number; deletions: number; commits: number; weeks: LocWeek[] };
+  codebase: { repositories: number; code: number; languages: { name: string; code: number; files: number }[] };
+}
+
 export interface GithubSummary {
   login: string;
   createdAt: string;
@@ -65,6 +77,7 @@ export interface GithubSummary {
   commits: GithubCommit[];
   notifications: GithubNotification[];
   sources: { calendar: string; totals: string; aggregateSyncedAt: string | null };
+  loc?: GithubLoc | null;
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -104,8 +117,8 @@ export function summaryUrl(endpoint: string | null): string | null {
   return endpoint ? `${endpoint.replace(/\/+$/, '')}${SUMMARY_PATH}` : null;
 }
 
-export async function loadGithubSummary(options: { endpoint: string | null; fetcher?: typeof fetch; timeoutMs?: number }): Promise<GithubSummary | null> {
-  const url = summaryUrl(options.endpoint);
+export async function loadGithubSummary(options: { endpoint: string | null; url?: string; fetcher?: typeof fetch; timeoutMs?: number }): Promise<GithubSummary | null> {
+  const url = options.url ?? summaryUrl(options.endpoint);
   if (!url) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? SUMMARY_TIMEOUT_MS);

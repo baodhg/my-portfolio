@@ -34,6 +34,8 @@ import type { NightMixUniform } from './lightmapMaterial.ts';
 import { assetUrl, MASCOT_MODEL, MASCOT_MODEL_PATH, PROJECTOR_MODEL_PATH } from './manifest.ts';
 import { OPENING_SECONDS, OPENING_START, openingDistance } from './opening.ts';
 import { createProjectors } from './projectors.ts';
+import type { GithubSummary } from '../github/summary.ts';
+import { createGithubScreens } from './github/screens.ts';
 import { createTerminal } from './terminal.ts';
 import type { Terminal } from './terminal.ts';
 import { besideKeyboard, centreOf, createPerchScout, createTerrain, findStart, keyTops } from './terrain.ts';
@@ -97,6 +99,7 @@ export interface Stage {
   lightmaps: number;
   setMode(mode: Mode, instant?: boolean): void;
   showProject(id: string | null): void;
+  showGithub(summary: GithubSummary): void;
   onProjectOpen(listener: (id: string) => void): void;
   mode(): Mode;
   previewQuality: boolean;
@@ -343,6 +346,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
 
   const weather = createWeather(gltf.scene, exportedName, target);
   const terminal = createTerminal(gltf.scene);
+  const github = createGithubScreens(gltf.scene);
   const performer = await loadMascot(scene, gltf.scene, target, terminal, report);
   report.fetched(MASCOT_MODEL_PATH);
   report.processed(MASCOT_MODEL_PATH);
@@ -444,6 +448,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     rig.update(now / 1000, delta, eased);
     weather?.update(delta, eased, camera);
     projectors?.update(delta, eased);
+    github.update(now);
     if (mascot) {
       noticePointer(now);
       performer?.scout();
@@ -533,6 +538,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     objects: manifest.atlases.reduce((count, atlas) => count + atlas.objects.length, 0),
     lightmaps: manifest.atlases.length * manifest.modes.length,
     showProject: (id) => projectors?.show(id),
+    showGithub: (summary) => github.show(summary),
     onProjectOpen: (listener) => projectors?.onOpen(listener),
     previewQuality: manifest.preview,
   };

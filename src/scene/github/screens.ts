@@ -1,0 +1,44 @@
+import type { Object3D } from 'three';
+
+import { loadFaces } from '../../canvas/paint.ts';
+import type { GithubSummary } from '../../github/summary.ts';
+import { liveScreen } from '../liveScreen.ts';
+import { DASHBOARD_HEIGHT, DASHBOARD_WIDTH, drawDashboard } from './dashboard.ts';
+
+const WIDE_SCREEN = 'screen_wide';
+const REDRAW_MS = 60_000;
+const DASHBOARD_GLYPHS = 'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz0123456789 ·—→−’%+:#';
+
+export interface GithubScreens {
+  show(summary: GithubSummary): void;
+  update(nowMs: number): void;
+}
+
+export function createGithubScreens(room: Object3D): GithubScreens {
+  const wide = liveScreen(room, WIDE_SCREEN, DASHBOARD_WIDTH, DASHBOARD_HEIGHT);
+  let summary: GithubSummary | null = null;
+  let ready = false;
+  let drawnAt = -Infinity;
+
+  function draw(nowMs: number): void {
+    if (!summary || !ready) return;
+    drawnAt = nowMs;
+    if (wide) {
+      drawDashboard(wide.context, summary, new Date());
+      wide.present();
+    }
+  }
+
+  return {
+    show(next) {
+      summary = next;
+      void loadFaces(DASHBOARD_GLYPHS + next.login).then(() => {
+        ready = true;
+        draw(performance.now());
+      });
+    },
+    update(nowMs) {
+      if (ready && nowMs - drawnAt >= REDRAW_MS) draw(nowMs);
+    },
+  };
+}

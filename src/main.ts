@@ -1,3 +1,4 @@
+import { loadGithubSummary } from './github/summary.ts';
 import { DownloadError } from './loading/downloads.ts';
 import { mountLoader } from './loading/loaderView.ts';
 import { createProgress } from './loading/progress.ts';
@@ -20,10 +21,16 @@ if (!canvas || !toggle || !notice || !readout || !loaderRoot) {
 }
 const loader = mountLoader(loaderRoot);
 let entered = false;
+const endpoint = apiEndpoint({ configured: import.meta.env.VITE_API_URL, production: import.meta.env.PROD, hostname: window.location.hostname });
 const telemetry = startTelemetry(
-  apiEndpoint({ configured: import.meta.env.VITE_API_URL, production: import.meta.env.PROD, hostname: window.location.hostname }),
+  endpoint,
   () => ({ entered, mode: document.documentElement.dataset.mode === 'night' ? 'night' : 'day' }),
 );
+
+function githubSource(query: URLSearchParams): { endpoint: string | null; url?: string } {
+  const sample = import.meta.env.DEV ? query.get('github') : null;
+  return sample ? { endpoint: null, url: sample } : { endpoint };
+}
 
 function announce(message: string): void {
   if (!notice) return;
@@ -44,6 +51,7 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   };
   const stage = await createStage(stageCanvas, manifest, report);
   const query = new URLSearchParams(window.location.search);
+  void loadGithubSummary(githubSource(query)).then((summary) => summary && stage.showGithub(summary));
   const hold = query.has('hold');
   const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   stage.setMode(loader.chosenMode(), true);
