@@ -10,4 +10,5 @@ export interface Env {
   COLLECT_LIMIT?: AddressLimiter;
   GITHUB_TOKEN?: string;
   GITHUB_LOGIN?: string;
+  STATS_INGEST_TOKEN?: string;
 }

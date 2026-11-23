@@ -10,6 +10,6 @@ export default {
   fetch: app.fetch,
   scheduled: scheduledHandler({
     keepAlive: analyticsStore,
-    github: (bindings) => refreshGithub({ token: bindings.GITHUB_TOKEN, login: bindings.GITHUB_LOGIN ?? 'baodhg', store: githubStore(bindings) }),
+    github: (bindings) => refreshGithub({ token: bindings.GITHUB_TOKEN, login: bindings.GITHUB_LOGIN ?? 'baodhg', store: githubStore(bindings), aggregate: () => githubStore(bindings).latestAggregate() }),
   }),
 } satisfies ExportedHandler<Env>;

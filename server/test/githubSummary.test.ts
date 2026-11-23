@@ -67,7 +67,7 @@ describe('GET /v1/github/summary', () => {
     const body = await (await get(leaky)).json();
     const text = JSON.stringify(body);
     expect(text).not.toMatch(/ghp_secret|acme\/secret|someone@example\.com/);
-    const allowed = new Set(['login', 'createdAt', 'syncedAt', 'today', 'totals', 'contributions', 'activeDays', 'days', 'commits', 'nonMergeCommits', 'pullRequests', 'merged', 'issues', 'reviews', 'stars', 'followers', 'repositories', 'repositoriesTouched', 'rank', 'level', 'percentile', 'trophies', 'name', 'value', 'tier', 'step', 'of', 'streak', 'current', 'longest', 'length', 'from', 'to', 'lastActive', 'busiest', 'date', 'count', 'weekdays', 'hours', 'languages', 'color', 'share', 'dormant', 'weeks', 'notifications', 'kind', 'at', 'repo', 'number', 'title', 'total', 'gained', 'sha', 'message', 'sources', 'calendar', 'aggregateSyncedAt']);
+    const allowed = new Set(['login', 'createdAt', 'syncedAt', 'today', 'totals', 'contributions', 'activeDays', 'days', 'commits', 'nonMergeCommits', 'pullRequests', 'merged', 'issues', 'reviews', 'stars', 'followers', 'repositories', 'repositoriesTouched', 'rank', 'level', 'percentile', 'trophies', 'name', 'value', 'tier', 'step', 'of', 'streak', 'current', 'longest', 'length', 'from', 'to', 'lastActive', 'busiest', 'date', 'count', 'weekdays', 'hours', 'languages', 'color', 'share', 'dormant', 'weeks', 'notifications', 'kind', 'at', 'repo', 'number', 'title', 'total', 'gained', 'sha', 'message', 'sources', 'calendar', 'aggregateSyncedAt', 'loc', 'written', 'additions', 'deletions', 'week', 'codebase', 'code', 'files']);
     expect(keysDeep(body).filter((key) => !allowed.has(key))).toEqual([]);
   });
 

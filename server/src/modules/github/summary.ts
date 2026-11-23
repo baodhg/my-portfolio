@@ -16,6 +16,18 @@ const object = (value: unknown): Record<string, unknown> => (typeof value === 'o
 
 type Notification = { kind: 'star'; at: string; repo: string } | { kind: 'merged'; at: string; repo: string; number: number; title: string } | { kind: 'follower'; at: string; total: number; gained: number };
 
+function publicLoc(value: unknown) {
+  if (!value || typeof value !== 'object') return null;
+  const loc = object(value);
+  const written = object(loc.written);
+  const codebase = object(loc.codebase);
+  return {
+    syncedAt: str(loc.syncedAt),
+    written: { additions: num(written.additions), deletions: num(written.deletions), commits: num(written.commits), weeks: list(written.weeks, (week) => ({ week: str(week.week), additions: num(week.additions), deletions: num(week.deletions) })) },
+    codebase: { repositories: num(codebase.repositories), code: num(codebase.code), languages: list(codebase.languages, (language) => ({ name: str(language.name), code: num(language.code), files: num(language.files) })) },
+  };
+}
+
 export function publicGithub(record: GithubRecord) {
   const snapshot = object(record.snapshot);
   const totals = object(snapshot.totals);
@@ -65,6 +77,7 @@ export function publicGithub(record: GithubRecord) {
     commits: list(recent.commits, (commit) => ({ sha: str(commit.sha), repo: str(commit.repo), at: str(commit.at), message: str(commit.message) })),
     notifications,
     sources: { calendar: str(sources.calendar), totals: str(sources.totals), aggregateSyncedAt: strOrNull(sources.aggregateSyncedAt) },
+    loc: publicLoc(record.loc),
   };
 }
 

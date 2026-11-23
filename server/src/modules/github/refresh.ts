@@ -1,4 +1,5 @@
-import { buildSnapshot, type PrivateAggregate, type Snapshot, type YearCalendar } from './snapshot.ts';
+import { alignLocWeeks, type Aggregate } from './ingest.ts';
+import { buildSnapshot, type Snapshot, type YearCalendar } from './snapshot.ts';
 import type { GithubStore } from './store.ts';
 
 export interface RecentCommit {
@@ -30,6 +31,7 @@ export interface GithubRecord {
   takenAt: string;
   snapshot: Snapshot;
   recent: { commits: RecentCommit[]; stars: RecentStar[]; merged: RecentMerge[]; followers: RecentFollower[] };
+  loc?: (Aggregate['loc'] & { syncedAt: string }) | null;
 }
 
 const GRAPHQL = 'https://api.github.com/graphql';
@@ -108,7 +110,7 @@ function calendarQuery(years: number[]): string {
   return `query ($login: String!) { user(login: $login) { ${fields.join(' ')} } }`;
 }
 
-export async function fetchGithub(options: { token: string; login: string; fetcher: typeof fetch; aggregate: PrivateAggregate | null; now: Date }): Promise<GithubRecord> {
+export async function fetchGithub(options: { token: string; login: string; fetcher: typeof fetch; aggregate: Aggregate | null; now: Date }): Promise<GithubRecord> {
   const { token, login, fetcher, now } = options;
   const profileData = await graphql<ProfileData>(fetcher, token, PROFILE_QUERY, { login, merged: `author:${login} is:pr is:merged is:public sort:updated-desc` });
   const user = profileData.user;
@@ -150,7 +152,11 @@ export async function fetchGithub(options: { token: string; login: string; fetch
     .map((node) => ({ repo: node.repository.nameWithOwner, number: node.number, title: node.title.slice(0, 120), at: node.mergedAt }))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, RECENT_MERGES);
-  return { takenAt: now.toISOString(), snapshot, recent: { commits, stars, merged, followers: [] } };
+  const aggregate = options.aggregate;
+  const loc = aggregate
+    ? { syncedAt: aggregate.syncedAt, written: { ...aggregate.loc.written, weeks: alignLocWeeks(aggregate.loc.written.weeks, snapshot.weeks.map((week) => week[0]?.date ?? '')) }, codebase: aggregate.loc.codebase }
+    : null;
+  return { takenAt: now.toISOString(), snapshot, recent: { commits, stars, merged, followers: [] }, loc };
 }
 
 export function followerEvents(previous: unknown, record: GithubRecord): RecentFollower[] {
@@ -167,7 +173,7 @@ export async function refreshGithub(options: {
   login: string;
   store: GithubStore;
   fetcher?: typeof fetch;
-  aggregate?: () => Promise<PrivateAggregate | null>;
+  aggregate?: () => Promise<Aggregate | null>;
   now?: Date;
   log?: (line: string) => void;
 }): Promise<boolean> {

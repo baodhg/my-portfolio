@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-const migrations = ['0001_analytics.sql', '0002_profile_views.sql', '0003_github_snapshots.sql'].map((file) => readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8'));
+const migrations = ['0001_analytics.sql', '0002_profile_views.sql', '0003_github_snapshots.sql', '0005_github_aggregates.sql'].map((file) => readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8'));
 
 let db: PGlite;
 
@@ -14,6 +14,16 @@ beforeEach(async () => {
 async function save(n: number): Promise<void> {
   await db.query('select public.github_snapshot_save($1::jsonb)', [JSON.stringify({ n })]);
 }
+
+describe('github aggregate schema', () => {
+  it('keeps the 30 newest aggregates behind row level security', async () => {
+    for (let n = 1; n <= 31; n++) await db.query('select public.github_aggregate_save($1::jsonb)', [JSON.stringify({ n })]);
+    const { rows } = await db.query<{ count: number; oldest: number }>("select count(*)::int as count, min((body->>'n')::int) as oldest from public.github_aggregates");
+    expect(rows).toEqual([{ count: 30, oldest: 2 }]);
+    const security = await db.query<{ relrowsecurity: boolean }>("select relrowsecurity from pg_class where relname = 'github_aggregates'");
+    expect(security.rows).toEqual([{ relrowsecurity: true }]);
+  });
+});
 
 describe('github snapshot schema', () => {
   it('keeps row level security on with no policy, so only the service role can read', async () => {
