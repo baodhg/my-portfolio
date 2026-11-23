@@ -39,7 +39,7 @@ import { createGithubScreens } from './github/screens.ts';
 import { createTerminal } from './terminal.ts';
 import type { Terminal } from './terminal.ts';
 import { besideKeyboard, centreOf, createPerchScout, createTerrain, findStart, keyTops } from './terrain.ts';
-import { SESSIONS, responseSeconds } from './transcript.ts';
+import { SESSIONS, gitLogSession, responseSeconds } from './transcript.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
 import { firstPixelRatio, materialBatches, nextPixelRatio } from './warmup.ts';
@@ -265,7 +265,7 @@ async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal
   const seat = centreOf(seats);
   if (!start) return null;
   const typing = terminal
-    ? { keys: keyTops(keys), lines: SESSIONS.map((session) => session.prompt), screen: terminal.place, watchSeconds: responseSeconds(SESSIONS) + 1, idleSeconds: TYPING_IDLE_SECONDS }
+    ? { keys: keyTops(keys), lines: terminal.prompts, screen: terminal.place, watchSeconds: responseSeconds(SESSIONS) + 1, idleSeconds: TYPING_IDLE_SECONDS }
     : undefined;
   try {
     const gltf = await new GLTFLoader().loadAsync(MASCOT_MODEL, gltfProgress(report, MASCOT_MODEL_PATH));
@@ -538,7 +538,11 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     objects: manifest.atlases.reduce((count, atlas) => count + atlas.objects.length, 0),
     lightmaps: manifest.atlases.length * manifest.modes.length,
     showProject: (id) => projectors?.show(id),
-    showGithub: (summary) => github.show(summary),
+    showGithub(summary) {
+      github.show(summary);
+      const session = gitLogSession(summary.commits, new Date());
+      if (session) terminal?.learn(session);
+    },
     onProjectOpen: (listener) => projectors?.onOpen(listener),
     previewQuality: manifest.preview,
   };

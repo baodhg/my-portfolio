@@ -1,3 +1,6 @@
+import type { GithubCommit } from '../github/summary.ts';
+import { ago } from './github/charts.ts';
+
 export type Tone = 'prompt' | 'tool' | 'result' | 'say';
 
 export interface Line {
@@ -80,6 +83,32 @@ export const SESSIONS: Session[] = [
     ],
   },
 ];
+
+export const GIT_LOG_PROMPT = 'show my latest commits';
+export const GIT_LINE_LIMIT = 56;
+const GIT_LOG_COUNT = 6;
+
+function clip(line: string, limit: number): string {
+  if (line.length <= limit) return line;
+  const cut = line.slice(0, limit - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > limit / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+export function gitLogSession(commits: readonly GithubCommit[], now: Date): Session | null {
+  const latest = commits.slice(0, GIT_LOG_COUNT);
+  const newest = latest[0];
+  if (!newest) return null;
+  const repo = newest.repo.split('/').pop() ?? newest.repo;
+  return {
+    prompt: GIT_LOG_PROMPT,
+    steps: [
+      { tone: 'tool', text: `Bash(git log --oneline -${GIT_LOG_COUNT})`, after: 0.6 },
+      ...latest.map((commit, index) => ({ tone: 'result' as const, text: clip(`${commit.sha} ${commit.message}`, GIT_LINE_LIMIT), after: index === 0 ? 0.7 : 0.25 })),
+      { tone: 'say', text: clip(`Last push ${ago(newest.at, now)} to ${repo}.`, GIT_LINE_LIMIT), after: 0.6 },
+    ],
+  };
+}
 
 export function responseSeconds(sessions: Session[]): number {
   return Math.max(...sessions.map((session) => session.steps.reduce((total, step) => total + step.after, 0)));

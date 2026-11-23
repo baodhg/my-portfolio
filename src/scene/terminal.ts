@@ -3,11 +3,13 @@ import type { Object3D } from 'three';
 import type { Place } from '../library/mascot.ts';
 import { liveScreen } from './liveScreen.ts';
 import { SESSIONS, createTranscript } from './transcript.ts';
-import type { Tone } from './transcript.ts';
+import type { Session, Tone } from './transcript.ts';
 
 export interface Terminal {
   hold(label: string | null): void;
   update(deltaSeconds: number): void;
+  learn(session: Session): void;
+  prompts: string[];
   place: Place;
 }
 
@@ -34,7 +36,9 @@ export function createTerminal(room: Object3D): Terminal | null {
   const screen = liveScreen(room, SCREEN_MATERIAL, WIDTH, HEIGHT);
   if (!screen) return null;
   const { context, centre, present } = screen;
-  const transcript = createTranscript(SESSIONS, VISIBLE_LINES);
+  const sessions = [...SESSIONS];
+  const prompts = sessions.map((session) => session.prompt);
+  const transcript = createTranscript(sessions, VISIBLE_LINES);
   let drawn = -1;
   let cursor = true;
   let blink = 0;
@@ -106,6 +110,15 @@ export function createTerminal(room: Object3D): Terminal | null {
   return {
     place: { x: centre.x, z: centre.z },
     hold: (label) => transcript.hold(label),
+    prompts,
+    learn(session) {
+      const known = sessions.findIndex((entry) => entry.prompt === session.prompt);
+      if (known >= 0) sessions[known] = session;
+      else {
+        sessions.push(session);
+        prompts.push(session.prompt);
+      }
+    },
     update(deltaSeconds) {
       transcript.tick(deltaSeconds);
       blink += deltaSeconds;
