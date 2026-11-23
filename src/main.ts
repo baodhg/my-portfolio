@@ -1,11 +1,12 @@
 import { loadGithubSummary } from './github/summary.ts';
+import { liveUrl, loadLiveFeed } from './scene/macbook/liveFeed.ts';
 import { DownloadError } from './loading/downloads.ts';
 import { mountLoader } from './loading/loaderView.ts';
 import { createProgress } from './loading/progress.ts';
 import { sceneDownloads } from './loading/sceneDownloads.ts';
 import { loadManifest } from './scene/manifest.ts';
 import { createStage, type StageLoadReport } from './scene/stage.ts';
-import { apiEndpoint, startTelemetry } from './telemetry/telemetry.ts';
+import { VISITOR_KEY, apiEndpoint, startTelemetry } from './telemetry/telemetry.ts';
 import { mountModeToggle } from './ui/modeToggle.ts';
 import { mountReadout } from './ui/readout.ts';
 
@@ -32,6 +33,14 @@ function githubSource(query: URLSearchParams): { endpoint: string | null; url?: 
   return sample ? { endpoint: null, url: sample } : { endpoint };
 }
 
+function storedVisitor(): string | null {
+  try {
+    return window.localStorage.getItem(VISITOR_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function announce(message: string): void {
   if (!notice) return;
   notice.textContent = message;
@@ -52,6 +61,7 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   const stage = await createStage(stageCanvas, manifest, report);
   const query = new URLSearchParams(window.location.search);
   void loadGithubSummary(githubSource(query)).then((summary) => summary && stage.showGithub(summary));
+  stage.setLiveSource(() => loadLiveFeed(liveUrl(endpoint, storedVisitor())));
   const hold = query.has('hold');
   const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   stage.setMode(loader.chosenMode(), true);

@@ -37,6 +37,10 @@ import { createProjectors } from './projectors.ts';
 import type { GithubSummary } from '../github/summary.ts';
 import { mountWallTip } from '../ui/wallTip.ts';
 import { createGithubScreens } from './github/screens.ts';
+import sizes from 'virtual:asset-sizes';
+import { createRadio } from '../audio/radio.ts';
+import type { LiveFeed } from './macbook/apps.ts';
+import { createMacbook } from './macbook/shell.ts';
 import { createTerminal } from './terminal.ts';
 import type { Terminal } from './terminal.ts';
 import { besideKeyboard, centreOf, createPerchScout, createTerrain, findStart, keyTops } from './terrain.ts';
@@ -101,6 +105,7 @@ export interface Stage {
   setMode(mode: Mode, instant?: boolean): void;
   showProject(id: string | null): void;
   showGithub(summary: GithubSummary): void;
+  setLiveSource(load: () => Promise<LiveFeed | null>): void;
   onProjectOpen(listener: (id: string) => void): void;
   mode(): Mode;
   previewQuality: boolean;
@@ -117,6 +122,33 @@ async function loadLightmap(pool: ExrPool, url: string, events: ExrEvents, maxSi
   texture.repeat.set(1, -1);
   texture.offset.set(0, 1);
   return texture;
+}
+
+function sceneStats(room: Object3D, manifest: SceneManifest, lightmaps: Map<string, LightmapPair>) {
+  let objects = 0, vertices = 0, triangles = 0;
+  const materials = new Set<string>();
+  room.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    objects += 1;
+    const position = node.geometry.getAttribute('position');
+    vertices += position?.count ?? 0;
+    triangles += node.geometry.index ? node.geometry.index.count / 3 : (position?.count ?? 0) / 3;
+    for (const material of [node.material].flat()) if (material && typeof material.name === 'string') materials.add(material.name);
+  });
+  const widths = [...new Set([...lightmaps.values()].flatMap((pair) => [pair.day, pair.night]).map((texture) => (texture.image as { width?: number } | null)?.width ?? 0).filter((value) => value > 0))].sort((a, b) => a - b);
+  const bytes = (predicate: (key: string) => boolean) => Object.entries(sizes).filter(([key]) => predicate(key)).reduce((sum, [, value]) => sum + value, 0) / 1e6;
+  return {
+    objects,
+    vertices,
+    triangles: Math.round(triangles),
+    materials: materials.size,
+    atlases: manifest.atlases.length,
+    maps: manifest.atlases.length * manifest.modes.length,
+    atlasSizes: widths.length ? (widths.length > 1 ? `${widths[0]}² – ${widths[widths.length - 1]}²` : `${widths[0]}²`) : '—',
+    exrMB: bytes((key) => key.startsWith('scene/') && key.endsWith('.exr')),
+    glbMB: bytes((key) => key === `scene/${manifest.model}`),
+    preview: manifest.preview,
+  };
 }
 
 async function loadLightmaps(manifest: SceneManifest, report: StageLoadReport): Promise<Map<string, LightmapPair>> {
@@ -348,6 +380,31 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   const weather = createWeather(gltf.scene, exportedName, target);
   const terminal = createTerminal(gltf.scene);
   const github = createGithubScreens(gltf.scene);
+  const radio = createRadio();
+  let liveSource: () => Promise<LiveFeed | null> = async () => null;
+  const macbook = createMacbook(gltf.scene, {
+    camera,
+    target,
+    radio,
+    constrained: lightmapLimit(browserTraits()) !== Number.POSITIVE_INFINITY,
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    stats: sceneStats(gltf.scene, manifest, lightmaps),
+    live: () => liveSource(),
+  });
+  document.addEventListener('visibilitychange', () => radio.suspend(document.hidden));
+  const pressed = { x: 0, y: 0, at: 0 };
+  const screenRay = new Raycaster();
+  canvas.addEventListener('pointerdown', (event) => {
+    pressed.x = event.clientX;
+    pressed.y = event.clientY;
+    pressed.at = performance.now();
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    if (!entered || !macbook || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 5 || performance.now() - pressed.at > 600) return;
+    screenRay.setFromCamera(new Vector2((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2), camera);
+    const hit = screenRay.intersectObjects(macbook.meshes, false)[0];
+    if (hit?.uv) macbook.click(hit.uv.x, hit.uv.y, performance.now());
+  });
   const performer = await loadMascot(scene, gltf.scene, target, terminal, report);
   report.fetched(MASCOT_MODEL_PATH);
   report.processed(MASCOT_MODEL_PATH);
@@ -466,6 +523,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     weather?.update(delta, eased, camera);
     projectors?.update(delta, eased);
     github.update(now);
+    macbook?.update(now);
     if (entered) hoverWall(now);
     if (mascot) {
       noticePointer(now);
@@ -556,6 +614,9 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     objects: manifest.atlases.reduce((count, atlas) => count + atlas.objects.length, 0),
     lightmaps: manifest.atlases.length * manifest.modes.length,
     showProject: (id) => projectors?.show(id),
+    setLiveSource(load) {
+      liveSource = load;
+    },
     showGithub(summary) {
       github.show(summary);
       const session = gitLogSession(summary.commits, new Date());

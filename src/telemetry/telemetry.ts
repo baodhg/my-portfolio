@@ -1,6 +1,6 @@
 export const PRODUCTION_API = 'https://api.baodhg.id.vn';
 const COLLECT_PATH = '/v1/analytics/collect';
-const VISITOR_KEY = 'baodhg.visitor';
+export const VISITOR_KEY = 'baodhg.visitor';
 const OPT_OUT_KEY = 'baodhg.notrack';
 const MAX_BATCH = 50;
 const FLUSH_EVERY_MS = 10_000;
