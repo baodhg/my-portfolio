@@ -37,6 +37,20 @@ export interface ProfileCard {
   countries: number;
 }
 
+export interface LiveEvent {
+  name: string;
+  country: string | null;
+  minutesAgo: number;
+  project: string | null;
+}
+
+export interface Live {
+  countries: { country: string; views: number }[];
+  events: LiveEvent[];
+  visitors: number;
+  you: { number: number; country?: string | null } | null;
+}
+
 export interface ProfileViewRow {
   page: string;
   user_agent: string | null;
@@ -58,6 +72,7 @@ export interface AnalyticsStore {
   ping(): Promise<void>;
   recordProfileView(row: ProfileViewRow): Promise<void>;
   profileCard(): Promise<ProfileCard>;
+  live(viewer: string | null): Promise<Live>;
 }
 
 export interface MemoryStore extends AnalyticsStore {
@@ -68,9 +83,10 @@ export interface MemoryStore extends AnalyticsStore {
 
 export const EMPTY_SUMMARY: Summary = { views: 0, visitors: 0, since: null, countries: [] };
 export const EMPTY_STATS: Stats = { days: [], sources: [], links: [], countries: [], projects: [], events: [] };
+export const EMPTY_LIVE: Live = { countries: [], events: [], visitors: 0, you: null };
 export const EMPTY_PROFILE_CARD: ProfileCard = { profileViews: 0, profileViewsToday: 0, portfolioViews: 0, visitors: 0, fromGithub: 0, countries: 0 };
 
-export function memoryStore(fixtures: { summary?: Summary; stats?: Stats; profileCard?: ProfileCard | undefined } = {}): MemoryStore {
+export function memoryStore(fixtures: { summary?: Summary; stats?: Stats; profileCard?: ProfileCard | undefined; live?: Live } = {}): MemoryStore {
   const visits: StoredVisit[] = [];
   const events: EventRow[] = [];
   const profileViews: ProfileViewRow[] = [];
@@ -105,6 +121,9 @@ export function memoryStore(fixtures: { summary?: Summary; stats?: Stats; profil
     },
     async profileCard() {
       return fixtures.profileCard ?? EMPTY_PROFILE_CARD;
+    },
+    async live() {
+      return fixtures.live ?? EMPTY_LIVE;
     },
   };
 }
@@ -145,6 +164,9 @@ export function supabaseStore(config: SupabaseConfig, fetcher: typeof fetch = de
     },
     async profileCard() {
       return (await call('rpc/profile_card', { body: {} })).json<ProfileCard>();
+    },
+    async live(viewer) {
+      return (await call('rpc/analytics_live', { body: { viewer } })).json<Live>();
     },
   };
 }
