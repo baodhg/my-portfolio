@@ -9,6 +9,13 @@ import materials
 SHARP_EDGE_DEGREES = 40
 
 
+def bounds(objects):
+    corners = [ob.matrix_world @ Vector(c) for ob in objects for c in ob.bound_box]
+    lo = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
+    hi = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
+    return lo, hi
+
+
 def rounded_rect(cx, cy, hw, hh, radius, corner=8):
     points = []
     centers = [(hw - radius, hh - radius, 0), (-hw + radius, hh - radius, 90), (-hw + radius, -hh + radius, 180), (hw - radius, -hh + radius, 270)]

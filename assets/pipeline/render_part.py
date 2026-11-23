@@ -8,6 +8,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import materials
+from kit import bounds
 import studio
 
 MODULE, BUILDER, OUT_DIR = sys.argv[sys.argv.index('--') + 1:]
@@ -23,13 +24,6 @@ VIEWS = os.environ.get('PREVIEW_VIEWS', 'shape,beauty,night').split(',')
 KEY_WATTS_PER_M2 = 30.0
 FILL_WATTS_PER_M2 = 4.0
 RIM_WATTS_PER_M2 = 12.0
-
-
-def bounds(objects):
-    corners = [ob.matrix_world @ Vector(c) for ob in objects for c in ob.bound_box]
-    lo = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
-    hi = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
-    return lo, hi
 
 
 def aim(scene, camera, centre, direction, sphere_radius):

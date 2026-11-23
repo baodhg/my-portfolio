@@ -7,17 +7,11 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scene_setup
+from kit import bounds
 import studio
 
 LED_CLEARANCE = 0.07
 FRAME_CLEARANCE = 0.08
-
-
-def bounds(objects):
-    corners = [ob.matrix_world @ Vector(corner) for ob in objects for corner in ob.bound_box]
-    low = Vector(tuple(min(c[axis] for c in corners) for axis in range(3)))
-    high = Vector(tuple(max(c[axis] for c in corners) for axis in range(3)))
-    return low, high
 
 
 def segment_distance(point, a, b):
