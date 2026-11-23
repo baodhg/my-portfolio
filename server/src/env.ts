@@ -8,4 +8,6 @@ export interface Env {
   SUPABASE_SECRET_KEY: string;
   ADMIN_USER_IDS: string;
   COLLECT_LIMIT?: AddressLimiter;
+  GITHUB_TOKEN?: string;
+  GITHUB_LOGIN?: string;
 }

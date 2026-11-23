@@ -10,7 +10,7 @@ describe('keepAlive', () => {
   it('touches the database once per scheduled run', async () => {
     let pings = 0;
     const store = { ...memoryStore(), ping: async () => void pings++ };
-    const handler = scheduledHandler(() => store);
+    const handler = scheduledHandler({ keepAlive: () => store, github: async () => undefined });
     const context = createExecutionContext();
     await handler(createScheduledController({ cron: '0 3 * * *' }), ENV, context);
     await waitOnExecutionContext(context);

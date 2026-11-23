@@ -4,12 +4,13 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-10-15",
   "routes": [{ "pattern": "api.baodhg.id.vn", "custom_domain": true }],
-  "triggers": { "crons": ["0 3 * * *"] },
+  "triggers": { "crons": ["0 3 * * *", "0 * * * *"] },
   "observability": { "enabled": true },
   "ratelimits": [{ "name": "COLLECT_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }],
   "vars": {
     "ALLOWED_ORIGINS": "https://baodhg.id.vn",
     "SUPABASE_URL": "https://mwpnfvebcrqzimqdedjs.supabase.co",
-    "ADMIN_USER_IDS": ""
+    "ADMIN_USER_IDS": "",
+    "GITHUB_LOGIN": "baodhg"
   }
 }

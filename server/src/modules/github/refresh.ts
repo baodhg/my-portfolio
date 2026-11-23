@@ -1,0 +1,171 @@
+import { buildSnapshot, type PrivateAggregate, type Snapshot, type YearCalendar } from './snapshot.ts';
+import type { GithubStore } from './store.ts';
+
+export interface RecentCommit {
+  sha: string;
+  repo: string;
+  at: string;
+  message: string;
+}
+
+export interface RecentStar {
+  repo: string;
+  at: string;
+}
+
+export interface RecentMerge {
+  repo: string;
+  number: number;
+  title: string;
+  at: string;
+}
+
+export interface GithubRecord {
+  takenAt: string;
+  snapshot: Snapshot;
+  recent: { commits: RecentCommit[]; stars: RecentStar[]; merged: RecentMerge[] };
+}
+
+const GRAPHQL = 'https://api.github.com/graphql';
+const API = 'https://api.github.com';
+const RECENT_COMMITS = 20;
+const RECENT_STARS = 10;
+
+const PROFILE_QUERY = `query ($login: String!, $merged: String!) {
+  user(login: $login) {
+    login
+    createdAt
+    followers { totalCount }
+    repositories(ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, first: 100) {
+      totalCount
+      nodes { name isPrivate stargazerCount stargazers(first: ${RECENT_STARS}, orderBy: { field: STARRED_AT, direction: DESC }) { edges { starredAt } } }
+    }
+    pullRequests { totalCount }
+    merged: pullRequests(states: MERGED) { totalCount }
+    issues { totalCount }
+    contributionsCollection { contributionYears }
+  }
+  mergedPullRequests: search(query: $merged, type: ISSUE, first: 5) {
+    nodes { ... on PullRequest { title number mergedAt repository { nameWithOwner isPrivate } } }
+  }
+}`;
+
+interface ProfileData {
+  user: {
+    login: string;
+    createdAt: string;
+    followers: { totalCount: number };
+    repositories: { totalCount: number; nodes: { name: string; isPrivate: boolean; stargazerCount: number; stargazers: { edges: { starredAt: string }[] } }[] };
+    pullRequests: { totalCount: number };
+    merged: { totalCount: number };
+    issues: { totalCount: number };
+    contributionsCollection: { contributionYears: number[] };
+  } | null;
+  mergedPullRequests: { nodes: ({ title?: string; number?: number; mergedAt?: string; repository?: { nameWithOwner: string; isPrivate: boolean } } | null)[] };
+}
+
+type CalendarData = { user: Record<string, { totalPullRequestReviewContributions: number; contributionCalendar: YearCalendar }> | null };
+
+interface CommitSearch {
+  total_count: number;
+  items: { sha: string; commit: { message: string; author: { date: string } | null }; repository: { full_name: string; private: boolean } }[];
+}
+
+export function vietnamDate(now: Date): string {
+  return new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+}
+
+function headers(token: string): HeadersInit {
+  return { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'baodhg-api', 'x-github-api-version': '2022-11-28' };
+}
+
+async function expectOk(response: Response, what: string): Promise<Response> {
+  if (!response.ok) throw new Error(`GitHub ${what} failed: ${response.status} ${(await response.text()).slice(0, 200)}`);
+  return response;
+}
+
+async function graphql<T>(fetcher: typeof fetch, token: string, query: string, variables: Record<string, unknown>): Promise<T> {
+  const response = await expectOk(await fetcher(GRAPHQL, { method: 'POST', headers: { ...headers(token), 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }) }), 'GraphQL');
+  const body = await response.json<{ data?: T; errors?: { message: string }[] }>();
+  if (body.errors?.length) throw new Error(`GitHub GraphQL failed: ${body.errors.map((error) => error.message).join('; ')}`);
+  if (!body.data) throw new Error('GitHub GraphQL returned no data');
+  return body.data;
+}
+
+function calendarQuery(years: number[]): string {
+  const fields = years
+    .filter((year) => Number.isInteger(year) && year > 2000 && year < 3000)
+    .map((year) => `y${year}: contributionsCollection(from: "${year}-01-01T00:00:00Z", to: "${year}-12-31T23:59:59Z") { totalPullRequestReviewContributions contributionCalendar { weeks { contributionDays { date contributionCount contributionLevel } } } }`);
+  return `query ($login: String!) { user(login: $login) { ${fields.join(' ')} } }`;
+}
+
+export async function fetchGithub(options: { token: string; login: string; fetcher: typeof fetch; aggregate: PrivateAggregate | null; now: Date }): Promise<GithubRecord> {
+  const { token, login, fetcher, now } = options;
+  const profileData = await graphql<ProfileData>(fetcher, token, PROFILE_QUERY, { login, merged: `author:${login} is:pr is:merged is:public sort:updated-desc` });
+  const user = profileData.user;
+  if (!user) throw new Error(`GitHub user ${login} not found`);
+  const years = [...user.contributionsCollection.contributionYears].sort((a, b) => a - b);
+  const calendarData = await graphql<CalendarData>(fetcher, token, calendarQuery(years), { login });
+  const collections = Object.values(calendarData.user ?? {});
+  const publicRepos = user.repositories.nodes.filter((repo) => !repo.isPrivate);
+  const query = new URLSearchParams({ q: `author:${login} is:public`, sort: 'author-date', order: 'desc', per_page: String(RECENT_COMMITS) });
+  const search = await (await expectOk(await fetcher(`${API}/search/commits?${query}`, { headers: headers(token) }), 'commit search')).json<CommitSearch>();
+  const snapshot = buildSnapshot({
+    profile: {
+      login: user.login,
+      createdAt: user.createdAt,
+      followers: user.followers.totalCount,
+      repositories: user.repositories.totalCount,
+      stars: publicRepos.reduce((sum, repo) => sum + repo.stargazerCount, 0),
+      pullRequests: user.pullRequests.totalCount,
+      merged: user.merged.totalCount,
+      issues: user.issues.totalCount,
+      reviews: collections.reduce((sum, collection) => sum + collection.totalPullRequestReviewContributions, 0),
+      commits: search.total_count,
+    },
+    calendars: collections.map((collection) => collection.contributionCalendar),
+    aggregate: options.aggregate,
+    today: vietnamDate(now),
+  });
+  const commits = search.items
+    .filter((item) => !item.repository.private && item.commit.author)
+    .map((item) => ({ sha: item.sha.slice(0, 7), repo: item.repository.full_name, at: new Date(item.commit.author?.date ?? 0).toISOString(), message: (item.commit.message.split('\n')[0] ?? '').slice(0, 120) }));
+  const stars = publicRepos
+    .flatMap((repo) => repo.stargazers.edges.map((edge) => ({ repo: repo.name, at: edge.starredAt })))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, RECENT_STARS);
+  const merged = profileData.mergedPullRequests.nodes
+    .filter((node): node is Required<NonNullable<typeof node>> => Boolean(node?.repository && !node.repository.isPrivate && node.mergedAt && node.title && node.number))
+    .map((node) => ({ repo: node.repository.nameWithOwner, number: node.number, title: node.title.slice(0, 120), at: node.mergedAt }));
+  return { takenAt: now.toISOString(), snapshot, recent: { commits, stars, merged } };
+}
+
+export async function refreshGithub(options: {
+  token: string | undefined;
+  login: string;
+  store: GithubStore;
+  fetcher?: typeof fetch;
+  aggregate?: () => Promise<PrivateAggregate | null>;
+  now?: Date;
+  log?: (line: string) => void;
+}): Promise<boolean> {
+  const log = options.log ?? console.error;
+  if (!options.token) {
+    log('github refresh skipped: GITHUB_TOKEN is not set');
+    return false;
+  }
+  try {
+    const record = await fetchGithub({
+      token: options.token,
+      login: options.login,
+      fetcher: options.fetcher ?? ((input, init) => fetch(input, init)),
+      aggregate: options.aggregate ? await options.aggregate() : null,
+      now: options.now ?? new Date(),
+    });
+    await options.store.saveSnapshot(record);
+    return true;
+  } catch (error) {
+    log(`github refresh failed, keeping the previous snapshot: ${error instanceof Error ? error.message : String(error)}`);
+    return false;
+  }
+}

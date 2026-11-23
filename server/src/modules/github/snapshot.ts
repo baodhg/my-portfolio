@@ -28,6 +28,7 @@ export interface PublicProfile {
   merged: number;
   issues: number;
   reviews: number;
+  commits?: number;
 }
 
 export interface Language {
@@ -228,7 +229,7 @@ export function buildSnapshot(input: { profile: PublicProfile; calendars: YearCa
     contributions: days.reduce((sum, day) => sum + day.count, 0),
     activeDays: days.filter((day) => day.count > 0).length,
     days: days.length,
-    commits: aggregate?.commits ?? null,
+    commits: aggregate?.commits ?? profile.commits ?? null,
     nonMergeCommits: aggregate?.nonMergeCommits ?? null,
     pullRequests: counts.pullRequests,
     merged: counts.merged,
