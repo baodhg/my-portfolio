@@ -1,7 +1,7 @@
-import { Box3, CanvasTexture, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
 import type { Object3D } from 'three';
 
 import type { Place } from '../library/mascot.ts';
+import { liveScreen } from './liveScreen.ts';
 import { SESSIONS, createTranscript } from './transcript.ts';
 import type { Tone } from './transcript.ts';
 
@@ -31,27 +31,9 @@ const BLINK_SECONDS = 0.53;
 const TONE_COLOR: Record<Tone, string> = { prompt: WHITE, tool: WHITE, result: MUTED, say: TEXT };
 
 export function createTerminal(room: Object3D): Terminal | null {
-  const screens = new Set<MeshStandardMaterial>();
-  const bounds = new Box3();
-  room.traverse((node) => {
-    if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial) || node.material.name !== SCREEN_MATERIAL) return;
-    screens.add(node.material);
-    bounds.expandByObject(node);
-  });
-  const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
-  const context = canvas.getContext('2d');
-  if (screens.size === 0 || !context) return null;
-  const texture = new CanvasTexture(canvas);
-  texture.flipY = false;
-  texture.colorSpace = SRGBColorSpace;
-  for (const screen of screens) {
-    if (screen.emissiveMap) texture.channel = screen.emissiveMap.channel;
-    screen.emissiveMap = texture;
-    screen.needsUpdate = true;
-  }
-  const centre = bounds.getCenter(new Vector3());
+  const screen = liveScreen(room, SCREEN_MATERIAL, WIDTH, HEIGHT);
+  if (!screen) return null;
+  const { context, centre, present } = screen;
   const transcript = createTranscript(SESSIONS, VISIBLE_LINES);
   let drawn = -1;
   let cursor = true;
@@ -117,7 +99,7 @@ export function createTerminal(room: Object3D): Terminal | null {
       context.fillRect(70 + context.measureText(typed).width, INPUT_TOP + 17, 10, 22);
     }
     write('? for shortcuts', 30, INPUT_TOP + 74, MUTED, 15);
-    texture.needsUpdate = true;
+    present();
   }
 
   draw();
