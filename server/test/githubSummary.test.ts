@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { Env } from '../src/env.ts';
 import { githubModule } from '../src/modules/github/module.ts';
-import { refreshGithub, type GithubRecord } from '../src/modules/github/refresh.ts';
+import { followerEvents, refreshGithub, type GithubRecord } from '../src/modules/github/refresh.ts';
 import { buildSnapshot, type PublicProfile, type YearCalendar } from '../src/modules/github/snapshot.ts';
 import { githubMemoryStore } from '../src/modules/github/store.ts';
 import aggregate from './fixtures/github/aggregate.json';
@@ -81,6 +81,28 @@ describe('GET /v1/github/summary', () => {
     await app.request('https://api.baodhg.id.vn/v1/github/summary', {}, ENV);
     await app.request(`https://api.baodhg.id.vn/v1/github/summary?fresh=${crypto.randomUUID()}`, {}, ENV);
     expect(asked).toBe(1);
+  });
+});
+
+describe('followerEvents', () => {
+  const current = (followers: number): GithubRecord => ({ ...structuredClone(RECORD), takenAt: '2026-11-23T06:00:00.000Z', snapshot: { ...structuredClone(RECORD.snapshot), totals: { ...RECORD.snapshot.totals, followers } } });
+
+  it('adds nothing on the very first snapshot', () => {
+    expect(followerEvents(undefined, current(5))).toEqual([]);
+  });
+
+  it('adds nothing when followers drop, but keeps earlier gains', () => {
+    expect(followerEvents({ ...RECORD, snapshot: { ...RECORD.snapshot, totals: { ...RECORD.snapshot.totals, followers: 6 } } }, current(5))).toEqual(RECORD.recent.followers);
+  });
+});
+
+describe('HEAD /v1/github/summary', () => {
+  it('answers like GET', async () => {
+    const store = githubMemoryStore();
+    await store.saveSnapshot(RECORD);
+    const response = await createApp([githubModule(() => store, { cache: null })]).request('https://api.baodhg.id.vn/v1/github/summary', { method: 'HEAD' }, ENV);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('public, max-age=600');
   });
 });
 

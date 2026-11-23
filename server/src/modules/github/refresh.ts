@@ -37,6 +37,7 @@ const API = 'https://api.github.com';
 const RECENT_COMMITS = 20;
 const RECENT_STARS = 10;
 const RECENT_FOLLOWERS = 5;
+const RECENT_MERGES = 5;
 
 const PROFILE_QUERY = `query ($login: String!, $merged: String!) {
   user(login: $login) {
@@ -52,7 +53,7 @@ const PROFILE_QUERY = `query ($login: String!, $merged: String!) {
     issues { totalCount }
     contributionsCollection { contributionYears }
   }
-  mergedPullRequests: search(query: $merged, type: ISSUE, first: 5) {
+  mergedPullRequests: search(query: $merged, type: ISSUE, first: 20) {
     nodes { ... on PullRequest { title number mergedAt repository { nameWithOwner isPrivate } } }
   }
 }`;
@@ -75,6 +76,7 @@ type CalendarData = { user: Record<string, { totalPullRequestReviewContributions
 
 interface CommitSearch {
   total_count: number;
+  incomplete_results?: boolean;
   items: { sha: string; commit: { message: string; author: { date: string } | null }; repository: { full_name: string; private: boolean } }[];
 }
 
@@ -114,9 +116,11 @@ export async function fetchGithub(options: { token: string; login: string; fetch
   const years = [...user.contributionsCollection.contributionYears].sort((a, b) => a - b);
   const calendarData = await graphql<CalendarData>(fetcher, token, calendarQuery(years), { login });
   const collections = Object.values(calendarData.user ?? {});
+  if (years.length === 0 || collections.length !== years.length) throw new Error(`GitHub returned calendars for ${collections.length} of ${years.length} years`);
   const publicRepos = user.repositories.nodes.filter((repo) => !repo.isPrivate);
   const query = new URLSearchParams({ q: `author:${login} is:public`, sort: 'author-date', order: 'desc', per_page: String(RECENT_COMMITS) });
   const search = await (await expectOk(await fetcher(`${API}/search/commits?${query}`, { headers: headers(token) }), 'commit search')).json<CommitSearch>();
+  if (search.incomplete_results) throw new Error('GitHub commit search returned incomplete results');
   const snapshot = buildSnapshot({
     profile: {
       login: user.login,
@@ -143,7 +147,9 @@ export async function fetchGithub(options: { token: string; login: string; fetch
     .slice(0, RECENT_STARS);
   const merged = profileData.mergedPullRequests.nodes
     .filter((node): node is Required<NonNullable<typeof node>> => Boolean(node?.repository && !node.repository.isPrivate && node.mergedAt && node.title && node.number))
-    .map((node) => ({ repo: node.repository.nameWithOwner, number: node.number, title: node.title.slice(0, 120), at: node.mergedAt }));
+    .map((node) => ({ repo: node.repository.nameWithOwner, number: node.number, title: node.title.slice(0, 120), at: node.mergedAt }))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, RECENT_MERGES);
   return { takenAt: now.toISOString(), snapshot, recent: { commits, stars, merged, followers: [] } };
 }
 

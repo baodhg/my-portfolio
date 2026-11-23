@@ -51,18 +51,75 @@ const commitResponse = {
   ],
 };
 
-function github(overrides: { status?: number; errors?: boolean } = {}): { fetcher: typeof fetch; requests: { url: string; body: string; headers: Headers }[] } {
+function github(overrides: { status?: number; errors?: boolean; calendar?: unknown; commits?: unknown; profile?: unknown } = {}): { fetcher: typeof fetch; requests: { url: string; body: string; headers: Headers }[] } {
   const requests: { url: string; body: string; headers: Headers }[] = [];
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input), body = String(init?.body ?? '');
     requests.push({ url, body, headers: new Headers(init?.headers) });
     if (overrides.status) return new Response('{"message":"API rate limit exceeded"}', { status: overrides.status });
-    if (url.includes('/search/commits')) return Response.json(commitResponse);
+    if (url.includes('/search/commits')) return Response.json(overrides.commits ?? commitResponse);
     if (overrides.errors) return Response.json({ errors: [{ message: 'Something went wrong' }] });
-    return Response.json(body.includes('contributionCalendar') ? calendarResponse : profileResponse);
+    return Response.json(body.includes('contributionCalendar') ? (overrides.calendar ?? calendarResponse) : (overrides.profile ?? profileResponse));
   }) as typeof fetch;
   return { fetcher, requests };
 }
+
+describe('refreshGithub refuses partial data', () => {
+  async function refuse(overrides: Parameters<typeof github>[0]): Promise<{ saved: unknown[]; logged: string }> {
+    const store = githubMemoryStore();
+    const logged: string[] = [];
+    const ok = await refreshGithub({ token: 't', login: 'baodhg', store, fetcher: github(overrides).fetcher, now: NOW, log: (line) => logged.push(line) });
+    expect(ok).toBe(false);
+    return { saved: store.snapshots, logged: logged.join('\n') };
+  }
+
+  it('when a requested year comes back without its calendar', async () => {
+    const { y2023: _dropped, ...rest } = calendarResponse.data.user;
+    const { saved, logged } = await refuse({ calendar: { data: { user: rest } } });
+    expect(saved).toEqual([]);
+    expect(logged).toMatch(/3 of 4 years/);
+  });
+
+  it('when the calendar user is missing entirely', async () => {
+    const { saved } = await refuse({ calendar: { data: { user: null } } });
+    expect(saved).toEqual([]);
+  });
+
+  it('when the commit search is incomplete', async () => {
+    const { saved, logged } = await refuse({ commits: { ...commitResponse, incomplete_results: true } });
+    expect(saved).toEqual([]);
+    expect(logged).toMatch(/incomplete/);
+  });
+
+  it('when GitHub answers 429', async () => {
+    const { saved, logged } = await refuse({ status: 429 });
+    expect(saved).toEqual([]);
+    expect(logged).toMatch(/429/);
+  });
+});
+
+describe('refreshGithub asks GitHub for public data only', () => {
+  it('scopes every query to public repositories', async () => {
+    const { fetcher, requests } = github();
+    await refreshGithub({ token: 't', login: 'baodhg', store: githubMemoryStore(), fetcher, now: NOW });
+    const profile = JSON.parse(requests.find((request) => request.body.includes('followers'))?.body ?? '{}');
+    expect(profile.query).toContain('privacy: PUBLIC');
+    expect(profile.variables.merged).toContain('is:public');
+    const search = new URL(requests.find((request) => request.url.includes('/search/commits'))?.url ?? 'https://x');
+    expect(search.searchParams.get('q')).toBe('author:baodhg is:public');
+  });
+
+  it('lists the newest merges by merge time, not by last update', async () => {
+    const store = githubMemoryStore();
+    const profile = structuredClone(profileResponse);
+    profile.data.mergedPullRequests.nodes = [
+      { title: 'old but recently commented', number: 1, mergedAt: '2025-01-01T00:00:00Z', repository: { nameWithOwner: 'a/b', isPrivate: false } },
+      { title: 'merged today', number: 2, mergedAt: '2026-11-23T01:00:00Z', repository: { nameWithOwner: 'a/b', isPrivate: false } },
+    ];
+    await refreshGithub({ token: 't', login: 'baodhg', store, fetcher: github({ profile }).fetcher, now: NOW });
+    expect((store.snapshots[0] as GithubRecord).recent.merged.map((merge) => merge.number)).toEqual([2, 1]);
+  });
+});
 
 describe('refreshGithub', () => {
   it('saves an all-time snapshot with only public recent activity', async () => {

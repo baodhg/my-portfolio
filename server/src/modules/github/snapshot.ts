@@ -121,7 +121,9 @@ export function mergeCalendars(calendars: YearCalendar[], from: string, to: stri
   for (const calendar of calendars) {
     for (const week of calendar.weeks) {
       for (const day of week.contributionDays) {
-        if (day.date < from || day.date > to || byDate.has(day.date)) continue;
+        if (day.date < from || day.date > to) continue;
+        const seen = byDate.get(day.date);
+        if (seen && seen.count >= day.contributionCount) continue;
         byDate.set(day.date, { date: day.date, count: day.contributionCount, level: levelOf(day), weekday: weekdayOf(day.date) });
       }
     }

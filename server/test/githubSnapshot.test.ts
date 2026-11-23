@@ -24,6 +24,13 @@ describe('mergeCalendars', () => {
     expect(days.map((d) => [d.date, d.count])).toEqual([['2024-12-31', 2], ['2025-01-01', 3]]);
   });
 
+  it('keeps the real count when a year-edge padding day reports zero, whichever calendar comes first', () => {
+    const real = { weeks: [{ contributionDays: [day('2025-01-01', 7)] }] };
+    const padding = { weeks: [{ contributionDays: [day('2025-01-01', 0)] }] };
+    expect(mergeCalendars([padding, real], '2025-01-01', '2025-01-01')[0]).toMatchObject({ count: 7, level: 2 });
+    expect(mergeCalendars([real, padding], '2025-01-01', '2025-01-01')[0]).toMatchObject({ count: 7, level: 2 });
+  });
+
   it('reads the level from contributionLevel when GitHub sends it, else from the colour', () => {
     const days = mergeCalendars([{ weeks: [{ contributionDays: [{ date: '2025-01-01', contributionCount: 4, contributionLevel: 'THIRD_QUARTILE' }, { date: '2025-01-02', contributionCount: 1, color: '#9be9a8' }] }] }], '2025-01-01', '2025-01-02');
     expect(days.map((d) => d.level)).toEqual([3, 1]);
