@@ -18,11 +18,11 @@ export function summaryCacheKey(requestUrl: string): Request {
   return new Request(`${url.origin}${url.pathname}`, { method: 'GET' });
 }
 
-function summaryHeaders(): HeadersInit {
+export function publicJsonHeaders(maxAgeSeconds: number): HeadersInit {
   return {
     'content-type': 'application/json',
     'access-control-allow-origin': '*',
-    'cache-control': `public, max-age=${SUMMARY_MAX_AGE_SECONDS}`,
+    'cache-control': `public, max-age=${maxAgeSeconds}`,
   };
 }
 
@@ -30,9 +30,9 @@ export function mountSummary(routes: Api, storeFor: StoreFor, cache: Cache | nul
   routes.get('/summary', async (c) => {
     const key = summaryCacheKey(c.req.url);
     const cached = cache ? await cache.match(key) : undefined;
-    if (cached) return new Response(await cached.text(), { headers: summaryHeaders() });
+    if (cached) return new Response(await cached.text(), { headers: publicJsonHeaders(SUMMARY_MAX_AGE_SECONDS) });
     const body = JSON.stringify(publicSummary(await storeFor(c.env).summary()));
-    if (cache) await cache.put(key, new Response(body, { headers: summaryHeaders() }));
-    return new Response(body, { headers: summaryHeaders() });
+    if (cache) await cache.put(key, new Response(body, { headers: publicJsonHeaders(SUMMARY_MAX_AGE_SECONDS) }));
+    return new Response(body, { headers: publicJsonHeaders(SUMMARY_MAX_AGE_SECONDS) });
   });
 }

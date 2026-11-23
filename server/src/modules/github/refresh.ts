@@ -20,16 +20,23 @@ export interface RecentMerge {
   at: string;
 }
 
+export interface RecentFollower {
+  at: string;
+  total: number;
+  gained: number;
+}
+
 export interface GithubRecord {
   takenAt: string;
   snapshot: Snapshot;
-  recent: { commits: RecentCommit[]; stars: RecentStar[]; merged: RecentMerge[] };
+  recent: { commits: RecentCommit[]; stars: RecentStar[]; merged: RecentMerge[]; followers: RecentFollower[] };
 }
 
 const GRAPHQL = 'https://api.github.com/graphql';
 const API = 'https://api.github.com';
 const RECENT_COMMITS = 20;
 const RECENT_STARS = 10;
+const RECENT_FOLLOWERS = 5;
 
 const PROFILE_QUERY = `query ($login: String!, $merged: String!) {
   user(login: $login) {
@@ -137,7 +144,16 @@ export async function fetchGithub(options: { token: string; login: string; fetch
   const merged = profileData.mergedPullRequests.nodes
     .filter((node): node is Required<NonNullable<typeof node>> => Boolean(node?.repository && !node.repository.isPrivate && node.mergedAt && node.title && node.number))
     .map((node) => ({ repo: node.repository.nameWithOwner, number: node.number, title: node.title.slice(0, 120), at: node.mergedAt }));
-  return { takenAt: now.toISOString(), snapshot, recent: { commits, stars, merged } };
+  return { takenAt: now.toISOString(), snapshot, recent: { commits, stars, merged, followers: [] } };
+}
+
+export function followerEvents(previous: unknown, record: GithubRecord): RecentFollower[] {
+  const before = previous as Partial<GithubRecord> | undefined;
+  const earlier = Array.isArray(before?.recent?.followers) ? before.recent.followers : [];
+  const was = before?.snapshot?.totals?.followers;
+  const now = record.snapshot.totals.followers;
+  const gained = typeof was === 'number' && now > was ? [{ at: record.takenAt, total: now, gained: now - was }] : [];
+  return [...gained, ...earlier].slice(0, RECENT_FOLLOWERS);
 }
 
 export async function refreshGithub(options: {
@@ -162,6 +178,8 @@ export async function refreshGithub(options: {
       aggregate: options.aggregate ? await options.aggregate() : null,
       now: options.now ?? new Date(),
     });
+    const [previous] = await options.store.recentSnapshots(1);
+    record.recent.followers = followerEvents(previous, record);
     await options.store.saveSnapshot(record);
     return true;
   } catch (error) {
