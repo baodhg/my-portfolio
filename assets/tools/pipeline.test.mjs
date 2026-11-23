@@ -24,6 +24,10 @@ test('every catalogue item builds at its declared real-world size with library m
   assert.equal(runBlender(join(PIPELINE, 'test_catalog.py')), 0);
 });
 
+test('the GitHub wall hangs clear of the LED line and the certificate, inside the main view', () => {
+  assert.equal(runBlender(join(PIPELINE, 'test_layout.py')), 0);
+});
+
 test('the review gallery shows every catalogue item with its size and five views', () => {
   const items = readCatalog();
   const html = galleryHtml(items);

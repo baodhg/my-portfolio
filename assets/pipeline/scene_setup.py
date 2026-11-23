@@ -10,6 +10,7 @@ import decor
 import desk
 import displays
 import furniture
+import github_wall
 import laptop_stand
 import mascot
 import neon
@@ -56,6 +57,7 @@ LAYOUT = [
     ('room', awards.build_certificate_wall, at((-0.86, studio.WALL_Y - 0.0126 * CERTIFICATE_SCALE, 1.5)) @ Matrix.Scale(CERTIFICATE_SCALE, 4)),
     ('devices', phone.build_iphone, at((-0.7, -0.3, MAT), 0.15)),
     ('furniture', neon.build_neon_sign, at((-0.05, studio.WALL_Y - neon.WALL_GAP, 1.52))),
+    ('room', github_wall.build_github_wall, at((github_wall.LEFT + github_wall.WIDTH / 2, studio.WALL_Y - github_wall.WALL_GAP - github_wall.BACKER, github_wall.LOW))),
     ('devices', displays.build_curved_monitor, at((-0.25, 0.12, TOP))),
     ('devices', displays.build_vertical_monitor, at((-1.05, -0.01, TOP), 0.3)),
     ('devices', laptop_stand.build_laptop_stand, STAND),
