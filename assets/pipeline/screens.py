@@ -435,3 +435,23 @@ def topographic(name='print_topographic', width=1800, height=800):
 
 
 GENERATORS = {'code_editor': code_editor, 'dashboard': dashboard, 'terminal': terminal, 'topographic': topographic, 'video_editor': video_editor}
+CAPTURE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'screens')
+CAPTURES = {'dashboard': 'dashboard.png', 'phone': 'phone.png', 'video_editor': 'macbook.png'}
+
+
+def captured(key):
+    file = CAPTURES.get(key)
+    path = os.path.join(CAPTURE_DIR, file) if file else None
+    if not path or not os.path.exists(path):
+        return None
+
+    def load():
+        name = 'capture_' + key
+        existing = bpy.data.images.get(name)
+        if existing is not None:
+            return existing
+        image = bpy.data.images.load(path)
+        image.name = name
+        image.pack()
+        return image
+    return load

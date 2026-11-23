@@ -206,7 +206,7 @@ def generator_for(spec):
     import screens
     if 'source' in spec:
         importlib.import_module(spec['source'])
-    return screens.GENERATORS[spec['screen']]
+    return screens.captured(spec['screen']) or screens.GENERATORS[spec['screen']]
 
 
 def light_screen(material, spec):

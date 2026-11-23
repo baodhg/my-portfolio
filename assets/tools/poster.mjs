@@ -24,7 +24,7 @@ export function posterFiles(mode) {
   return { sharp: `poster-${mode}.webp`, tiny: `poster-${mode}-tiny.webp` };
 }
 
-function findChrome() {
+export function findChrome() {
   const found = CHROME_CANDIDATES.find((path) => path && existsSync(path));
   if (!found) throw new Error('Chrome was not found. Set CHROME_PATH.');
   return found;
@@ -32,7 +32,7 @@ function findChrome() {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-async function waitFor(check, timeoutMs, what) {
+export async function waitFor(check, timeoutMs, what) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     if (await check()) return;
@@ -41,7 +41,7 @@ async function waitFor(check, timeoutMs, what) {
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-async function startViteServer(port) {
+export async function startViteServer(port) {
   const server = spawn(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['vite', '--port', String(port), '--strictPort'], {
     cwd: ROOT,
     stdio: 'ignore',
@@ -52,7 +52,7 @@ async function startViteServer(port) {
   return { url, stop: () => server.kill() };
 }
 
-async function openDevtools(chromePath, port, profile) {
+export async function openDevtools(chromePath, port, profile) {
   const chrome = spawn(
     chromePath,
     ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--ignore-gpu-blocklist', '--hide-scrollbars', `--window-size=${WIDTH},${HEIGHT}`, 'about:blank'],
