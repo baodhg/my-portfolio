@@ -3,6 +3,7 @@ import type { Object3D } from 'three';
 import { loadFaces } from '../../canvas/paint.ts';
 import type { GithubSummary } from '../../github/summary.ts';
 import { liveScreen } from '../liveScreen.ts';
+import { createPhoneScreen } from '../phoneScreen.ts';
 import { DASHBOARD_HEIGHT, DASHBOARD_WIDTH, drawDashboard } from './dashboard.ts';
 
 const WIDE_SCREEN = 'screen_wide';
@@ -16,6 +17,7 @@ export interface GithubScreens {
 
 export function createGithubScreens(room: Object3D): GithubScreens {
   const wide = liveScreen(room, WIDE_SCREEN, DASHBOARD_WIDTH, DASHBOARD_HEIGHT);
+  const phone = createPhoneScreen(room);
   let summary: GithubSummary | null = null;
   let ready = false;
   let drawnAt = -Infinity;
@@ -32,12 +34,14 @@ export function createGithubScreens(room: Object3D): GithubScreens {
   return {
     show(next) {
       summary = next;
+      phone?.show(next);
       void loadFaces(DASHBOARD_GLYPHS + next.login).then(() => {
         ready = true;
         draw(performance.now());
       });
     },
     update(nowMs) {
+      phone?.update(new Date());
       if (ready && nowMs - drawnAt >= REDRAW_MS) draw(nowMs);
     },
   };
