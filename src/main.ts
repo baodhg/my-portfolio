@@ -8,12 +8,14 @@ import { loadManifest } from './scene/manifest.ts';
 import { createStage, type StageLoadReport } from './scene/stage.ts';
 import { VISITOR_KEY, apiEndpoint, startTelemetry } from './telemetry/telemetry.ts';
 import { mountModeToggle } from './ui/modeToggle.ts';
+import { mountSoundToggle } from './ui/soundToggle.ts';
 import { mountReadout } from './ui/readout.ts';
 
 const PREVIEW_NOTICE = 'Preview-quality lighting. Run "npm run assets" for the full bake.';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage');
 const toggle = document.querySelector<HTMLButtonElement>('#mode-toggle');
+const soundButton = document.querySelector<HTMLButtonElement>('#sound-toggle');
 const notice = document.querySelector<HTMLElement>('#notice');
 const readout = document.querySelector<HTMLElement>('#readout');
 const loaderRoot = document.querySelector<HTMLElement>('#loader');
@@ -89,6 +91,10 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
     });
     toggle.hidden = false;
     toggle.focus({ preventScroll: true });
+  }
+  if (soundButton) {
+    mountSoundToggle(soundButton, stage.sound);
+    soundButton.hidden = false;
   }
   if (readout) mountReadout(readout, { objects: stage.objects, lightmaps: stage.lightmaps }, stage.reading);
   if (stage.previewQuality) announce(PREVIEW_NOTICE);

@@ -106,6 +106,7 @@ export interface Stage {
   showProject(id: string | null): void;
   showGithub(summary: GithubSummary): void;
   setLiveSource(load: () => Promise<LiveFeed | null>): void;
+  sound: { playing(): boolean; toggle(): Promise<void> };
   onProjectOpen(listener: (id: string) => void): void;
   mode(): Mode;
   previewQuality: boolean;
@@ -381,6 +382,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   const terminal = createTerminal(gltf.scene);
   const github = createGithubScreens(gltf.scene);
   const radio = createRadio();
+  const soundClock = performance.now();
   let liveSource: () => Promise<LiveFeed | null> = async () => null;
   const macbook = createMacbook(gltf.scene, {
     camera,
@@ -616,6 +618,13 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     showProject: (id) => projectors?.show(id),
     setLiveSource(load) {
       liveSource = load;
+    },
+    sound: {
+      playing: () => radio.playing,
+      toggle: async () => {
+        await radio.ready;
+        await radio.toggle((performance.now() - soundClock) / 1000);
+      },
     },
     showGithub(summary) {
       github.show(summary);

@@ -50,7 +50,8 @@
         height: 100%;
         touch-action: none;
       }
-      #mode-toggle {
+      #mode-toggle,
+      #sound-toggle {
         position: fixed;
         top: 20px;
         right: 20px;
@@ -70,7 +71,15 @@
           color 0.4s ease,
           border-color 0.4s ease;
       }
-      #mode-toggle:focus-visible {
+      #sound-toggle {
+        right: 108px;
+        min-width: 0;
+      }
+      #sound-toggle[aria-pressed='true'] {
+        border-color: rgba(255, 61, 139, 0.6);
+      }
+      #mode-toggle:focus-visible,
+      #sound-toggle:focus-visible {
         outline: 2px solid var(--ink);
         outline-offset: 3px;
       }
@@ -588,6 +597,7 @@
         }
       }
       :root[data-stage='entered'] #mode-toggle,
+      :root[data-stage='entered'] #sound-toggle,
       :root[data-stage='entered'] #readout {
         animation: ui-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards;
       }
@@ -908,6 +918,7 @@
         .file,
         .enter,
         :root[data-stage='entered'] #mode-toggle,
+        :root[data-stage='entered'] #sound-toggle,
         :root[data-stage='entered'] #readout,
         .glass-sheen i,
         .glass-gleam i,
@@ -986,6 +997,7 @@
       </section>
     </div>
     <button id="mode-toggle" type="button" hidden>Day</button>
+    <button id="sound-toggle" type="button" aria-pressed="false" hidden>Radio</button>
     <p id="notice" role="alert" hidden></p>
     <p id="readout" aria-label="Scene readout" hidden>
       <span><b data-readout="frames"></b> fps</span>
