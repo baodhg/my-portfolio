@@ -12,6 +12,7 @@ export interface Radio {
   songTime(seconds: number): number;
   toggle(seconds: number): Promise<void>;
   suspend(hidden: boolean): void;
+  onChange(listener: () => void): void;
 }
 
 type Preferences = Pick<Storage, 'getItem' | 'setItem'> | null;
@@ -40,12 +41,14 @@ function render(seed: string): Promise<Song> {
         resolve(event.data);
         worker.terminate();
       };
-      worker.onerror = () => {
+      worker.onerror = (event) => {
+        console.warn(`Radio worker failed, rendering on the main thread: ${event.message}`);
         worker.terminate();
         resolve(synthesize(seed));
       };
       worker.postMessage(seed);
-    } catch {
+    } catch (error) {
+      console.warn(`Radio worker unavailable, rendering on the main thread: ${error instanceof Error ? error.message : String(error)}`);
       resolve(synthesize(seed));
     }
   });
@@ -63,6 +66,10 @@ export function createRadio(options: { storage?: Preferences; seed?: string; aud
   let wanted = readWanted(storage);
   let output: { context: AudioContext; source: AudioBufferSourceNode; gain: GainNode; startAt: number } | null = null;
   let clockOffset = 0;
+  const listeners = new Set<() => void>();
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
   const ready = (options.render ?? render)(options.seed ?? seedFor(new Date())).then((rendered) => {
     song = rendered;
   });
@@ -94,9 +101,8 @@ export function createRadio(options: { storage?: Preferences; seed?: string; aud
       for (let b = 0; b < BINS; b++) out[b] = (song.frames[at * BINS + b] ?? 0) * (1 - f) + (song.frames[next * BINS + b] ?? 0) * f;
     },
     async toggle(seconds) {
-      if (!song) return;
-      const position = songTime(seconds);
       if (output) {
+        const position = songTime(seconds);
         const stopping = output;
         output = null;
         clockOffset = position - seconds;
@@ -104,9 +110,14 @@ export function createRadio(options: { storage?: Preferences; seed?: string; aud
         setTimeout(() => void stopping.context.close(), 300);
         wanted = false;
         writeWanted(storage, false);
+        changed();
         return;
       }
       const context = options.audio ? options.audio() : new AudioContext();
+      const resumed = context.resume();
+      await ready;
+      if (!song) return;
+      const position = songTime(seconds);
       const buffer = context.createBuffer(2, song.left.length, song.rate);
       buffer.copyToChannel(song.left as Float32Array<ArrayBuffer>, 0);
       buffer.copyToChannel(song.right as Float32Array<ArrayBuffer>, 1);
@@ -121,7 +132,11 @@ export function createRadio(options: { storage?: Preferences; seed?: string; aud
       output = { context, source, gain, startAt: context.currentTime - position };
       wanted = true;
       writeWanted(storage, true);
-      await context.resume();
+      await resumed;
+      changed();
+    },
+    onChange(listener) {
+      listeners.add(listener);
     },
     suspend(hidden) {
       if (!output) return;

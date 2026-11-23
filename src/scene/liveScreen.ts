@@ -1,4 +1,4 @@
-import { Box3, CanvasTexture, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { Box3, CanvasTexture, LinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
 import type { Object3D } from 'three';
 
 export interface LiveScreen {
@@ -29,6 +29,8 @@ export function liveScreen(room: Object3D, materialName: string, width: number, 
   const texture = new CanvasTexture(canvas);
   texture.flipY = false;
   texture.colorSpace = SRGBColorSpace;
+  texture.generateMipmaps = false;
+  texture.minFilter = LinearFilter;
   for (const screen of screens) {
     if (screen.emissiveMap) texture.channel = screen.emissiveMap.channel;
     screen.emissiveMap = texture;

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { soundLabel } from './soundToggle.ts';
+import { SOUND_LABEL, soundText } from './soundToggle.ts';
 
-test('says what the radio button will do', () => {
-  assert.equal(soundLabel(false).text, 'Radio');
-  assert.match(soundLabel(false).aria, /^Play/);
-  assert.equal(soundLabel(true).text, 'Radio on');
-  assert.match(soundLabel(true).aria, /Turn the sound off/);
+test('keeps a fixed accessible name and shows the state in the visible text', () => {
+  assert.equal(SOUND_LABEL, 'Radio');
+  assert.equal(soundText(false), 'Radio');
+  assert.equal(soundText(true), 'Radio on');
+  assert.ok(soundText(true).startsWith(SOUND_LABEL));
 });

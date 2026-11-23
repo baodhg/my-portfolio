@@ -23,6 +23,13 @@ const DIRTY: Record<AppKey, (w: number, h: number) => [number, number, number, n
   blender: (w, h) => [[0, 52, w - 300, h - 52 - 22]],
   audience: (w, h) => [[24, 24, 862, 645], [CONTENT.w - 24 - 360 + 16, 40, 336, 400], [24, 24 + 645 + 18, w - 48, h - (24 + 645 + 18) - 24]],
 };
+const TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+const OUTSIDE = (() => {
+  const path = typeof Path2D === 'undefined' ? null : new Path2D();
+  path?.rect(0, 0, W, H);
+  path?.roundRect(MAIN.x, MAIN.y, MAIN.w, MAIN.h, 12);
+  return path;
+})();
 const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
 const easeOut = (p: number) => 1 - (1 - p) ** 4;
 const lerp = (a: Slot, b: Slot, e: number): Slot => ({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, w: a.w + (b.w - a.w) * e, h: a.h + (b.h - a.h) * e, skew: a.skew + (b.skew - a.skew) * e });
@@ -178,7 +185,7 @@ export function createMacbook(room: Object3D, options: MacbookOptions): Macbook 
   }
 
   function frameFor(key: AppKey, t: number, detail: number): AppFrame {
-    return { t, since: switcher.since(key), detail, clock: new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date()) };
+    return { t, since: switcher.since(key), detail, clock: TIME.format(new Date()) };
   }
 
   function drawApp(ctx: CanvasRenderingContext2D, key: AppKey, t: number, detail: number): void {
@@ -275,10 +282,7 @@ export function createMacbook(room: Object3D, options: MacbookOptions): Macbook 
       } else {
         if (fresh) {
           out.save();
-          const outside = new Path2D();
-          outside.rect(0, 0, W, H);
-          outside.roundRect(MAIN.x, MAIN.y, MAIN.w, MAIN.h, 12);
-          out.clip(outside, 'evenodd');
+          if (OUTSIDE) out.clip(OUTSIDE, 'evenodd');
           out.drawImage(desk, 0, 0);
           out.restore();
         }
@@ -338,7 +342,12 @@ export function createMacbook(room: Object3D, options: MacbookOptions): Macbook 
         if (key === 'blender') blenderStatic(ctx, CONTENT.w, CONTENT.h, blender);
         else if (key === 'audience') audienceStatic(ctx, CONTENT.w, CONTENT.h);
         else void options.radio.ready.then(() => {
+          ctx.save();
+          rr(ctx, 0, 0, WINDOW.w, WINDOW.h, 12);
+          ctx.clip();
+          ctx.translate(0, BAR);
           radioStatic(ctx, CONTENT.w, CONTENT.h, options.radio.song?.seed ?? '', BPM, KEY);
+          ctx.restore();
           deskKey = null;
         });
         ctx.restore();
@@ -358,8 +367,8 @@ export function createMacbook(room: Object3D, options: MacbookOptions): Macbook 
       const t = (nowMs - clockStart) / 1000;
       switcher.tick(t);
       if (nowMs - lastDraw < frameEvery) return;
-      refreshFeed(nowMs);
       if (!visible()) return;
+      refreshFeed(nowMs);
       const dt = Math.min(0.1, Math.max(0, t - lastSeconds));
       lastSeconds = t;
       lastDraw = nowMs;
@@ -374,7 +383,10 @@ export function createMacbook(room: Object3D, options: MacbookOptions): Macbook 
       if (picked) return void switcher.choose(picked, t);
       if (switcher.active === 'radio') {
         const button = radioButton(CONTENT.w, CONTENT.h);
-        if (Math.hypot(x - (MAIN.x + button.x), y - (MAIN.y + BAR + button.y)) < button.r) return void options.radio.toggle(t);
+        if (Math.hypot(x - (MAIN.x + button.x), y - (MAIN.y + BAR + button.y)) < button.r) {
+          options.radio.toggle(t).catch((error: unknown) => console.warn(`Radio could not start: ${error instanceof Error ? error.message : String(error)}`));
+          return;
+        }
       }
       switcher.choose(APPS[(APPS.indexOf(switcher.active) + 1) % APPS.length] ?? 'blender', t);
     },

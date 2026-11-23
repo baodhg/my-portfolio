@@ -108,7 +108,8 @@ export async function loadFaces(glyphs: string, faces: [number, string][] = FACE
   if (typeof document === 'undefined' || !document.fonts) return false;
   try {
     await Promise.all(faces.map(([weight, family]) => document.fonts.load(font(weight, 30, family), glyphs)));
-  } catch {
+  } catch (error) {
+    console.warn(`Fonts failed to load: ${error instanceof Error ? error.message : String(error)}`);
     return false;
   }
   const missing = faces.filter(([weight, family]) => !document.fonts.check(font(weight, 30, family), glyphs));

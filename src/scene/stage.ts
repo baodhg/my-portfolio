@@ -106,7 +106,7 @@ export interface Stage {
   showProject(id: string | null): void;
   showGithub(summary: GithubSummary): void;
   setLiveSource(load: () => Promise<LiveFeed | null>): void;
-  sound: { playing(): boolean; toggle(): Promise<void> };
+  sound: { playing(): boolean; toggle(): Promise<void>; onChange(listener: () => void): void };
   onProjectOpen(listener: (id: string) => void): void;
   mode(): Mode;
   previewQuality: boolean;
@@ -621,10 +621,8 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     },
     sound: {
       playing: () => radio.playing,
-      toggle: async () => {
-        await radio.ready;
-        await radio.toggle((performance.now() - soundClock) / 1000);
-      },
+      toggle: () => radio.toggle((performance.now() - soundClock) / 1000),
+      onChange: (listener) => radio.onChange(listener),
     },
     showGithub(summary) {
       github.show(summary);

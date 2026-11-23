@@ -27,7 +27,13 @@ export async function loadLiveFeed(url: string | null, fetcher: typeof fetch = f
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetcher(url, { signal: controller.signal, credentials: 'omit' });
-    return response.ok ? parseLiveFeed(await response.json()) : null;
+    if (!response.ok) {
+      console.warn(`Live feed unavailable: HTTP ${response.status}`);
+      return null;
+    }
+    const feed = parseLiveFeed(await response.json());
+    if (!feed) console.warn('Live feed unavailable: unexpected shape');
+    return feed;
   } catch (error) {
     console.warn(`Live feed unavailable: ${error instanceof Error ? error.message : String(error)}`);
     return null;

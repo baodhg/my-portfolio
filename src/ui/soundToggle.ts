@@ -1,23 +1,33 @@
 export interface SoundControl {
   playing(): boolean;
   toggle(): Promise<void>;
+  onChange(listener: () => void): void;
 }
 
-export function soundLabel(playing: boolean): { text: string; aria: string } {
-  return playing
-    ? { text: 'Radio on', aria: 'Radio is playing a synthwave loop made in your browser. Turn the sound off.' }
-    : { text: 'Radio', aria: 'Play the synthwave radio on the laptop. It is generated in your browser.' };
+export const SOUND_LABEL = 'Radio';
+
+export function soundText(playing: boolean): string {
+  return playing ? 'Radio on' : 'Radio';
 }
 
 export function mountSoundToggle(button: HTMLButtonElement, sound: SoundControl): void {
   function refresh(): void {
-    const label = soundLabel(sound.playing());
-    button.textContent = label.text;
-    button.setAttribute('aria-label', label.aria);
+    button.textContent = soundText(sound.playing());
     button.setAttribute('aria-pressed', String(sound.playing()));
   }
+  button.setAttribute('aria-label', SOUND_LABEL);
+  button.title = 'Synthwave radio, generated in your browser';
   button.addEventListener('click', () => {
-    void sound.toggle().then(refresh);
+    if (button.getAttribute('aria-busy') === 'true') return;
+    button.setAttribute('aria-busy', 'true');
+    sound
+      .toggle()
+      .catch((error: unknown) => console.warn(`Radio could not start: ${error instanceof Error ? error.message : String(error)}`))
+      .finally(() => {
+        button.removeAttribute('aria-busy');
+        refresh();
+      });
   });
+  sound.onChange(refresh);
   refresh();
 }

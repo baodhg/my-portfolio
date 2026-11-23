@@ -6,7 +6,7 @@ import { createProgress } from './loading/progress.ts';
 import { sceneDownloads } from './loading/sceneDownloads.ts';
 import { loadManifest } from './scene/manifest.ts';
 import { createStage, type StageLoadReport } from './scene/stage.ts';
-import { VISITOR_KEY, apiEndpoint, startTelemetry } from './telemetry/telemetry.ts';
+import { OPT_OUT_KEY, VISITOR_KEY, apiEndpoint, startTelemetry } from './telemetry/telemetry.ts';
 import { mountModeToggle } from './ui/modeToggle.ts';
 import { mountSoundToggle } from './ui/soundToggle.ts';
 import { mountReadout } from './ui/readout.ts';
@@ -37,7 +37,7 @@ function githubSource(query: URLSearchParams): { endpoint: string | null; url?: 
 
 function storedVisitor(): string | null {
   try {
-    return window.localStorage.getItem(VISITOR_KEY);
+    return window.localStorage.getItem(OPT_OUT_KEY) ? null : window.localStorage.getItem(VISITOR_KEY);
   } catch {
     return null;
   }
