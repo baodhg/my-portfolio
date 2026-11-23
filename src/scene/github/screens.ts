@@ -1,8 +1,9 @@
-import type { Object3D } from 'three';
+import type { Object3D, Raycaster } from 'three';
 
 import { loadFaces } from '../../canvas/paint.ts';
 import type { GithubSummary } from '../../github/summary.ts';
 import { liveScreen } from '../liveScreen.ts';
+import { createContributionWall, type WallCell } from '../contributionWall.ts';
 import { createPhoneScreen } from '../phoneScreen.ts';
 import { DASHBOARD_HEIGHT, DASHBOARD_WIDTH, drawDashboard } from './dashboard.ts';
 
@@ -13,11 +14,13 @@ const DASHBOARD_GLYPHS = 'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz01
 export interface GithubScreens {
   show(summary: GithubSummary): void;
   update(nowMs: number): void;
+  pick(ray: Raycaster): WallCell | null;
 }
 
 export function createGithubScreens(room: Object3D): GithubScreens {
   const wide = liveScreen(room, WIDE_SCREEN, DASHBOARD_WIDTH, DASHBOARD_HEIGHT);
   const phone = createPhoneScreen(room);
+  const wall = createContributionWall(room);
   let summary: GithubSummary | null = null;
   let ready = false;
   let drawnAt = -Infinity;
@@ -37,6 +40,7 @@ export function createGithubScreens(room: Object3D): GithubScreens {
       phone?.show(next);
       void loadFaces(DASHBOARD_GLYPHS + next.login).then(() => {
         ready = true;
+        wall.show(next);
         draw(performance.now());
       });
     },
@@ -44,5 +48,6 @@ export function createGithubScreens(room: Object3D): GithubScreens {
       phone?.update(new Date());
       if (ready && nowMs - drawnAt >= REDRAW_MS) draw(nowMs);
     },
+    pick: (ray) => wall.pick(ray),
   };
 }

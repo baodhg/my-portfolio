@@ -35,6 +35,7 @@ import { assetUrl, MASCOT_MODEL, MASCOT_MODEL_PATH, PROJECTOR_MODEL_PATH } from 
 import { OPENING_SECONDS, OPENING_START, openingDistance } from './opening.ts';
 import { createProjectors } from './projectors.ts';
 import type { GithubSummary } from '../github/summary.ts';
+import { mountWallTip } from '../ui/wallTip.ts';
 import { createGithubScreens } from './github/screens.ts';
 import { createTerminal } from './terminal.ts';
 import type { Terminal } from './terminal.ts';
@@ -370,13 +371,29 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   let pointerMovedAt = -Infinity;
   let pointerSampledAt = -Infinity;
   let attention: Attention = null;
+  const client = { x: 0, y: 0 };
+  const wallTip = mountWallTip(document.body);
+  const wallRay = new Raycaster();
+  let wallSampledAt = -Infinity;
   canvas.addEventListener('pointermove', (event) => {
     pointer.set((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
+    client.x = event.clientX;
+    client.y = event.clientY;
     pointerMovedAt = performance.now();
   });
   canvas.addEventListener('pointerleave', () => {
     pointerMovedAt = -Infinity;
+    wallTip.hide();
   });
+  function hoverWall(now: number): void {
+    if (now - wallSampledAt < POINTER_SAMPLE_MS) return;
+    wallSampledAt = now;
+    if (now - pointerMovedAt > POINTER_IDLE_MS) return wallTip.hide();
+    wallRay.setFromCamera(pointer, camera);
+    const cell = github.pick(wallRay);
+    if (cell) wallTip.show(cell, client.x, client.y);
+    else wallTip.hide();
+  }
   function noticePointer(now: number): void {
     if (now - pointerMovedAt > POINTER_IDLE_MS) {
       attention = null;
@@ -449,6 +466,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     weather?.update(delta, eased, camera);
     projectors?.update(delta, eased);
     github.update(now);
+    if (entered) hoverWall(now);
     if (mascot) {
       noticePointer(now);
       performer?.scout();
