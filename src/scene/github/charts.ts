@@ -1,5 +1,5 @@
 import { shortDate } from '../../canvas/paint.ts';
-import type { GithubDay, GithubLanguage } from '../../github/summary.ts';
+import type { GithubDay, GithubLanguage, GithubSummary } from '../../github/summary.ts';
 
 export interface Box {
   x: number;
@@ -77,4 +77,11 @@ export function ago(iso: string, now: Date): string {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.round(hours / 24);
   return days < 7 ? `${days}d ago` : shortDate(iso);
+}
+
+export const STALE_HOURS = 36;
+
+export function freshness(summary: Pick<GithubSummary, 'syncedAt' | 'sources'>, now: Date): 'live' | 'stale' {
+  const oldest = Math.min(...[summary.syncedAt, summary.sources.aggregateSyncedAt].filter((value): value is string => !!value).map((value) => Date.parse(value)));
+  return now.getTime() - oldest > STALE_HOURS * 3600_000 ? 'stale' : 'live';
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ago, bento, cubeCells, donutArcs, hourSegment, locTicks, nightShare, weekdayOf } from './charts.ts';
+import { ago, bento, cubeCells, donutArcs, freshness, hourSegment, locTicks, nightShare, weekdayOf } from './charts.ts';
 
 test('lays out the bento grid on 12 columns and 3 equal rows', () => {
   const grid = bento(1720, 818, 28, 16);
@@ -63,4 +63,11 @@ test('says how long ago something happened in short form', () => {
   assert.equal(ago('2026-11-23T07:00:00Z', now), '5h ago');
   assert.equal(ago('2026-11-21T12:00:00Z', now), '2d ago');
   assert.equal(ago('2026-11-01T12:00:00Z', now), 'Nov 1');
+});
+
+test('calls the data stale when the private totals are older than 36 hours', () => {
+  const now = new Date('2026-11-24T12:00:00Z');
+  assert.equal(freshness({ syncedAt: '2026-11-24T11:00:00Z', sources: { calendar: 'public', totals: 'private-aggregate', aggregateSyncedAt: '2026-11-23T02:00:00Z' } }, now), 'live');
+  assert.equal(freshness({ syncedAt: '2026-11-24T11:00:00Z', sources: { calendar: 'public', totals: 'private-aggregate', aggregateSyncedAt: '2026-11-22T11:00:00Z' } }, now), 'stale');
+  assert.equal(freshness({ syncedAt: '2026-11-22T11:00:00Z', sources: { calendar: 'public', totals: 'public', aggregateSyncedAt: null } }, now), 'stale');
 });

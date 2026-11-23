@@ -1,6 +1,6 @@
 import { AMBER, BODY, CYAN, DISPLAY, FAINT, GREEN, INK, MONO, MONTHS, MUTED, NUMBER, PINK, RAMP, SOFT, VIOLET, alpha, compact, font, githubMark, hexagon, joinedLabel, monthName, rr, shade, shortDate, text, width, type Context } from '../../canvas/paint.ts';
 import type { GithubSummary } from '../../github/summary.ts';
-import { ago, bento, cubeCells, donutArcs, hourSegment, locTicks, nightShare, weekdayOf, type Box } from './charts.ts';
+import { ago, bento, cubeCells, donutArcs, freshness, hourSegment, locTicks, nightShare, weekdayOf, type Box } from './charts.ts';
 
 export const DASHBOARD_WIDTH = 1720;
 export const DASHBOARD_HEIGHT = 818;
@@ -67,21 +67,23 @@ function header(ctx: Context, s: GithubSummary, now: Date): void {
   text(ctx, s.login, MARGIN + 38, MARGIN + 24, font(700, 21, DISPLAY), INK);
   const loginWidth = width(ctx, s.login, font(700, 21, DISPLAY));
   text(ctx, 'GitHub telemetry', MARGIN + 38 + loginWidth + 14, MARGIN + 23, font(500, 15, BODY), MUTED);
-  const live = `LIVE · SYNCED ${ago(s.syncedAt, now).toUpperCase()}`;
+  const stale = freshness(s, now) === 'stale';
+  const tone = stale ? AMBER : GREEN;
+  const live = `${stale ? 'STALE' : 'LIVE'} · SYNCED ${ago(s.sources.aggregateSyncedAt && stale ? s.sources.aggregateSyncedAt : s.syncedAt, now).toUpperCase()}`;
   const liveWidth = width(ctx, live, font(500, 11, MONO), 1.4) + 40;
   const left = DASHBOARD_WIDTH - MARGIN - liveWidth;
   rr(ctx, left, MARGIN + 4, liveWidth, 28, 14);
-  ctx.fillStyle = 'rgba(61,220,151,0.09)';
+  ctx.fillStyle = alpha(tone, 0.09);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(61,220,151,0.28)';
+  ctx.strokeStyle = alpha(tone, 0.28);
   ctx.stroke();
-  ctx.fillStyle = GREEN;
-  ctx.shadowColor = GREEN;
+  ctx.fillStyle = tone;
+  ctx.shadowColor = tone;
   ctx.shadowBlur = 10;
   rr(ctx, left + 14, MARGIN + 14, 8, 8, 4);
   ctx.fill();
   ctx.shadowBlur = 0;
-  text(ctx, live, left + 30, MARGIN + 22, font(500, 11, MONO), '#9ff0c8', 'left', 1.4);
+  text(ctx, live, left + 30, MARGIN + 22, font(500, 11, MONO), stale ? '#ffd9a0' : '#9ff0c8', 'left', 1.4);
 }
 
 function rankTile(ctx: Context, box: Box, s: GithubSummary, now: Date): void {
