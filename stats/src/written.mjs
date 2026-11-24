@@ -93,3 +93,10 @@ export function languageShares(languages, top = 5) {
 export function bigBlobs(changes, minimum = 300) {
   return [...new Set(changes.filter((change) => change.additions >= minimum && change.after !== ZERO).map((change) => change.after))];
 }
+
+export function mirrorFolders(repo, mirrors) {
+  return mirrors
+    .filter((mirror) => mirror.repo === repo)
+    .map((mirror) => mirror.path.replace(/\/+$/, ''))
+    .filter((path) => path && !path.split('/').some((part) => part === '..' || part === ''));
+}

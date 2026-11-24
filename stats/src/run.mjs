@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { GENERATED_MARKER } from './filters.mjs';
 import { checkOrganisations, collectCommits, createClient, ownedRepos, searchCount, uniqueCommits } from './github.mjs';
 import { buildPayload, codebaseLanguages } from './payload.mjs';
-import { aggregateWritten, bigBlobs, parseLog } from './written.mjs';
+import { aggregateWritten, bigBlobs, mirrorFolders, parseLog } from './written.mjs';
 
 const run = promisify(execFile);
 const MAX_MISSING_SHARE = 0.05;
@@ -88,6 +88,7 @@ async function main() {
           const tree = join(trees, `repo-${index}`);
           mkdirSync(tree, { recursive: true });
           git(['-c', 'core.longpaths=true', '--git-dir', dir, '--work-tree', tree, 'checkout', '-f', 'HEAD', '--', '.']);
+          for (const folder of mirrorFolders(repo, config.mirrors ?? [])) rmSync(join(tree, folder), { recursive: true, force: true });
           codebaseRepos += 1;
         }
       }

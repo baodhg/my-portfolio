@@ -65,3 +65,11 @@ test('splits language shares into the top five plus Other', () => {
   const shares = languageShares([{ name: 'TypeScript', color: '#3178c6', additions: 60 }, { name: 'Go', color: '#00ADD8', additions: 30 }, { name: 'Other', color: '#3a4150', additions: 10 }]);
   assert.deepEqual(shares.map((s) => [s.name, Number(s.share.toFixed(2))]), [['TypeScript', 0.6], ['Go', 0.3], ['Other', 0.1]]);
 });
+
+test('names the mirrored folders to strip from a checkout before counting the codebase', async () => {
+  const { mirrorFolders } = await import('../src/written.mjs');
+  const mirrors = [{ repo: 'me/encyclopedia', path: 'code/' }, { repo: 'me/other', path: 'vendor-copy/' }];
+  assert.deepEqual(mirrorFolders('me/encyclopedia', mirrors), ['code']);
+  assert.deepEqual(mirrorFolders('me/app', mirrors), []);
+  assert.deepEqual(mirrorFolders('me/encyclopedia', [{ repo: 'me/encyclopedia', path: '../escape/' }]), []);
+});
