@@ -19,7 +19,7 @@ function required(name) {
 }
 
 function git(args, options = {}) {
-  const result = spawnSync('git', args, { encoding: options.binary ? 'buffer' : 'utf8', maxBuffer: 4096e6, input: options.input });
+  const result = spawnSync('git', args, { ...(options.binary ? {} : { encoding: 'utf8' }), maxBuffer: 4096e6, input: options.input });
   if (result.status !== 0) throw new Error(`git ${args.slice(0, 3).join(' ')} failed: ${String(result.stderr).slice(0, 300)}`);
   return result.stdout;
 }

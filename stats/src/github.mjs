@@ -5,7 +5,7 @@ export const SEARCH_LIMIT = 1000;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const isoDay = (time) => new Date(time).toISOString().slice(0, 10);
 
-export function createClient({ token, fetcher = fetch, spacingMs = 2200, log = console.error }) {
+export function createClient({ token, fetcher = fetch, spacingMs = 3000, log = console.error }) {
   let last = 0;
   async function request(path, { search = false, attempt = 0 } = {}) {
     if (search) {
