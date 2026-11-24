@@ -95,10 +95,15 @@ async function expectOk(response: Response, what: string): Promise<Response> {
   return response;
 }
 
-async function graphql<T>(fetcher: typeof fetch, token: string, query: string, variables: Record<string, unknown>): Promise<T> {
+const ORGANISATION_POLICY = /organization (forbids access|has enabled OAuth App access restrictions|has an IP allow list)|SAML enforcement/i;
+
+async function graphql<T>(fetcher: typeof fetch, token: string, query: string, variables: Record<string, unknown>, log: (line: string) => void): Promise<T> {
   const response = await expectOk(await fetcher(GRAPHQL, { method: 'POST', headers: { ...headers(token), 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }) }), 'GraphQL');
-  const body = await response.json<{ data?: T; errors?: { message: string }[] }>();
-  if (body.errors?.length) throw new Error(`GitHub GraphQL failed: ${body.errors.map((error) => error.message).join('; ')}`);
+  const body = await response.json<{ data?: T; errors?: { message: string; type?: string }[] }>();
+  const errors = body.errors ?? [];
+  const policyOnly = errors.length > 0 && body.data && errors.every((error) => error.type === 'FORBIDDEN' || ORGANISATION_POLICY.test(error.message));
+  if (errors.length && !policyOnly) throw new Error(`GitHub GraphQL failed: ${errors.map((error) => error.message).join('; ')}`);
+  if (policyOnly) log(`github refresh: skipping data an organisation hides from this token: ${[...new Set(errors.map((error) => error.message))].join('; ').slice(0, 300)}`);
   if (!body.data) throw new Error('GitHub GraphQL returned no data');
   return body.data;
 }
@@ -110,13 +115,14 @@ function calendarQuery(years: number[]): string {
   return `query ($login: String!) { user(login: $login) { ${fields.join(' ')} } }`;
 }
 
-export async function fetchGithub(options: { token: string; login: string; fetcher: typeof fetch; aggregate: Aggregate | null; now: Date }): Promise<GithubRecord> {
+export async function fetchGithub(options: { token: string; login: string; fetcher: typeof fetch; aggregate: Aggregate | null; now: Date; log?: (line: string) => void }): Promise<GithubRecord> {
   const { token, login, fetcher, now } = options;
-  const profileData = await graphql<ProfileData>(fetcher, token, PROFILE_QUERY, { login, merged: `author:${login} is:pr is:merged is:public sort:updated-desc` });
+  const log = options.log ?? console.warn;
+  const profileData = await graphql<ProfileData>(fetcher, token, PROFILE_QUERY, { login, merged: `author:${login} is:pr is:merged is:public sort:updated-desc` }, log);
   const user = profileData.user;
   if (!user) throw new Error(`GitHub user ${login} not found`);
   const years = [...user.contributionsCollection.contributionYears].sort((a, b) => a - b);
-  const calendarData = await graphql<CalendarData>(fetcher, token, calendarQuery(years), { login });
+  const calendarData = await graphql<CalendarData>(fetcher, token, calendarQuery(years), { login }, log);
   const collections = Object.values(calendarData.user ?? {});
   if (years.length === 0 || collections.length !== years.length) throw new Error(`GitHub returned calendars for ${collections.length} of ${years.length} years`);
   const publicRepos = user.repositories.nodes.filter((repo) => !repo.isPrivate);
@@ -189,6 +195,7 @@ export async function refreshGithub(options: {
       fetcher: options.fetcher ?? ((input, init) => fetch(input, init)),
       aggregate: options.aggregate ? await options.aggregate() : null,
       now: options.now ?? new Date(),
+      log,
     });
     const [previous] = await options.store.recentSnapshots(1);
     record.recent.followers = followerEvents(previous, record);

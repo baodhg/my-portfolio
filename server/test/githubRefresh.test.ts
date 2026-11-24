@@ -187,3 +187,30 @@ describe('scheduled jobs', () => {
     expect(await run('0 3 * * *')).toEqual({ pings: 1, refreshes: 0 });
   });
 });
+
+describe('organisation token policies', () => {
+  it('keeps going when only an organisation refuses the token and the data is otherwise complete', async () => {
+    const store = githubMemoryStore();
+    const logged: string[] = [];
+    const policy = "The 'netverse3d' organization forbids access via a fine-grained personal access tokens if the token's lifetime is greater than 366 days.";
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/search/commits')) return Response.json(commitResponse);
+      const body = String(init?.body ?? '');
+      if (body.includes('contributionCalendar')) return Response.json(calendarResponse);
+      return Response.json({ ...profileResponse, errors: [{ type: 'FORBIDDEN', message: policy }] });
+    }) as typeof fetch;
+    expect(await refreshGithub({ token: 't', login: 'baodhg', store, fetcher, now: NOW, log: (line) => logged.push(line) })).toBe(true);
+    expect((store.snapshots[0] as GithubRecord).snapshot.totals.contributions).toBe(27_798);
+    expect(logged.join('\n')).toContain('netverse3d');
+  });
+
+  it('still fails on any other GraphQL error', async () => {
+    const store = githubMemoryStore();
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/search/commits')) return Response.json(commitResponse);
+      if (String(init?.body ?? '').includes('contributionCalendar')) return Response.json(calendarResponse);
+      return Response.json({ ...profileResponse, errors: [{ type: 'INTERNAL', message: 'Something went wrong' }] });
+    }) as typeof fetch;
+    expect(await refreshGithub({ token: 't', login: 'baodhg', store, fetcher, now: NOW, log: () => {} })).toBe(false);
+  });
+});
