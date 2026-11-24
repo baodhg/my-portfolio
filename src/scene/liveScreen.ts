@@ -31,11 +31,7 @@ export function liveScreen(room: Object3D, materialName: string, width: number, 
   texture.colorSpace = SRGBColorSpace;
   texture.generateMipmaps = false;
   texture.minFilter = LinearFilter;
-  for (const screen of screens) {
-    if (screen.emissiveMap) texture.channel = screen.emissiveMap.channel;
-    screen.emissiveMap = texture;
-    screen.needsUpdate = true;
-  }
+  let attached = false;
   return {
     canvas,
     context,
@@ -45,6 +41,13 @@ export function liveScreen(room: Object3D, materialName: string, width: number, 
     meshes,
     present() {
       texture.needsUpdate = true;
+      if (attached) return;
+      attached = true;
+      for (const screen of screens) {
+        if (screen.emissiveMap) texture.channel = screen.emissiveMap.channel;
+        screen.emissiveMap = texture;
+        screen.needsUpdate = true;
+      }
     },
   };
 }

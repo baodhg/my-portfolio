@@ -10,7 +10,7 @@ const HEIGHT = 900;
 const TINY_SCALE = 0.04;
 const SETTLE_MS = 2500;
 const READY_TIMEOUT_MS = 180_000;
-const HIDE_UI = '#mode-toggle,#readout,#notice,#loader{display:none!important}';
+const HIDE_UI = '#mode-toggle,#sound-toggle,#readout,#notice,#loader{display:none!important}';
 const CHROME_CANDIDATES = [
   process.env.CHROME_PATH,
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
