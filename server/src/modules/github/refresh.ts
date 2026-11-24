@@ -65,7 +65,7 @@ interface ProfileData {
     login: string;
     createdAt: string;
     followers: { totalCount: number };
-    repositories: { totalCount: number; nodes: { name: string; isPrivate: boolean; stargazerCount: number; stargazers: { edges: { starredAt: string }[] } }[] };
+    repositories: { totalCount: number; nodes: ({ name: string; isPrivate: boolean; stargazerCount: number; stargazers: { edges: ({ starredAt: string } | null)[] } } | null)[] };
     pullRequests: { totalCount: number };
     merged: { totalCount: number };
     issues: { totalCount: number };
@@ -125,7 +125,7 @@ export async function fetchGithub(options: { token: string; login: string; fetch
   const calendarData = await graphql<CalendarData>(fetcher, token, calendarQuery(years), { login }, log);
   const collections = Object.values(calendarData.user ?? {});
   if (years.length === 0 || collections.length !== years.length) throw new Error(`GitHub returned calendars for ${collections.length} of ${years.length} years`);
-  const publicRepos = user.repositories.nodes.filter((repo) => !repo.isPrivate);
+  const publicRepos = user.repositories.nodes.filter((repo): repo is NonNullable<typeof repo> => repo !== null && !repo.isPrivate);
   const query = new URLSearchParams({ q: `author:${login} is:public`, sort: 'author-date', order: 'desc', per_page: String(RECENT_COMMITS) });
   const search = await (await expectOk(await fetcher(`${API}/search/commits?${query}`, { headers: headers(token) }), 'commit search')).json<CommitSearch>();
   if (search.incomplete_results) throw new Error('GitHub commit search returned incomplete results');
@@ -150,7 +150,7 @@ export async function fetchGithub(options: { token: string; login: string; fetch
     .filter((item) => !item.repository.private && item.commit.author)
     .map((item) => ({ sha: item.sha.slice(0, 7), repo: item.repository.full_name, at: new Date(item.commit.author?.date ?? 0).toISOString(), message: (item.commit.message.split('\n')[0] ?? '').slice(0, 120) }));
   const stars = publicRepos
-    .flatMap((repo) => repo.stargazers.edges.map((edge) => ({ repo: repo.name, at: edge.starredAt })))
+    .flatMap((repo) => repo.stargazers.edges.flatMap((edge) => (edge?.starredAt ? [{ repo: repo.name, at: edge.starredAt }] : [])))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, RECENT_STARS);
   const merged = profileData.mergedPullRequests.nodes

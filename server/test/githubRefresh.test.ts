@@ -204,6 +204,19 @@ describe('organisation token policies', () => {
     expect(logged.join('\n')).toContain('netverse3d');
   });
 
+  it('skips repositories and stars that come back null because an organisation hides them', async () => {
+    const store = githubMemoryStore();
+    const hidden = structuredClone(profileResponse) as unknown as { data: { user: { repositories: { nodes: unknown[] } } } };
+    hidden.data.user.repositories.nodes.push(null, { name: 'x', isPrivate: false, stargazerCount: 1, stargazers: { edges: [null, { starredAt: '2026-11-20T00:00:00Z' }] } });
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/search/commits')) return Response.json(commitResponse);
+      if (String(init?.body ?? '').includes('contributionCalendar')) return Response.json(calendarResponse);
+      return Response.json({ ...hidden, errors: [{ type: 'FORBIDDEN', message: "The 'acme' organization forbids access via a fine-grained personal access tokens" }] });
+    }) as typeof fetch;
+    expect(await refreshGithub({ token: 't', login: 'baodhg', store, fetcher, now: NOW, log: () => {} })).toBe(true);
+    expect((store.snapshots[0] as GithubRecord).snapshot.totals.stars).toBe(10);
+  });
+
   it('still fails on any other GraphQL error', async () => {
     const store = githubMemoryStore();
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
