@@ -104,7 +104,8 @@ async function captureMode(send, options) {
     return reply.result.value;
   };
   await send('Page.navigate', { url: captureUrl(base, mode, view) });
-  await waitFor(async () => (await evaluate("document.documentElement.dataset.stage === 'entered' && Boolean(window.roomShot)")) === true, ENTER_TIMEOUT_MS, `the ${mode} room`);
+  const entered = () => evaluate("document.documentElement?.dataset.stage === 'entered' && Boolean(window.roomShot)").catch(() => false);
+  await waitFor(async () => (await entered()) === true, ENTER_TIMEOUT_MS, `the ${mode} room`);
   await evaluate(PAGE_HELPERS);
   const step = 1000 / PROFILE.fps;
   await waitFor(
