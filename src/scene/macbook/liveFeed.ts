@@ -41,3 +41,19 @@ export async function loadLiveFeed(url: string | null, fetcher: typeof fetch = f
     clearTimeout(timer);
   }
 }
+
+export function retryFeed(load: () => Promise<LiveFeed | null>, attempts: number, pauseMs: number): () => Promise<LiveFeed | null> {
+  let found: Promise<LiveFeed | null> | null = null;
+  return () => {
+    found ??= (async () => {
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const feed = await load();
+        if (feed) return feed;
+        if (pauseMs > 0) await new Promise((done) => setTimeout(done, pauseMs));
+      }
+      found = null;
+      return null;
+    })();
+    return found;
+  };
+}

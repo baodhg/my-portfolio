@@ -1,5 +1,5 @@
 import { loadGithubSummary } from './github/summary.ts';
-import { liveUrl, loadLiveFeed } from './scene/macbook/liveFeed.ts';
+import { liveUrl, loadLiveFeed, retryFeed } from './scene/macbook/liveFeed.ts';
 import { DownloadError } from './loading/downloads.ts';
 import { mountLoader } from './loading/loaderView.ts';
 import { createProgress } from './loading/progress.ts';
@@ -12,6 +12,8 @@ import { mountModeToggle } from './ui/modeToggle.ts';
 import { mountSoundToggle } from './ui/soundToggle.ts';
 import { mountReadout } from './ui/readout.ts';
 
+const SHOT_FEED_ATTEMPTS = 20;
+const SHOT_FEED_PAUSE_MS = 1500;
 const PREVIEW_NOTICE = 'Preview-quality lighting. Run "npm run assets" for the full bake.';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage');
@@ -75,8 +77,9 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
     await stage.showGithub(summary);
     marks.githubSyncedAt = summary.syncedAt;
   });
+  const live = shot ? retryFeed(() => loadLiveFeed(liveUrl(endpoint, null)), SHOT_FEED_ATTEMPTS, SHOT_FEED_PAUSE_MS) : () => loadLiveFeed(liveUrl(endpoint, storedVisitor()));
   stage.setLiveSource(async () => {
-    const feed = await loadLiveFeed(liveUrl(endpoint, shot ? null : storedVisitor()));
+    const feed = await live();
     if (feed) marks.live = 'ready';
     return feed;
   });
