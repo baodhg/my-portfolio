@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { firstPixelRatio, materialBatches, nextPixelRatio } from './warmup.ts';
+import { createRatioGovernor, firstPixelRatio, materialBatches, nextPixelRatio } from './warmup.ts';
 
 test('every material is compiled once, by the first mesh that uses it', () => {
   const meshes = [
@@ -41,9 +41,41 @@ test('a fast frame keeps the pixel ratio', () => {
   assert.equal(nextPixelRatio(1.25, 15), 1.25);
 });
 
-test('a slow frame steps the pixel ratio down one notch at a time, never below one', () => {
-  assert.equal(nextPixelRatio(2, 30), 1.5);
-  assert.equal(nextPixelRatio(1.5, 30), 1);
-  assert.equal(nextPixelRatio(1.25, 30), 1);
+test('a slow frame lowers the pixel ratio in eighths, as far as the frame cost asks, never below one', () => {
+  assert.equal(nextPixelRatio(1.5, 24), 1.25);
+  assert.equal(nextPixelRatio(1.5, 21), 1.375);
+  assert.equal(nextPixelRatio(2, 80), 1);
+  assert.equal(nextPixelRatio(1.125, 21), 1);
   assert.equal(nextPixelRatio(1, 30), 1);
+});
+
+test('a pixel ratio that does not fall on an eighth is rounded down to one', () => {
+  assert.equal(nextPixelRatio(1.3, 21), 1.25);
+});
+
+const frames = (governor: ReturnType<typeof createRatioGovernor>, ms: number, count: number) => {
+  let changed: number | null = null;
+  for (let i = 0; i < count; i++) changed = governor.sample(ms) ?? changed;
+  return changed;
+};
+
+test('the running scene drops one eighth once most of the last two seconds were slow', () => {
+  const governor = createRatioGovernor(1.5);
+  assert.equal(frames(governor, 16.7, 400), null);
+  assert.equal(frames(governor, 26, 89), null);
+  assert.equal(frames(governor, 26, 1), 1.375);
+  assert.equal(governor.ratio, 1.375);
+});
+
+test('a few slow frames, or a tab that was hidden, do not lower the pixel ratio', () => {
+  const governor = createRatioGovernor(1.5);
+  for (let i = 0; i < 600; i++) assert.equal(governor.sample(i % 10 === 0 ? 40 : 16.7), null);
+  assert.equal(frames(governor, 900, 200), null);
+  assert.equal(governor.ratio, 1.5);
+});
+
+test('the running scene never goes below one', () => {
+  const governor = createRatioGovernor(1);
+  assert.equal(frames(governor, 40, 1000), null);
+  assert.equal(governor.ratio, 1);
 });

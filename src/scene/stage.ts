@@ -47,7 +47,7 @@ import { besideKeyboard, centreOf, createPerchScout, createTerrain, findStart, k
 import { SESSIONS, gitLogSession, responseSeconds } from './transcript.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
-import { firstPixelRatio, materialBatches, nextPixelRatio } from './warmup.ts';
+import { createRatioGovernor, firstPixelRatio, materialBatches, nextPixelRatio, type RatioGovernor } from './warmup.ts';
 import { createWeather } from './weather.ts';
 
 const DAY_BACKGROUND = new Color('#c9cacd');
@@ -508,12 +508,18 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   let last = performance.now();
   let frameSeconds = 1 / 60;
   let frameSink: number[] | null = null;
+  let governor: RatioGovernor | null = null;
   let opening: { elapsed: number; done: () => void } | null = null;
   const reading: StageReading = { framesPerSecond: 60, drawCalls: 0, triangles: 0, width: 0, height: 0 };
   renderer.setAnimationLoop((now) => {
     const elapsed = (now - last) / 1000;
     if (elapsed > 0 && elapsed < 1) frameSeconds += (elapsed - frameSeconds) * FRAME_SMOOTHING;
     frameSink?.push(elapsed * 1000);
+    const lowered = governor?.sample(elapsed * 1000);
+    if (lowered) {
+      pixelRatio = lowered;
+      resize();
+    }
     const delta = Math.min(0.1, elapsed);
     last = now;
     progress = stepToward(progress, mode === 'night' ? 1 : 0, delta, TRANSITION_SECONDS);
@@ -572,6 +578,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     resize();
   }
   report.step('warmup', 1, 1);
+  governor = createRatioGovernor(pixelRatio);
 
   const skipOpening = () => {
     if (opening) opening.elapsed = OPENING_SECONDS;

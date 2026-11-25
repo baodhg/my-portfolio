@@ -1,6 +1,11 @@
 const MAX_PIXEL_RATIO = 2;
-const PIXEL_RATIO_NOTCHES = [2, 1.5, 1];
-const FRAME_BUDGET_MS = 22;
+const MIN_PIXEL_RATIO = 1;
+const RATIO_STEP = 0.125;
+const FRAME_BUDGET_MS = 20;
+const SLOW_FRAME_MS = 23;
+const IGNORED_FRAME_MS = 250;
+const WINDOW_FRAMES = 120;
+const SLOW_SHARE = 0.75;
 
 export function materialBatches<T>(items: readonly T[], keysOf: (item: T) => readonly string[], size: number): T[][] {
   const seen = new Set<string>();
@@ -20,7 +25,39 @@ export function firstPixelRatio(deviceRatio: number): number {
   return Math.min(deviceRatio, MAX_PIXEL_RATIO);
 }
 
+const onStep = (ratio: number) => Math.floor(ratio / RATIO_STEP + 1e-6) * RATIO_STEP;
+
 export function nextPixelRatio(current: number, frameMs: number): number {
   if (frameMs <= FRAME_BUDGET_MS) return current;
-  return PIXEL_RATIO_NOTCHES.find((notch) => notch < current) ?? Math.min(current, 1);
+  const affordable = onStep(current * Math.sqrt(FRAME_BUDGET_MS / frameMs));
+  const lower = Math.min(affordable, onStep(current - 1e-6));
+  return Math.max(MIN_PIXEL_RATIO, Math.min(current, lower));
+}
+
+export interface RatioGovernor {
+  readonly ratio: number;
+  sample(frameMs: number): number | null;
+}
+
+export function createRatioGovernor(start: number): RatioGovernor {
+  let ratio = start;
+  const window: boolean[] = [];
+  let slow = 0;
+  return {
+    get ratio() {
+      return ratio;
+    },
+    sample(frameMs) {
+      if (ratio <= MIN_PIXEL_RATIO || frameMs > IGNORED_FRAME_MS) return null;
+      const isSlow = frameMs > SLOW_FRAME_MS;
+      window.push(isSlow);
+      if (isSlow) slow++;
+      if (window.length > WINDOW_FRAMES && window.shift()) slow--;
+      if (slow < WINDOW_FRAMES * SLOW_SHARE) return null;
+      ratio = Math.max(MIN_PIXEL_RATIO, onStep(ratio - 1e-6));
+      window.length = 0;
+      slow = 0;
+      return ratio;
+    },
+  };
 }
