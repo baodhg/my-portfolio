@@ -40,6 +40,7 @@ export interface MacbookOptions {
   radio: Radio;
   constrained: boolean;
   reducedMotion: boolean;
+  start?: AppKey;
   stats: Omit<BlenderData, 'wire' | 'view'>;
   live: () => Promise<LiveFeed | null>;
 }
@@ -132,7 +133,7 @@ export function createMacbook(room: Object3D, options: MacbookOptions): Macbook 
   const bounds = screen.bounds;
   const present = screen.present;
   const frameEvery = options.constrained ? 1000 / 15 : 1000 / 30;
-  const switcher = createSwitcher({ hold: HOLD, duration: DURATION, auto: !options.reducedMotion });
+  const switcher = createSwitcher({ hold: HOLD, duration: DURATION, auto: !options.reducedMotion, start: options.start });
   const spectrum = new Float32Array(BINS);
   const peaks = new Float32Array(BINS);
   let wire: Wire | null = null;

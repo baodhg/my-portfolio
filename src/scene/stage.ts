@@ -29,6 +29,7 @@ import { createMascot } from '../library/mascotRig.ts';
 import type { Mascot } from '../library/mascotRig.ts';
 import { clearGlass, createRig } from '../library/rig.ts';
 import { frameFor } from './framing.ts';
+import type { Shot } from './shot.ts';
 import { applyBakedLighting } from './lightmapMaterial.ts';
 import type { NightMixUniform } from './lightmapMaterial.ts';
 import { assetUrl, MASCOT_MODEL, MASCOT_MODEL_PATH, PROJECTOR_MODEL_PATH } from './manifest.ts';
@@ -104,7 +105,8 @@ export interface Stage {
   lightmaps: number;
   setMode(mode: Mode, instant?: boolean): void;
   showProject(id: string | null): void;
-  showGithub(summary: GithubSummary): void;
+  showGithub(summary: GithubSummary): Promise<void>;
+  advance(milliseconds: number): void;
   setLiveSource(load: () => Promise<LiveFeed | null>): void;
   sound: { playing(): boolean; toggle(): Promise<void>; onChange(listener: () => void): void };
   onProjectOpen(listener: (id: string) => void): void;
@@ -312,7 +314,7 @@ async function loadMascot(scene: Scene, room: Object3D, focus: Vector3, terminal
   }
 }
 
-export async function createStage(canvas: HTMLCanvasElement, manifest: SceneManifest, report: StageLoadReport = SILENT_REPORT): Promise<Stage> {
+export async function createStage(canvas: HTMLCanvasElement, manifest: SceneManifest, report: StageLoadReport = SILENT_REPORT, shot: Shot | null = null): Promise<Stage> {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1;
@@ -389,7 +391,8 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     target,
     radio,
     constrained: lightmapLimit(browserTraits()) !== Number.POSITIVE_INFINITY,
-    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reducedMotion: shot !== null || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    start: shot?.app,
     stats: sceneStats(gltf.scene, manifest, lightmaps),
     live: () => liveSource(),
   });
@@ -472,7 +475,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   }
 
   const viewDirection = home.clone().sub(target).normalize();
-  let pixelRatio = firstPixelRatio(window.devicePixelRatio);
+  let pixelRatio = shot?.ratio ?? firstPixelRatio(window.devicePixelRatio);
   let framedDistance = homeDistance;
   let distanceFactor = 1;
   function placeCamera(): void {
@@ -485,6 +488,14 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     const aspect = width / height;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
+    if (shot) {
+      camera.aspect = aspect;
+      camera.fov = shot.view.fov;
+      camera.position.set(...shot.view.position);
+      camera.lookAt(...shot.view.target);
+      camera.updateProjectionMatrix();
+      return;
+    }
     const framing = frameFor(aspect, manifest.camera.verticalFov);
     camera.aspect = aspect;
     camera.fov = framing.verticalFov;
@@ -511,7 +522,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   let governor: RatioGovernor | null = null;
   let opening: { elapsed: number; done: () => void } | null = null;
   const reading: StageReading = { framesPerSecond: 60, drawCalls: 0, triangles: 0, width: 0, height: 0 };
-  renderer.setAnimationLoop((now) => {
+  function frame(now: number): void {
     const elapsed = (now - last) / 1000;
     if (elapsed > 0 && elapsed < 1) frameSeconds += (elapsed - frameSeconds) * FRAME_SMOOTHING;
     frameSink?.push(elapsed * 1000);
@@ -550,7 +561,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
       placeCamera();
       if (opening.elapsed >= OPENING_SECONDS) settle();
     }
-    controls.update();
+    if (!shot) controls.update();
     renderer.info.reset();
     projectors?.capture(renderer);
     renderer.render(scene, camera);
@@ -559,7 +570,9 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     reading.triangles = renderer.info.render.triangles;
     reading.width = canvas.width;
     reading.height = canvas.height;
-  });
+  }
+  renderer.setAnimationLoop(shot ? null : frame);
+  let virtualNow = last;
 
   async function medianFrameMs(): Promise<number> {
     const sink: number[] = [];
@@ -570,7 +583,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     return settled[Math.floor(settled.length / 2)] ?? 0;
   }
 
-  for (let round = 1; round <= WARMUP_ROUNDS; round++) {
+  for (let round = 1; round <= (shot ? 0 : WARMUP_ROUNDS); round++) {
     const next = nextPixelRatio(pixelRatio, await medianFrameMs());
     report.step('warmup', round, WARMUP_ROUNDS);
     if (next === pixelRatio) break;
@@ -578,7 +591,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     resize();
   }
   report.step('warmup', 1, 1);
-  governor = createRatioGovernor(pixelRatio);
+  if (!shot) governor = createRatioGovernor(pixelRatio);
 
   const skipOpening = () => {
     if (opening) opening.elapsed = OPENING_SECONDS;
@@ -632,9 +645,14 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
       onChange: (listener) => radio.onChange(listener),
     },
     showGithub(summary) {
-      github.show(summary);
       const session = gitLogSession(summary.commits, new Date());
       if (session) terminal?.learn(session);
+      if (session && shot) terminal?.replay(session);
+      return github.show(summary);
+    },
+    advance(milliseconds) {
+      virtualNow += milliseconds;
+      frame(virtualNow);
     },
     onProjectOpen: (listener) => projectors?.onOpen(listener),
     previewQuality: manifest.preview,

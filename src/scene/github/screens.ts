@@ -13,7 +13,7 @@ const DASHBOARD_DENSITY = 2;
 const DASHBOARD_GLYPHS = 'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz0123456789 ·—→−’%+:#';
 
 export interface GithubScreens {
-  show(summary: GithubSummary): void;
+  show(summary: GithubSummary): Promise<void>;
   update(nowMs: number): void;
   pick(ray: Raycaster): WallCell | null;
 }
@@ -39,7 +39,7 @@ export function createGithubScreens(room: Object3D): GithubScreens {
     show(next) {
       summary = next;
       phone?.show(next);
-      void loadFaces(DASHBOARD_GLYPHS + next.login).then(() => {
+      return loadFaces(DASHBOARD_GLYPHS + next.login).then(() => {
         ready = true;
         wall.show(next);
         draw(performance.now());

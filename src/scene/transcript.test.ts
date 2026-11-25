@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { GIT_LINE_LIMIT, SESSIONS, createTranscript, gitLogSession, responseSeconds } from './transcript.ts';
-import type { Transcript } from './transcript.ts';
+import type { Session, Transcript } from './transcript.ts';
 
 function type(transcript: Transcript, text: string): void {
   for (const char of text) {
@@ -78,4 +78,26 @@ test('a learned session can be typed and runs like the built-in ones', () => {
   transcript.hold(null);
   for (let elapsed = 0; elapsed < 5; elapsed += 1 / 60) transcript.tick(1 / 60);
   assert.deepEqual(transcript.lines().map((line) => line.text), [session.prompt, ...session.steps.map((step) => step.text)]);
+});
+
+test('replaying a session shows its prompt and every answer at once, newest lines kept', () => {
+  const session: Session = {
+    prompt: 'show me the log',
+    steps: [
+      { tone: 'tool', text: 'Bash(git log)', after: 0.6 },
+      { tone: 'result', text: 'a1b2c3 first', after: 0.7 },
+      { tone: 'result', text: 'd4e5f6 second', after: 0.25 },
+    ],
+  };
+  const transcript = createTranscript([session], 3);
+  const before = transcript.version();
+  transcript.replay(session);
+  assert.ok(transcript.version() > before);
+  assert.deepEqual(transcript.lines(), [
+    { tone: 'tool', text: 'Bash(git log)' },
+    { tone: 'result', text: 'a1b2c3 first' },
+    { tone: 'result', text: 'd4e5f6 second' },
+  ]);
+  transcript.tick(5);
+  assert.equal(transcript.lines().length, 3);
 });

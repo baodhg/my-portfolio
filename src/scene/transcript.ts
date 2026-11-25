@@ -20,6 +20,7 @@ export interface Session {
 export interface Transcript {
   hold(label: string | null): void;
   tick(deltaSeconds: number): void;
+  replay(session: Session): void;
   lines(): readonly Line[];
   input(): string;
   version(): number;
@@ -179,6 +180,11 @@ export function createTranscript(sessions: Session[], limit: number): Transcript
         if (!next) break;
         wait += next.after;
       }
+    },
+    replay(session) {
+      pending = [];
+      show({ tone: 'prompt', text: session.prompt });
+      for (const step of session.steps) show(step);
     },
     lines: () => lines,
     input: () => input,

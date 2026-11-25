@@ -5,7 +5,8 @@ import { mountLoader } from './loading/loaderView.ts';
 import { createProgress } from './loading/progress.ts';
 import { sceneDownloads } from './loading/sceneDownloads.ts';
 import { loadManifest } from './scene/manifest.ts';
-import { createStage, type StageLoadReport } from './scene/stage.ts';
+import { shotOptions } from './scene/shot.ts';
+import { createStage, type Stage, type StageLoadReport } from './scene/stage.ts';
 import { OPT_OUT_KEY, VISITOR_KEY, apiEndpoint, startTelemetry } from './telemetry/telemetry.ts';
 import { mountModeToggle } from './ui/modeToggle.ts';
 import { mountSoundToggle } from './ui/soundToggle.ts';
@@ -23,12 +24,19 @@ if (!canvas || !toggle || !notice || !readout || !loaderRoot) {
   throw new Error('Page is missing the stage, the mode toggle, the notice, the readout or the loader');
 }
 const loader = mountLoader(loaderRoot);
+const query = new URLSearchParams(window.location.search);
+const shot = shotOptions(query);
 let entered = false;
 const endpoint = apiEndpoint({ configured: import.meta.env.VITE_API_URL, production: import.meta.env.PROD, hostname: window.location.hostname });
-const telemetry = startTelemetry(
-  endpoint,
-  () => ({ entered, mode: document.documentElement.dataset.mode === 'night' ? 'night' : 'day' }),
-);
+const telemetry = shot
+  ? null
+  : startTelemetry(endpoint, () => ({ entered, mode: document.documentElement.dataset.mode === 'night' ? 'night' : 'day' }));
+
+declare global {
+  interface Window {
+    roomShot?: Pick<Stage, 'advance'>;
+  }
+}
 
 function githubSource(query: URLSearchParams): { endpoint: string | null; url?: string } {
   const sample = import.meta.env.DEV ? query.get('github') : null;
@@ -60,34 +68,47 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
     processed: (id) => progress.processed(id),
     step: (phase, done, count) => progress.step(phase, done, count),
   };
-  const stage = await createStage(stageCanvas, manifest, report);
-  const query = new URLSearchParams(window.location.search);
-  void loadGithubSummary(githubSource(query)).then((summary) => summary && stage.showGithub(summary));
-  stage.setLiveSource(() => loadLiveFeed(liveUrl(endpoint, storedVisitor())));
-  const hold = query.has('hold');
+  const stage = await createStage(stageCanvas, manifest, report, shot);
+  const marks = document.documentElement.dataset;
+  void loadGithubSummary(githubSource(query)).then(async (summary) => {
+    if (!summary) return;
+    await stage.showGithub(summary);
+    marks.githubSyncedAt = summary.syncedAt;
+  });
+  stage.setLiveSource(async () => {
+    const feed = await loadLiveFeed(liveUrl(endpoint, shot ? null : storedVisitor()));
+    if (feed) marks.live = 'ready';
+    return feed;
+  });
+  const hold = shot !== null || query.has('hold');
   const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   stage.setMode(loader.chosenMode(), true);
   stage.showProject(query.get('show'));
-  if (animate || hold) stage.prepareOpening();
+  if (!shot && (animate || hold)) stage.prepareOpening();
   await loader.finished();
   const readyAt = performance.now();
   stage.setMode(loader.chosenMode(), true);
   loader.onModeChange((mode) => {
     stage.setMode(mode);
-    telemetry.track('mode_change', { mode, from: 'loader' });
+    telemetry?.track('mode_change', { mode, from: 'loader' });
   });
   if (!hold) await loader.awaitEnter();
-  telemetry.track('enter_room', { loadMs: Math.round(readyAt), waitMs: Math.round(performance.now() - readyAt), mode: stage.mode() });
-  telemetry.flush();
+  telemetry?.track('enter_room', { loadMs: Math.round(readyAt), waitMs: Math.round(performance.now() - readyAt), mode: stage.mode() });
+  telemetry?.flush();
   loader.leave();
   await stage.enter({ animate, hold });
   entered = true;
+  if (shot) {
+    window.roomShot = { advance: (milliseconds) => stage.advance(milliseconds) };
+    marks.stage = 'entered';
+    return;
+  }
   document.documentElement.dataset.stage = 'entered';
-  stage.onProjectOpen((project) => telemetry.track('project_open', { project }));
+  stage.onProjectOpen((project) => telemetry?.track('project_open', { project }));
   if (toggle) {
     mountModeToggle(toggle, stage.mode, (mode) => {
       stage.setMode(mode);
-      telemetry.track('mode_change', { mode, from: 'toggle' });
+      telemetry?.track('mode_change', { mode, from: 'toggle' });
     });
     toggle.hidden = false;
     toggle.focus({ preventScroll: true });

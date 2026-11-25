@@ -9,6 +9,7 @@ export interface Terminal {
   hold(label: string | null): void;
   update(deltaSeconds: number): void;
   learn(session: Session): void;
+  replay(session: Session): void;
   prompts: string[];
   place: Place;
 }
@@ -119,6 +120,11 @@ export function createTerminal(room: Object3D): Terminal | null {
         sessions.push(session);
         prompts.push(session.prompt);
       }
+    },
+    replay(session) {
+      transcript.replay(session);
+      drawn = transcript.version();
+      draw();
     },
     update(deltaSeconds) {
       transcript.tick(deltaSeconds);
