@@ -1,5 +1,15 @@
-import { Box3, CanvasTexture, LinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
-import type { Object3D } from 'three';
+import { Box3, CanvasTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
+import type { Object3D, Texture } from 'three';
+
+export const SCREEN_ANISOTROPY = 16;
+
+export function sharpen<T extends Texture>(texture: T): T {
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.anisotropy = SCREEN_ANISOTROPY;
+  return texture;
+}
 
 export interface LiveScreen {
   canvas: HTMLCanvasElement;
@@ -26,11 +36,9 @@ export function liveScreen(room: Object3D, materialName: string, width: number, 
   canvas.height = height;
   const context = canvas.getContext('2d');
   if (screens.size === 0 || !context) return null;
-  const texture = new CanvasTexture(canvas);
+  const texture = sharpen(new CanvasTexture(canvas));
   texture.flipY = false;
   texture.colorSpace = SRGBColorSpace;
-  texture.generateMipmaps = false;
-  texture.minFilter = LinearFilter;
   let attached = false;
   return {
     canvas,

@@ -4,6 +4,7 @@ import type { Object3D, Raycaster } from 'three';
 import { BODY, INK, MONO, MONTHS, NUMBER, PINK, compact, font, githubMark, rr, text, width, type Context } from '../canvas/paint.ts';
 import type { GithubDay, GithubSummary } from '../github/summary.ts';
 import { weekdayOf } from './github/charts.ts';
+import { sharpen } from './liveScreen.ts';
 
 export const PANEL = { left: -2.36, low: 1.32, width: 1.09, height: 0.4, face: 0.57 };
 const GAP_COLUMNS = 5;
@@ -164,9 +165,8 @@ export function createContributionWall(room: Object3D): ContributionWall {
       if (!ctx) return;
       drawLabels(ctx, summary);
       if (!labels) {
-        const texture = new CanvasTexture(canvas);
+        const texture = sharpen(new CanvasTexture(canvas));
         texture.colorSpace = SRGBColorSpace;
-        texture.anisotropy = 4;
         labels = new Mesh(new PlaneGeometry(PANEL.width, PANEL.height), new MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false, depthWrite: false }));
         labels.name = 'github_wall_labels';
         labels.position.set(PANEL.left + PANEL.width / 2, PANEL.low + PANEL.height / 2, -PANEL.face + 0.0008);
