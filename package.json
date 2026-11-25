@@ -19,7 +19,8 @@
     "poster": "node assets/tools/poster.mjs",
     "library": "node assets/tools/export-library.mjs",
     "skyline": "node -e \"import('./assets/tools/blender.mjs').then(m=>process.exit(m.runBlender('assets/pipeline/city_view.py',[require('node:path').resolve('public/view')])))\"",
-    "deploy": "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"
+    "deploy": "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod",
+    "room": "node assets/tools/profile-room.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

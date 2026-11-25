@@ -52,10 +52,10 @@ export async function startViteServer(port) {
   return { url, stop: () => server.kill() };
 }
 
-export async function openDevtools(chromePath, port, profile) {
+export async function openDevtools(chromePath, port, profile, extraArgs = []) {
   const chrome = spawn(
     chromePath,
-    ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--ignore-gpu-blocklist', '--hide-scrollbars', `--window-size=${WIDTH},${HEIGHT}`, 'about:blank'],
+    ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--ignore-gpu-blocklist', '--hide-scrollbars', `--window-size=${WIDTH},${HEIGHT}`, ...extraArgs, 'about:blank'],
     { stdio: 'ignore' },
   );
   let socketUrl = '';
