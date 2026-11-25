@@ -16,6 +16,7 @@ export interface Terminal {
 const SCREEN_MATERIAL = 'screen_tall';
 const WIDTH = 720;
 const HEIGHT = 1216;
+const DENSITY = 1.5;
 const FONT = '"Cascadia Mono", Consolas, "Courier New", monospace';
 const BACKGROUND = '#0a0d12';
 const PANEL = '#161b22';
@@ -33,7 +34,7 @@ const BLINK_SECONDS = 0.53;
 const TONE_COLOR: Record<Tone, string> = { prompt: WHITE, tool: WHITE, result: MUTED, say: TEXT };
 
 export function createTerminal(room: Object3D): Terminal | null {
-  const screen = liveScreen(room, SCREEN_MATERIAL, WIDTH, HEIGHT);
+  const screen = liveScreen(room, SCREEN_MATERIAL, WIDTH, HEIGHT, DENSITY);
   if (!screen) return null;
   const { context, centre, present } = screen;
   const sessions = [...SESSIONS];

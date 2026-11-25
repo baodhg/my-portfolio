@@ -9,6 +9,7 @@ import { DASHBOARD_HEIGHT, DASHBOARD_WIDTH, drawDashboard } from './dashboard.ts
 
 const WIDE_SCREEN = 'screen_wide';
 const REDRAW_MS = 60_000;
+const DASHBOARD_DENSITY = 2;
 const DASHBOARD_GLYPHS = 'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz0123456789 ·—→−’%+:#';
 
 export interface GithubScreens {
@@ -18,7 +19,7 @@ export interface GithubScreens {
 }
 
 export function createGithubScreens(room: Object3D): GithubScreens {
-  const wide = liveScreen(room, WIDE_SCREEN, DASHBOARD_WIDTH, DASHBOARD_HEIGHT);
+  const wide = liveScreen(room, WIDE_SCREEN, DASHBOARD_WIDTH, DASHBOARD_HEIGHT, DASHBOARD_DENSITY);
   const phone = createPhoneScreen(room);
   const wall = createContributionWall(room);
   let summary: GithubSummary | null = null;

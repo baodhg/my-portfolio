@@ -11,6 +11,10 @@ export function sharpen<T extends Texture>(texture: T): T {
   return texture;
 }
 
+export function canvasSize(width: number, height: number, density: number): { width: number; height: number } {
+  return { width: Math.round(width * density), height: Math.round(height * density) };
+}
+
 export interface LiveScreen {
   canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
@@ -21,7 +25,7 @@ export interface LiveScreen {
   present(): void;
 }
 
-export function liveScreen(room: Object3D, materialName: string, width: number, height: number): LiveScreen | null {
+export function liveScreen(room: Object3D, materialName: string, width: number, height: number, density = 1): LiveScreen | null {
   const screens = new Set<MeshStandardMaterial>();
   const meshes: Mesh[] = [];
   const bounds = new Box3();
@@ -32,10 +36,12 @@ export function liveScreen(room: Object3D, materialName: string, width: number, 
     bounds.expandByObject(node);
   });
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const size = canvasSize(width, height, density);
+  canvas.width = size.width;
+  canvas.height = size.height;
   const context = canvas.getContext('2d');
   if (screens.size === 0 || !context) return null;
+  context.scale(density, density);
   const texture = sharpen(new CanvasTexture(canvas));
   texture.flipY = false;
   texture.colorSpace = SRGBColorSpace;
