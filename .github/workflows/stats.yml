@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '30 2 * * *'
   workflow_dispatch:
+    inputs:
+      room_only:
+        description: Only render the room picture
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,6 +19,7 @@ concurrency:
 
 jobs:
   stats:
+    if: ${{ !inputs.room_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -37,3 +43,28 @@ jobs:
           STATS_GITHUB_TOKEN: ${{ secrets.STATS_GITHUB_TOKEN }}
           STATS_INGEST_TOKEN: ${{ secrets.STATS_INGEST_TOKEN }}
           STATS_ENDPOINT: https://api.baodhg.id.vn
+
+  room:
+    needs: stats
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - run: node --test assets/tools/profile-room.test.mjs
+      - name: Render the room
+        run: node assets/tools/profile-room.mjs https://baodhg.id.vn room --software-gl
+      - name: Publish to the profile
+        working-directory: room
+        env:
+          PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+        run: |
+          git init -q -b room
+          git add room-*.webp
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'chore: refresh the room'
+          git push -q -f "https://x-access-token:${PROFILE_TOKEN}@github.com/baodhg/baodhg.git" room
