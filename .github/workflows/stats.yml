@@ -2,7 +2,7 @@ name: stats
 
 on:
   schedule:
-    - cron: '30 2 * * *'
+    - cron: '7 2 * * *'
   workflow_dispatch:
     inputs:
       room_only:
@@ -49,6 +49,10 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [night, day]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,14 +61,7 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
       - run: node --test assets/tools/profile-room.test.mjs
-      - name: Render the room
-        run: node assets/tools/profile-room.mjs https://baodhg.id.vn room --software-gl
-      - name: Publish to the profile
-        working-directory: room
+      - name: Render and upload the ${{ matrix.mode }} room
+        run: node assets/tools/profile-room.mjs https://baodhg.id.vn room --modes=${{ matrix.mode }} --software-gl --upload=https://api.baodhg.id.vn
         env:
-          PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
-        run: |
-          git init -q -b room
-          git add room-*.webp
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'chore: refresh the room'
-          git push -q -f "https://x-access-token:${PROFILE_TOKEN}@github.com/baodhg/baodhg.git" room
+          STATS_INGEST_TOKEN: ${{ secrets.STATS_INGEST_TOKEN }}
