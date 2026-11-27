@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { findChrome, openDevtools, startViteServer, waitFor } from './poster.mjs';
 
 export const PROFILE = {
-  width: 1600,
-  height: 800,
-  stillWidth: 2400,
-  stillHeight: 1200,
+  width: 2400,
+  height: 1200,
+  stillWidth: 3200,
+  stillHeight: 1600,
   ratio: 2,
   fps: 20,
   seconds: 6,
@@ -18,9 +18,9 @@ export const PROFILE = {
   settleMs: 3000,
   settleStepMs: 250,
   dataPollMs: 2000,
-  quality: 82,
+  quality: 88,
   qualityFloor: 50,
-  qualityStride: 8,
+  qualityStride: 4,
   maxAnimatedBytes: 4.5 * 1024 * 1024,
   stillQuality: 90,
   freshHours: 36,

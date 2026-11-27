@@ -57,8 +57,8 @@ test('the loop gives up looking for typing after the time limit', async () => {
 });
 
 test('a picture too heavy for the GitHub image proxy is encoded again a little softer, down to a floor', () => {
-  assert.equal(lowerQuality(82), 74);
-  assert.equal(lowerQuality(58), 50);
+  assert.equal(lowerQuality(88), 84);
+  assert.equal(lowerQuality(54), 50);
   assert.equal(lowerQuality(50), null);
 });
 
