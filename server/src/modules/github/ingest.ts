@@ -1,3 +1,4 @@
+import { bearer, sameToken } from '../../auth/token.ts';
 import type { Api } from '../registry.ts';
 import type { Env } from '../../env.ts';
 import type { PrivateAggregate } from './snapshot.ts';
@@ -59,19 +60,10 @@ export function alignLocWeeks(weeks: readonly LocWeek[], calendar: readonly stri
   return calendar.map((week) => ({ week, additions: byWeek.get(week)?.additions ?? 0, deletions: byWeek.get(week)?.deletions ?? 0 }));
 }
 
-async function sameToken(given: string, expected: string): Promise<boolean> {
-  const encoder = new TextEncoder();
-  const [a, b] = await Promise.all([crypto.subtle.digest('SHA-256', encoder.encode(given)), crypto.subtle.digest('SHA-256', encoder.encode(expected))]);
-  const left = new Uint8Array(a), right = new Uint8Array(b);
-  let difference = 0;
-  for (let i = 0; i < left.length; i++) difference |= (left[i] ?? 0) ^ (right[i] ?? 0);
-  return difference === 0;
-}
-
 export function mountIngest(routes: Api, storeFor: (bindings: Env) => GithubStore, saved?: (bindings: Env) => Promise<unknown>): void {
   routes.post('/loc', async (c) => {
     const expected = c.env.STATS_INGEST_TOKEN;
-    const given = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const given = bearer(c.req.header('authorization'));
     if (!expected || !given || !(await sameToken(given, expected))) return c.json({ error: 'unauthorized' }, 401);
     const raw = await c.req.text();
     if (new TextEncoder().encode(raw).byteLength > MAX_AGGREGATE_BYTES) return c.json({ error: 'too_large' }, 413);
