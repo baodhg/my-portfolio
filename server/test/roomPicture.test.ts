@@ -133,3 +133,21 @@ describe('supabasePictures', () => {
     expect(await pictures.get('room-night.webp')).toBeNull();
   });
 });
+
+describe('GET /v1/analytics/room/:file on the edge', () => {
+  it('answers with the picture without waiting for the view to be written', async () => {
+    const store = memoryStore();
+    const pictures = memoryPictures();
+    await pictures.put('room-night.webp', webp(32).buffer as ArrayBuffer);
+    let release: () => void = () => {};
+    store.recordProfileView = () => new Promise<void>((done) => (release = done));
+    const pending: Promise<unknown>[] = [];
+    const context = { waitUntil: (promise: Promise<unknown>) => pending.push(promise), passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext;
+    const app = createApp([analyticsModule(() => store, { cache: null, pictures: () => pictures })]);
+    const response = await app.request('/v1/analytics/room/room-night.webp?from=github', { headers: { 'user-agent': CAMO } }, ENV, context);
+    expect(response.status).toBe(200);
+    expect(pending).toHaveLength(1);
+    release();
+    await Promise.all(pending);
+  });
+});

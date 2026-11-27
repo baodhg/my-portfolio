@@ -23,6 +23,17 @@ export function viewSource(from: string | undefined, agent: string): string {
   return GITHUB_PROXY.test(agent) ? 'github' : 'embed';
 }
 
+async function inBackground(c: { readonly executionCtx: { waitUntil(promise: Promise<unknown>): void } }, work: Promise<unknown>): Promise<void> {
+  let context: { waitUntil(promise: Promise<unknown>): void } | null = null;
+  try {
+    context = c.executionCtx;
+  } catch {
+    context = null;
+  }
+  if (context) context.waitUntil(work);
+  else await work;
+}
+
 const edgeKey = (name: string) => new Request(`https://room-picture.internal/${name}`);
 
 export function mountRoomPicture(routes: Api, storeFor: StoreFor, picturesFor: PicturesFor, cache: Cache | null): void {
@@ -46,11 +57,10 @@ export function mountRoomPicture(routes: Api, storeFor: StoreFor, picturesFor: P
     if (c.req.method !== 'HEAD') {
       const agent = c.req.header('user-agent') ?? '';
       const cf = c.req.raw.cf as Partial<IncomingRequestCfProperties> | undefined;
-      try {
-        await storeFor(c.env).recordProfileView({ page: viewSource(c.req.query('from'), agent), user_agent: agent.slice(0, 200), colo: typeof cf?.colo === 'string' ? cf.colo : null });
-      } catch (error) {
-        console.error(`profile view not recorded: ${error instanceof Error ? error.message : String(error)}`);
-      }
+      const recorded = storeFor(c.env)
+        .recordProfileView({ page: viewSource(c.req.query('from'), agent), user_agent: agent.slice(0, 200), colo: typeof cf?.colo === 'string' ? cf.colo : null })
+        .catch((error: unknown) => console.error(`profile view not recorded: ${error instanceof Error ? error.message : String(error)}`));
+      await inBackground(c, recorded);
     }
     let bytes = (await (await cache?.match(edgeKey(name)))?.arrayBuffer()) ?? null;
     if (!bytes) {
