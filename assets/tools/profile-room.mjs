@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,9 +8,9 @@ import { findChrome, openDevtools, startViteServer, waitFor } from './poster.mjs
 
 export const PROFILE = {
   width: 1600,
-  height: 900,
+  height: 800,
   stillWidth: 2400,
-  stillHeight: 1350,
+  stillHeight: 1200,
   ratio: 2,
   fps: 20,
   seconds: 6,
@@ -19,8 +19,12 @@ export const PROFILE = {
   settleStepMs: 250,
   dataPollMs: 2000,
   quality: 82,
+  qualityFloor: 50,
+  qualityStride: 8,
+  maxAnimatedBytes: 4.5 * 1024 * 1024,
   stillQuality: 90,
   freshHours: 36,
+  seekLimitMs: 120_000,
 };
 const ENTER_TIMEOUT_MS = 600_000;
 const DATA_TIMEOUT_MS = 180_000;
@@ -41,6 +45,22 @@ export function loopFrames(count, fade) {
     const tail = index - (count - fade);
     return tail < 0 ? { from: index + fade, into: null, weight: 0 } : { from: index + fade, into: tail, weight: (tail + 1) / fade };
   });
+}
+
+export async function seekTyping(step, limitMs, stepMs) {
+  for (let elapsed = stepMs; elapsed <= limitMs; elapsed += stepMs) {
+    if ((await step(stepMs)).pressing) return elapsed;
+  }
+  return null;
+}
+
+export function lowerQuality(quality) {
+  const next = quality - PROFILE.qualityStride;
+  return next >= PROFILE.qualityFloor ? next : null;
+}
+
+export function uploadUrl(endpoint, file) {
+  return `${endpoint.replace(/\/+$/, '')}/v1/analytics/room/${file}`;
 }
 
 export function isFresh(syncedAt, now, maxHours = PROFILE.freshHours) {
@@ -68,6 +88,7 @@ const PAGE_HELPERS = `(() => {
   const png = (canvas) => canvas.toDataURL('image/png').slice('data:image/png;base64,'.length);
   window.profileShot = {
     step: (ms) => render(ms),
+    simulate: (ms) => window.roomShot.advance(ms, false),
     keep(ms, width, height) {
       window.roomShot.advance(ms);
       kept.push(shrink(width, height));
@@ -119,7 +140,9 @@ async function captureMode(send, options) {
   );
   const syncedAt = await evaluate('document.documentElement.dataset.githubSyncedAt');
   if (!isFresh(syncedAt, now)) throw new Error(`The GitHub numbers were synced at ${syncedAt}, too long ago to publish`);
-  for (let elapsed = 0; elapsed < PROFILE.settleMs; elapsed += PROFILE.settleStepMs) await evaluate(`window.profileShot.step(${PROFILE.settleStepMs})`);
+  for (let elapsed = 0; elapsed < PROFILE.settleMs; elapsed += PROFILE.settleStepMs) await evaluate(`window.profileShot.simulate(${PROFILE.settleStepMs})`);
+  const typingAt = await seekTyping((ms) => evaluate(`window.profileShot.simulate(${ms})`), PROFILE.seekLimitMs, step);
+  if (typingAt === null) console.warn(`${mode}: the mascot did not start typing within ${PROFILE.seekLimitMs / 1000} s, recording anyway`);
   const files = profileFiles(mode);
   const still = await evaluate(`window.profileShot.still(${step}, ${PROFILE.stillWidth}, ${PROFILE.stillHeight})`);
   const stillPng = join(frames, `${mode}-still.png`);
@@ -133,11 +156,12 @@ async function captureMode(send, options) {
     const data = await evaluate(`window.profileShot.frame(${frame.from}, ${frame.into}, ${frame.weight})`);
     writeFileSync(pattern.replace('%04d', String(index).padStart(4, '0')), Buffer.from(data, 'base64'));
   }
-  ffmpeg([
-    '-framerate', String(PROFILE.fps), '-i', pattern,
-    '-c:v', 'libwebp_anim', '-quality', String(PROFILE.quality), '-compression_level', '6', '-loop', '0', '-pix_fmt', 'yuv420p',
-    join(outDir, files.animated),
-  ]);
+  const animated = join(outDir, files.animated);
+  for (let quality = PROFILE.quality; quality !== null; quality = lowerQuality(quality)) {
+    ffmpeg(['-framerate', String(PROFILE.fps), '-i', pattern, '-c:v', 'libwebp_anim', '-quality', String(quality), '-compression_level', '6', '-loop', '0', '-pix_fmt', 'yuv420p', animated]);
+    if (statSync(animated).size <= PROFILE.maxAnimatedBytes) break;
+    if (lowerQuality(quality) === null) throw new Error(`${files.animated} is still over ${PROFILE.maxAnimatedBytes} bytes at the lowest quality`);
+  }
   return { mode, syncedAt, files: [files.animated, files.still] };
 }
 
@@ -153,12 +177,24 @@ export async function makeProfileRoom({ base, outDir, modes = ['night', 'day'], 
     await devtools.send('Emulation.setDeviceMetricsOverride', { width: PROFILE.width, height: PROFILE.height, deviceScaleFactor: 1, mobile: false });
     await devtools.send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Ho_Chi_Minh' });
     const written = [];
-    for (const mode of modes) written.push(await captureMode(devtools.send, { base: base ?? server.url, mode, view, outDir, frames, stillOnly, now: new Date() }));
+    for (const mode of modes) written.push(await captureMode(devtools.send, { base: base || server.url, mode, view, outDir, frames, stillOnly, now: new Date() }));
     return written;
   } finally {
     await devtools.close();
     server?.stop();
     for (const dir of [profile, frames]) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}
+
+export async function uploadPictures(endpoint, outDir, files, token, fetcher = fetch) {
+  if (!token) throw new Error('STATS_INGEST_TOKEN is needed to upload the pictures');
+  for (const file of files) {
+    const response = await fetcher(uploadUrl(endpoint, file), {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'image/webp' },
+      body: readFileSync(join(outDir, file)),
+    });
+    if (!response.ok) throw new Error(`Uploading ${file} failed: ${response.status} ${await response.text()}`);
   }
 }
 
@@ -171,7 +207,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = process.argv.slice(2);
   const [base, outDir] = args.filter((arg) => !arg.startsWith('--'));
   if (!outDir) {
-    console.error('usage: node assets/tools/profile-room.mjs <site url> <output folder> [--modes=night,day] [--view=x,y,z,tx,ty,tz,fov] [--still-only] [--software-gl]');
+    console.error('usage: node assets/tools/profile-room.mjs <site url> <output folder> [--modes=night,day] [--view=x,y,z,tx,ty,tz,fov] [--still-only] [--software-gl] [--upload=https://api.example]');
     process.exit(2);
   }
   const started = Date.now();
@@ -183,8 +219,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     stillOnly: args.includes('--still-only'),
     chromeArgs: args.includes('--software-gl') ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
   })
-    .then((written) => {
+    .then(async (written) => {
       for (const entry of written) console.log(`${entry.mode}: ${entry.files.join(', ')} (numbers synced ${entry.syncedAt})`);
+      const endpoint = flag(args, 'upload');
+      if (endpoint) {
+        await uploadPictures(endpoint, resolve(outDir), written.flatMap((entry) => entry.files), process.env.STATS_INGEST_TOKEN);
+        console.log(`uploaded to ${endpoint}`);
+      }
       console.log(`done in ${Math.round((Date.now() - started) / 1000)} s`);
       process.exit(0);
     })
