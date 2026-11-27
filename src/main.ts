@@ -1,5 +1,5 @@
 import { loadGithubSummary } from './github/summary.ts';
-import { liveUrl, loadLiveFeed, retryFeed } from './scene/macbook/liveFeed.ts';
+import { liveUrl, loadLiveFeed, untilLoaded } from './scene/macbook/liveFeed.ts';
 import { DownloadError } from './loading/downloads.ts';
 import { mountLoader } from './loading/loaderView.ts';
 import { createProgress } from './loading/progress.ts';
@@ -72,12 +72,13 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   };
   const stage = await createStage(stageCanvas, manifest, report, shot);
   const marks = document.documentElement.dataset;
-  void loadGithubSummary(githubSource(query)).then(async (summary) => {
+  const summaryLoad = () => loadGithubSummary(githubSource(query));
+  void (shot ? untilLoaded(summaryLoad, SHOT_FEED_ATTEMPTS, SHOT_FEED_PAUSE_MS)() : summaryLoad()).then(async (summary) => {
     if (!summary) return;
     await stage.showGithub(summary);
     marks.githubSyncedAt = summary.syncedAt;
   });
-  const live = shot ? retryFeed(() => loadLiveFeed(liveUrl(endpoint, null)), SHOT_FEED_ATTEMPTS, SHOT_FEED_PAUSE_MS) : () => loadLiveFeed(liveUrl(endpoint, storedVisitor()));
+  const live = shot ? untilLoaded(() => loadLiveFeed(liveUrl(endpoint, null)), SHOT_FEED_ATTEMPTS, SHOT_FEED_PAUSE_MS) : () => loadLiveFeed(liveUrl(endpoint, storedVisitor()));
   stage.setLiveSource(async () => {
     const feed = await live();
     if (feed) marks.live = 'ready';
@@ -102,7 +103,7 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   await stage.enter({ animate, hold });
   entered = true;
   if (shot) {
-    window.roomShot = { advance: (milliseconds) => stage.advance(milliseconds) };
+    window.roomShot = { advance: (milliseconds, draw) => stage.advance(milliseconds, draw) };
     marks.stage = 'entered';
     return;
   }

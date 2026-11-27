@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { liveUrl, loadLiveFeed, parseLiveFeed, retryFeed } from './liveFeed.ts';
+import { liveUrl, loadLiveFeed, parseLiveFeed, untilLoaded } from './liveFeed.ts';
 
 test('asks about the viewer only when we know their visitor id', () => {
   assert.equal(liveUrl('https://api.baodhg.id.vn/', null), 'https://api.baodhg.id.vn/v1/analytics/live');
@@ -22,7 +22,7 @@ test('returns null when the API is down', async () => {
 test('a picture keeps asking for the live feed until it arrives, then reuses it', async () => {
   const feed = { visitors: 3 } as unknown as NonNullable<Awaited<ReturnType<typeof loadLiveFeed>>>;
   let calls = 0;
-  const load = retryFeed(async () => (++calls < 3 ? null : feed), 5, 0);
+  const load = untilLoaded(async () => (++calls < 3 ? null : feed), 5, 0);
   assert.equal(await load(), feed);
   assert.equal(await load(), feed);
   assert.equal(calls, 3);
@@ -30,7 +30,7 @@ test('a picture keeps asking for the live feed until it arrives, then reuses it'
 
 test('a picture gives up on the live feed after a few tries', async () => {
   let calls = 0;
-  const load = retryFeed(async () => {
+  const load = untilLoaded(async () => {
     calls++;
     return null;
   }, 4, 0);

@@ -42,8 +42,8 @@ export async function loadLiveFeed(url: string | null, fetcher: typeof fetch = f
   }
 }
 
-export function retryFeed(load: () => Promise<LiveFeed | null>, attempts: number, pauseMs: number): () => Promise<LiveFeed | null> {
-  let found: Promise<LiveFeed | null> | null = null;
+export function untilLoaded<T>(load: () => Promise<T | null>, attempts: number, pauseMs: number): () => Promise<T | null> {
+  let found: Promise<T | null> | null = null;
   return () => {
     found ??= (async () => {
       for (let attempt = 0; attempt < attempts; attempt++) {

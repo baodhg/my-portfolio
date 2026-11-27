@@ -14,7 +14,8 @@ export interface Shot {
   view: ShotView;
 }
 
-export const PROFILE_VIEW: ShotView = { position: [-3.6, 3.5, 5.0], target: [-1.001, 1.163, -0.164], fov: 16.94 };
+export const PROFILE_VIEW: ShotView = { position: [-0.33, 1.56, 2.38], target: [-0.31, 1.1, -0.05], fov: 25.5 };
+export const HIDDEN_IN_SHOT = ['chair', 'microphone'] as const;
 
 const DEFAULT_RATIO = 2;
 const MIN_RATIO = 1;

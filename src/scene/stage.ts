@@ -44,7 +44,7 @@ import { createMacbook } from './macbook/shell.ts';
 import { createTerminal } from './terminal.ts';
 import type { Terminal } from './terminal.ts';
 import { besideKeyboard, centreOf, createPerchScout, createTerrain, findStart, keyTops } from './terrain.ts';
-import type { Shot } from './shot.ts';
+import { HIDDEN_IN_SHOT, type Shot } from './shot.ts';
 import { SESSIONS, gitLogSession, responseSeconds } from './transcript.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
@@ -97,6 +97,12 @@ export interface EnterOptions {
   hold?: boolean;
 }
 
+export interface ShotState {
+  typing: boolean;
+  pressing: string | null;
+  mascot: [number, number, number] | null;
+}
+
 export interface Stage {
   prepareOpening(): void;
   enter(options?: EnterOptions): Promise<void>;
@@ -106,7 +112,7 @@ export interface Stage {
   setMode(mode: Mode, instant?: boolean): void;
   showProject(id: string | null): void;
   showGithub(summary: GithubSummary): Promise<void>;
-  advance(milliseconds: number): void;
+  advance(milliseconds: number, draw?: boolean): ShotState;
   setLiveSource(load: () => Promise<LiveFeed | null>): void;
   sound: { playing(): boolean; toggle(): Promise<void>; onChange(listener: () => void): void };
   onProjectOpen(listener: (id: string) => void): void;
@@ -410,6 +416,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     const hit = screenRay.intersectObjects(macbook.meshes, false)[0];
     if (hit?.uv) macbook.click(hit.uv.x, hit.uv.y, performance.now());
   });
+  if (shot) for (const name of HIDDEN_IN_SHOT) gltf.scene.getObjectByName(name)?.removeFromParent();
   const performer = await loadMascot(scene, gltf.scene, target, terminal, report);
   report.fetched(MASCOT_MODEL_PATH);
   report.processed(MASCOT_MODEL_PATH);
@@ -427,6 +434,8 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   report.processed(PROJECTOR_MODEL_PATH);
   const heldKeys = new Map<string, number>();
   let pressing: string | null = null;
+  let typing = false;
+  let mascotAt: [number, number, number] | null = null;
   if (mascot) rig.press(heldKeys);
   const pointer = new Vector2();
   const pointerRay = new Raycaster();
@@ -522,7 +531,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   let governor: RatioGovernor | null = null;
   let opening: { elapsed: number; done: () => void } | null = null;
   const reading: StageReading = { framesPerSecond: 60, drawCalls: 0, triangles: 0, width: 0, height: 0 };
-  function frame(now: number): void {
+  function frame(now: number, draw = true): void {
     const elapsed = (now - last) / 1000;
     if (elapsed > 0 && elapsed < 1) frameSeconds += (elapsed - frameSeconds) * FRAME_SMOOTHING;
     frameSink?.push(elapsed * 1000);
@@ -549,7 +558,10 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
       performer?.scout();
       const show = projectors?.focus();
       const focus: Attention = show ? { kind: 'screen', x: show.x, z: show.z } : attention;
-      pressing = mascot.update(delta, eased, focus, rig.keyDepth(pressing)).pressing;
+      const pose = mascot.update(delta, eased, focus, rig.keyDepth(pressing));
+      pressing = pose.pressing;
+      typing = pose.face === 'focus';
+      mascotAt = [pose.x, pose.y, pose.z];
       heldKeys.clear();
       if (pressing) heldKeys.set(pressing, 1);
       terminal?.hold(pressing);
@@ -562,6 +574,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
       if (opening.elapsed >= OPENING_SECONDS) settle();
     }
     if (!shot) controls.update();
+    if (!draw) return;
     renderer.info.reset();
     projectors?.capture(renderer);
     renderer.render(scene, camera);
@@ -571,7 +584,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     reading.width = canvas.width;
     reading.height = canvas.height;
   }
-  renderer.setAnimationLoop(shot ? null : frame);
+  renderer.setAnimationLoop(shot ? null : (now) => frame(now));
   let virtualNow = last;
 
   async function medianFrameMs(): Promise<number> {
@@ -650,9 +663,10 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
       if (session && shot) terminal?.replay(session);
       return github.show(summary);
     },
-    advance(milliseconds) {
+    advance(milliseconds, draw = true) {
       virtualNow += milliseconds;
-      frame(virtualNow);
+      frame(virtualNow, draw);
+      return { typing, pressing, mascot: mascotAt };
     },
     onProjectOpen: (listener) => projectors?.onOpen(listener),
     previewQuality: manifest.preview,
