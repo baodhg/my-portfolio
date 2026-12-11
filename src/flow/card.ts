@@ -205,7 +205,7 @@ function downloads(context: Paint, card: FlowCard): void {
   context.fillStyle = WHITE;
   const peakX = x0 + card.peak.index * slot + slot + 6;
   context.textAlign = peakX > x1 - 80 ? 'right' : 'left';
-  context.fillText(card.peak.downloads.toLocaleString('en-US'), context.textAlign === 'right' ? x0 + card.peak.index * slot - 6 : peakX, ceiling + 16);
+  context.fillText(Math.round(card.peak.shown ?? card.peak.downloads).toLocaleString('en-US'), context.textAlign === 'right' ? x0 + card.peak.index * slot - 6 : peakX, ceiling + 16);
   context.textAlign = 'left';
 }
 
@@ -243,7 +243,7 @@ function skills(context: Paint, card: FlowCard): void {
   const row = (box.height - 112 - 16) / Math.max(card.skills.length, 6);
   const barX = right.x + 28 + 196;
   const barEnd = right.x + right.width - 110;
-  const most = Math.max(1, ...card.skills.map((skill) => skill.total));
+  const most = Math.max(1, card.most ?? Math.max(...card.skills.map((skill) => skill.total)));
   card.skills.forEach((skill, index) => {
     const y = rowsTop + index * row;
     context.font = `500 20px ${MONO}`;

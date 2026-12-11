@@ -1,5 +1,6 @@
 import { drawFlowCard } from '../flow/card.ts';
-import { currentFlow, flowCard } from '../flow/summary.ts';
+import { createFlowMotion, type FlowMotion } from '../flow/motion.ts';
+import { currentFlow, flowCard, type FlowSummary } from '../flow/summary.ts';
 
 export interface Project {
   id: string;
@@ -7,6 +8,7 @@ export interface Project {
   accent: string;
   draw?(context: CanvasRenderingContext2D): void;
   face?(context: CanvasRenderingContext2D, position: string): void;
+  motion?: Pick<FlowMotion, 'replay' | 'step' | 'settled'>;
 }
 
 export const UI_WIDTH = 1280;
@@ -220,13 +222,20 @@ function drawNetverse(context: CanvasRenderingContext2D): void {
   });
 }
 
+const flowMotion = createFlowMotion();
+let drawnFlow: FlowSummary | null = null;
+
 function drawFlowFace(context: CanvasRenderingContext2D, position: string): void {
   const summary = currentFlow();
-  drawFlowCard(context, summary ? flowCard(summary) : null, position);
+  if (summary !== drawnFlow) {
+    drawnFlow = summary;
+    flowMotion.show(summary ? flowCard(summary) : null);
+  }
+  drawFlowCard(context, flowMotion.frame(), position);
 }
 
 export const PROJECTS: Project[] = [
-  { id: 'flow', title: 'FLOW', accent: '#39d98a', face: drawFlowFace },
+  { id: 'flow', title: 'FLOW', accent: '#39d98a', face: drawFlowFace, motion: flowMotion },
   { id: 'qizhub', title: 'QizHub', accent: '#7c5cff', draw: drawQizhub },
   { id: 'crm', title: 'CRM', accent: '#2f81f7', draw: drawCrm },
   { id: 'netverse', title: 'Netverse', accent: '#39d0d8', draw: drawNetverse },

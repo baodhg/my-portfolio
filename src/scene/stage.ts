@@ -434,6 +434,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
       controls.enabled = entered && !held;
     },
     () => entered,
+    shot !== null || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   report.fetched(PROJECTOR_MODEL_PATH);
   report.processed(PROJECTOR_MODEL_PATH);

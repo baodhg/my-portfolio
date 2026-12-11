@@ -27,7 +27,7 @@ import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import { PROJECTOR_MODEL } from './manifest.ts';
-import { PROJECTS } from './projectUi.ts';
+import { PROJECTS, type Project } from './projectUi.ts';
 import {
   CHIP_HEIGHT,
   CHIP_ROW,
@@ -88,6 +88,8 @@ interface Card {
   faceUniforms: CardUniforms;
   thumbnail: Plate;
   redraw: () => void;
+  motion: Project['motion'];
+  sinceDraw: number;
 }
 
 interface BeamUniforms {
@@ -128,6 +130,7 @@ const BEAM_STARTS = 0.1;
 const BEAM_SECONDS = 0.55;
 const UNFOLD_STARTS = 0.55;
 const UNFOLD_SECONDS = 0.6;
+const MOTION_FRAME = 1 / 30;
 const SPREAD_STARTS = 1.25;
 const SPREAD_SECONDS = 0.9;
 const CONTENT_STARTS = 1.5;
@@ -449,7 +452,7 @@ function buildCard(deck: Group, shared: Shared, index: number): Card | null {
     drawThumbnail(thumbContext, project);
     thumbTexture.needsUpdate = true;
   };
-  return { pivot, face, faceUniforms, thumbnail, redraw };
+  return { pivot, face, faceUniforms, thumbnail, redraw, motion: project.motion, sinceDraw: 0 };
 }
 
 async function fontsReady(): Promise<void> {
@@ -463,6 +466,7 @@ export async function createProjectors(
   canvas: HTMLCanvasElement,
   hold: (held: boolean) => void,
   active: () => boolean = () => true,
+  still = false,
 ): Promise<Projectors | null> {
   let model: Object3D;
   try {
@@ -617,7 +621,11 @@ export async function createProjectors(
     focus: () => (on ? DECK_CENTRE : null),
     show(id) {
       const index = STORIES.findIndex((story) => story.id === id);
-      if (index >= 0 && !on) position = index;
+      if (index >= 0 && !on) {
+        position = index;
+        cards[index]?.motion?.replay();
+        cards[index]?.redraw();
+      }
       if (index >= 0) slide(index);
       on = index >= 0;
       reportOpen();
@@ -703,6 +711,14 @@ export async function createProjectors(
         card.faceUniforms.shown.value = reveal;
         card.thumbnail.material.opacity = seen * reveal;
         card.thumbnail.position.z = THUMB_LIFT * (0.3 + 0.7 * reveal);
+        const playing = still || (card.pivot.visible && reveal > 0.3 && index === Math.round(position));
+        if (card.motion && playing && card.motion.step(still ? Number.POSITIVE_INFINITY : deltaSeconds)) {
+          card.sinceDraw += deltaSeconds;
+          if (card.sinceDraw >= MOTION_FRAME || card.motion.settled()) {
+            card.sinceDraw = 0;
+            card.redraw();
+          }
+        }
       });
       const now = new Date();
       const current = `${now.getHours()}:${now.getMinutes()}:${Math.round(position)}`;

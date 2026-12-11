@@ -32,10 +32,11 @@ export type RecordIcon = 'download' | 'trophy' | 'tag' | 'merge';
 export interface FlowCard {
   records: { icon: RecordIcon; label: string; value: string; note: string; highlight: boolean }[];
   days: { day: string; downloads: number; release: boolean }[];
-  peak: { index: number; downloads: number } | null;
+  peak: { index: number; downloads: number; shown?: number } | null;
   axis: { index: number; text: string }[];
   agents: { id: string; share: number }[];
   skills: { name: string; total: number; parts: { agent: string; count: number }[] }[];
+  most?: number;
   sessions: number;
   skillCount: number;
   live: boolean;
