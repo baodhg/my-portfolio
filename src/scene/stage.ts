@@ -32,7 +32,7 @@ import { frameFor } from './framing.ts';
 import { applyBakedLighting } from './lightmapMaterial.ts';
 import type { NightMixUniform } from './lightmapMaterial.ts';
 import { assetUrl, MASCOT_MODEL, MASCOT_MODEL_PATH, PROJECTOR_MODEL_PATH } from './manifest.ts';
-import { OPENING_SECONDS, OPENING_START, openingDistance } from './opening.ts';
+import { OPENING_SECONDS, OPENING_START, TURN_POLAR, TURN_SECONDS, openingDistance, turnAngle, turnAzimuth } from './opening.ts';
 import { createProjectors } from './projectors.ts';
 import type { GithubSummary } from '../github/summary.ts';
 import { mountWallTip } from '../ui/wallTip.ts';
@@ -115,6 +115,7 @@ export interface Stage {
   showProject(id: string | null): void;
   repaintProject(id: string): void;
   whenSteady(): Promise<void>;
+  focusProjector(animate: boolean): void;
   showGithub(summary: GithubSummary): Promise<void>;
   advance(milliseconds: number, draw?: boolean): ShotState;
   setLiveSource(load: () => Promise<LiveFeed | null>): void;
@@ -577,6 +578,11 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
       terminal?.hold(pressing);
       terminal?.update(delta);
     }
+    if (turn) {
+      turn.elapsed += delta;
+      aimCamera(turn.elapsed / TURN_SECONDS);
+      if (turn.elapsed >= TURN_SECONDS) stopTurn();
+    }
     if (opening) {
       opening.elapsed += delta;
       distanceFactor = openingDistance(opening.elapsed / OPENING_SECONDS);
@@ -616,6 +622,25 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   report.step('warmup', 1, 1);
   if (!shot) governor = createRatioGovernor(pixelRatio);
 
+  let turn: { elapsed: number; azimuth: number; polar: number } | null = null;
+  function aimCamera(t: number): void {
+    if (!turn) return;
+    const radius = camera.position.distanceTo(target);
+    const azimuth = turnAngle(turn.azimuth, homeAzimuth + turnAzimuth(camera.aspect), t);
+    const polar = turnAngle(turn.polar, homePolar + TURN_POLAR, t);
+    camera.position.set(
+      target.x + radius * Math.sin(polar) * Math.sin(azimuth),
+      target.y + radius * Math.cos(polar),
+      target.z + radius * Math.sin(polar) * Math.cos(azimuth),
+    );
+    camera.lookAt(target);
+  }
+  function stopTurn(): void {
+    turn = null;
+    canvas.removeEventListener('pointerdown', stopTurn);
+    window.removeEventListener('keydown', stopTurn);
+    window.removeEventListener('wheel', stopTurn);
+  }
   const skipOpening = () => {
     if (opening) opening.elapsed = OPENING_SECONDS;
   };
@@ -660,6 +685,19 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     lightmaps: manifest.atlases.length * manifest.modes.length,
     showProject: (id) => projectors?.show(id),
     repaintProject: (id) => projectors?.repaint(id),
+    focusProjector(animate) {
+      if (!entered || turn) return;
+      turn = { elapsed: 0, azimuth: controls.getAzimuthalAngle(), polar: controls.getPolarAngle() };
+      if (!animate) {
+        aimCamera(1);
+        stopTurn();
+        controls.update();
+        return;
+      }
+      canvas.addEventListener('pointerdown', stopTurn);
+      window.addEventListener('keydown', stopTurn);
+      window.addEventListener('wheel', stopTurn, { passive: true });
+    },
     whenSteady: () =>
       new Promise<void>((resolve) => {
         steady = { watch: createSteadyWatch({ frames: STEADY_FRAMES, maxMs: STEADY_MAX_MS }), since: performance.now(), done: resolve };

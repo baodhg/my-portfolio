@@ -113,7 +113,11 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   loader.leave();
   await stage.enter({ animate, hold });
   entered = true;
-  if (!shot) void stage.whenSteady().then(() => stage.showProject(query.get('show') ?? DEFAULT_PROJECT));
+  if (!shot)
+    void stage.whenSteady().then(() => {
+      stage.showProject(query.get('show') ?? DEFAULT_PROJECT);
+      if (!hold) stage.focusProjector(animate);
+    });
   if (shot) {
     window.roomShot = { advance: (milliseconds, draw) => stage.advance(milliseconds, draw) };
     marks.stage = 'entered';
