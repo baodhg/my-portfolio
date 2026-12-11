@@ -251,7 +251,7 @@ export function drawThumbnail(context: CanvasRenderingContext2D, project: Projec
   ui.width = UI_WIDTH;
   ui.height = UI_HEIGHT;
   const paint = ui.getContext('2d');
-  if (paint) project.draw(paint);
+  if (paint) project.draw?.(paint);
   context.clearRect(0, 0, THUMB_WIDTH, THUMB_HEIGHT);
   const inset = 10;
   context.save();

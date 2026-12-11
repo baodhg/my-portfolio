@@ -1,34 +1,89 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compact, flowSummaryUrl, flowView, loadFlowSummary, parseFlowSummary, type FlowSummary } from './summary.ts';
+import { compact, flowCard, flowSummaryUrl, loadFlowSummary, parseFlowSummary, type FlowSummary } from './summary.ts';
+
+const daily = [0, 0, 993, 42, 18, 183, 15, 9, 20, 17, 6, 4, 6, 4, 15, 2, 2, 2, 3, 4, 18, 19, 10, 3, 313, 17, 16, 23, 2, 333, 333, 75, 19, 37, 164, 207];
+const dayOf = (index: number) => new Date(Date.UTC(2026, 10, 4 + index)).toISOString().slice(0, 10);
 
 const SAMPLE: FlowSummary = {
-  syncedAt: '2026-12-11T05:00:00.000Z',
-  npm: { package: 'flow-harness', total: 2934, last30: 1698, since: '2026-11-05', weeks: [{ week: '2026-11-30', downloads: 400 }, { week: '2026-12-07', downloads: 120 }] },
-  github: { stars: 2, forks: 0, openIssues: 1, releases: 25, latestRelease: 'v1.5.0', releasedAt: '2026-12-11T08:09:31Z', merged: 80, pushedAt: null },
-  usage: { since: '2026-11-12', until: '2026-12-11', installs: 3, skills: [{ skill: 'flow', sessions: 40, claude: 10, codex: 30 }, { skill: 'flow-review', sessions: 10, claude: 4, codex: 6 }, { skill: 'flow-report', sessions: 0, claude: 0, codex: 0 }] },
-  achievements: [{ happenedOn: '2026-12-11', project: 'flow', title: 'Input tokens down on M tasks', metric: 'input tokens', value: -60, unit: '%', link: null }],
+  syncedAt: '2026-12-11T09:00:36.588Z',
+  npm: {
+    package: 'flow-harness',
+    total: 2934,
+    last30: 1674,
+    since: '2026-11-06',
+    weeks: [{ week: '2026-11-30', downloads: 801 }],
+    days: daily.map((downloads, index) => ({ day: dayOf(index), downloads })),
+    best: { day: '2026-11-06', downloads: 993 },
+  },
+  github: { stars: 2, forks: 0, openIssues: 0, releases: 26, latestRelease: 'v1.5.1', releasedAt: '2026-12-11T08:38:09Z', merged: 82, pushedAt: null, releaseDays: ['2026-11-06', '2026-11-28', '2026-12-03', '2026-12-09'] },
+  usage: {
+    since: '2026-11-12',
+    until: '2026-12-11',
+    installs: 3,
+    agents: { codex: 417, claude: 100 },
+    skills: [
+      { skill: 'flow', sessions: 109, agents: { codex: 95, claude: 14 } },
+      { skill: 'flow-review', sessions: 70, agents: { codex: 67, claude: 3 } },
+      { skill: 'flow-report', sessions: 0, agents: {} },
+    ],
+  },
+  achievements: [],
+  sources: { npm: 'live', github: 'live', usage: 'live' },
 };
 
-test('reads the API answer and turns it into tiles, skill bars, weeks and achievements', () => {
+test('the card shows records, daily downloads from launch with release days, and skills by agent', () => {
   const parsed = parseFlowSummary(JSON.parse(JSON.stringify(SAMPLE)));
   assert.ok(parsed);
-  const view = flowView(parsed);
-  assert.deepEqual(view.tiles.map((tile) => tile.value), ['2.9k', '25', '80', '3']);
-  assert.equal(view.tiles[0]?.note, '1.7k / 30d');
-  assert.deepEqual(view.skills, [{ name: 'flow', sessions: '40', share: 1 }, { name: 'flow-review', sessions: '10', share: 0.25 }]);
-  assert.equal(view.weekPeak, 400);
-  assert.deepEqual(view.achievements, [{ date: '2026-12-11', title: 'Input tokens down on M tasks', figure: '-60% input tokens' }]);
+  const card = flowCard(parsed, { timeZone: 'Asia/Ho_Chi_Minh' });
+  assert.deepEqual(card.records.map((r) => [r.label, r.value, r.note]), [
+    ['Downloads', '2,934', 'since Nov 6'],
+    ['Best day', '993', 'on launch day'],
+    ['Releases', '26', 'latest v1.5.1'],
+    ['Merged', '82', 'pull requests'],
+  ]);
+  assert.equal(card.days[0]?.day, '2026-11-06');
+  assert.equal(card.days.length, 34);
+  assert.deepEqual(card.peak, { index: 0, downloads: 993 });
+  assert.deepEqual(card.days.filter((d) => d.release).map((d) => d.day), ['2026-11-06', '2026-11-28', '2026-12-03', '2026-12-09']);
+  assert.deepEqual(card.axis.map((a) => a.text), ['Nov 6', 'Nov 28', 'Dec 9']);
+  assert.deepEqual(card.agents, [{ id: 'codex', share: 81 }, { id: 'claude', share: 19 }]);
+  assert.deepEqual(card.skills[0], { name: 'flow', total: 109, parts: [{ agent: 'codex', count: 95 }, { agent: 'claude', count: 14 }] });
+  assert.equal(card.skills.length, 2);
+  assert.deepEqual([card.sessions, card.skillCount, card.live, card.syncedAt], [517, 2, true, '16:00']);
 });
 
-test('shows dashes instead of invented numbers when a source is missing', () => {
-  const view = flowView({ ...SAMPLE, github: null, usage: null });
-  assert.deepEqual(view.tiles.map((tile) => tile.value), ['2.9k', '–', '–', '–']);
-  assert.deepEqual(view.skills, []);
+test('npm has not counted the newest day yet when it reads zero, so the chart leaves it out', () => {
+  const days = [...SAMPLE.npm.days!, { day: '2026-12-10', downloads: 0 }];
+  const card = flowCard({ ...SAMPLE, npm: { ...SAMPLE.npm, days } });
+  assert.equal(card.days.at(-1)?.day, '2026-12-09');
+});
+
+test('more than four agents keep the three busiest and fold the rest into Other', () => {
+  const usage = { ...SAMPLE.usage!, agents: { codex: 50, claude: 20, agy: 15, grok: 10, gemini: 5 }, skills: [{ skill: 'flow', sessions: 100, agents: { codex: 50, claude: 20, agy: 15, grok: 10, gemini: 5 } }] };
+  const card = flowCard({ ...SAMPLE, usage });
+  assert.deepEqual(card.agents.map((a) => a.id), ['codex', 'claude', 'agy', 'other']);
+  assert.deepEqual(card.agents.map((a) => a.share), [50, 20, 15, 15]);
+  assert.deepEqual(card.skills[0]?.parts.at(-1), { agent: 'other', count: 15 });
+});
+
+test('missing sources give dashes and an empty skill list, never invented numbers', () => {
+  const card = flowCard({ ...SAMPLE, github: null, usage: null, npm: { ...SAMPLE.npm, days: [], best: null }, sources: { npm: 'live', github: 'missing', usage: 'missing' } });
+  assert.deepEqual(card.records.map((r) => r.value), ['2,934', '–', '–', '–']);
+  assert.deepEqual([card.days, card.skills, card.agents, card.peak, card.live], [[], [], [], null, false]);
+});
+
+test('an answer from before agents were tracked still parses', () => {
+  const old = { ...SAMPLE, npm: { ...SAMPLE.npm, days: undefined, best: undefined }, usage: { since: 'a', until: 'b', installs: 1, skills: [{ skill: 'flow', sessions: 3, claude: 1, codex: 2 }] } };
+  const parsed = parseFlowSummary(JSON.parse(JSON.stringify(old)));
+  assert.ok(parsed);
+  assert.equal(flowCard(parsed).skills[0]?.total, 3);
 });
 
 test('refuses an answer of the wrong shape', () => {
   assert.equal(parseFlowSummary({ ...SAMPLE, npm: { total: 'many' } }), null);
+  assert.equal(parseFlowSummary({ ...SAMPLE, npm: { ...SAMPLE.npm, days: [{ day: 1 }] } }), null);
+  assert.equal(parseFlowSummary({ ...SAMPLE, usage: { ...SAMPLE.usage, agents: { codex: 'lots' } } }), null);
   assert.equal(parseFlowSummary(null), null);
 });
 

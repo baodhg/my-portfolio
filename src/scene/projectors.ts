@@ -412,7 +412,13 @@ function buildCard(deck: Group, shared: Shared, index: number): Card | null {
   const project = PROJECTS[index];
   if (!story || !project) return null;
   const [canvas, context] = canvasOf(PANEL_WIDTH, PANEL_HEIGHT);
-  if (context) {
+  const position = `${String(index + 1).padStart(2, '0')} / ${String(STORIES.length).padStart(2, '0')}`;
+  const paintFace = () => {
+    if (!context) return;
+    if (project.face) {
+      project.face(context, position);
+      return;
+    }
     drawContent(context, story, index, 99);
     let cursor = MARGIN;
     for (const tool of story.stack) {
@@ -421,7 +427,8 @@ function buildCard(deck: Group, shared: Shared, index: number): Card | null {
       context.drawImage(chip, cursor, CHIP_ROW);
       cursor += chip.width + 14;
     }
-  }
+  };
+  paintFace();
   const content = textureOf(canvas);
   const pivot = new Group();
   const [face, faceUniforms] = glassOf(shared, content);
@@ -430,10 +437,15 @@ function buildCard(deck: Group, shared: Shared, index: number): Card | null {
   const thumbTexture = textureOf(thumbCanvas);
   const thumbnail = plateOf(thumbTexture, THUMB_SPAN, (THUMB_SPAN * THUMB_HEIGHT) / THUMB_WIDTH, FrontSide);
   thumbnail.position.set(SPAN / 2 - THUMB_SPAN / 2 - MARGIN * UNIT * 0.86, 0.03, THUMB_LIFT);
+  thumbnail.visible = Boolean(project.draw);
   pivot.add(face, thumbnail);
   deck.add(pivot);
   const redraw = () => {
-    if (!thumbContext) return;
+    if (project.face) {
+      paintFace();
+      content.needsUpdate = true;
+    }
+    if (!thumbContext || !project.draw) return;
     drawThumbnail(thumbContext, project);
     thumbTexture.needsUpdate = true;
   };

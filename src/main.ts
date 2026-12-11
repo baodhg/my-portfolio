@@ -1,4 +1,4 @@
-import { loadFlowSummary, setCurrentFlow } from './flow/summary.ts';
+import { FLOW_REFRESH_MS, loadFlowSummary, setCurrentFlow } from './flow/summary.ts';
 import { loadGithubSummary } from './github/summary.ts';
 import { liveUrl, loadLiveFeed, untilLoaded } from './scene/macbook/liveFeed.ts';
 import { DownloadError } from './loading/downloads.ts';
@@ -80,12 +80,15 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
     await stage.showGithub(summary);
     marks.githubSyncedAt = summary.syncedAt;
   });
-  void loadFlowSummary({ endpoint }).then((summary) => {
-    if (!summary) return;
+  const refreshFlow = async () => {
+    const summary = await loadFlowSummary({ endpoint });
+    if (!summary || summary.syncedAt === marks.flowSyncedAt) return;
     setCurrentFlow(summary);
     stage.repaintProject('flow');
     marks.flowSyncedAt = summary.syncedAt;
-  });
+  };
+  void refreshFlow();
+  if (!shot) window.setInterval(() => document.visibilityState === 'visible' && void refreshFlow(), FLOW_REFRESH_MS);
   const live = shot ? untilLoaded(() => loadLiveFeed(liveUrl(endpoint, null)), SHOT_FEED_ATTEMPTS, SHOT_FEED_PAUSE_MS) : () => loadLiveFeed(liveUrl(endpoint, storedVisitor()));
   stage.setLiveSource(async () => {
     const feed = await live();
