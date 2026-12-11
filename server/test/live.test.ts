@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { Env } from '../src/env.ts';
 import { analyticsModule } from '../src/modules/analytics/module.ts';
+import { publicLive } from '../src/modules/analytics/live.ts';
 import { memoryStore, supabaseStore, type Live } from '../src/modules/analytics/store.ts';
 
 const ENV: Env = { ALLOWED_ORIGINS: 'https://baodhg.id.vn', SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SECRET_KEY: 'test', ADMIN_USER_IDS: '' };
@@ -56,5 +57,12 @@ describe('GET /v1/analytics/live', () => {
     const fetcher: typeof fetch = async (input, init) => (calls.push({ url: String(input), body: JSON.parse(String(init?.body)) }), Response.json(LIVE));
     await supabaseStore({ url: 'https://demo.supabase.co', key: 'k' }, fetcher).live(VIEWER);
     expect(calls).toEqual([{ url: 'https://demo.supabase.co/rest/v1/rpc/analytics_live', body: { viewer: VIEWER } }]);
+  });
+});
+
+describe('publicLive', () => {
+  it('keeps FLOW as a public project id and still hides unknown ones', () => {
+    const body = publicLive({ countries: [], visitors: 0, you: null, events: [{ name: 'project_open', country: 'VN', minutesAgo: 1, project: 'flow' }, { name: 'project_open', country: 'VN', minutesAgo: 2, project: 'secret-thing' }] });
+    expect(body.events.map((event) => event.project)).toEqual(['flow', null]);
   });
 });

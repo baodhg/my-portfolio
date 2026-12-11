@@ -5,7 +5,7 @@ import { publicJsonHeaders, summaryCacheKey } from './summary.ts';
 
 export const LIVE_MAX_AGE_SECONDS = 30;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const PROJECTS = new Set(['qizhub', 'crm', 'netverse']);
+const PROJECTS = new Set(['flow', 'qizhub', 'crm', 'netverse']);
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value.slice(0, 40) : null);
 const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
