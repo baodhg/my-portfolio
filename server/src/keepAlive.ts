@@ -20,11 +20,15 @@ export async function keepAlive(store: Pingable, log: (message: string) => void 
 export interface ScheduledJobs {
   keepAlive: (bindings: Env) => Pingable;
   github: (bindings: Env) => Promise<unknown>;
+  flow?: (bindings: Env) => Promise<unknown>;
 }
 
 export function scheduledHandler(jobs: ScheduledJobs): ExportedHandlerScheduledHandler<Env> {
   return (controller, bindings, context) => {
-    if (controller.cron === GITHUB_CRON) context.waitUntil(jobs.github(bindings));
+    if (controller.cron === GITHUB_CRON) {
+      context.waitUntil(jobs.github(bindings));
+      if (jobs.flow) context.waitUntil(jobs.flow(bindings));
+    }
     else context.waitUntil(keepAlive(jobs.keepAlive(bindings)));
   };
 }

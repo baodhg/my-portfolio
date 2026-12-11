@@ -3,7 +3,7 @@ export interface SupabaseConfig {
   key: string;
 }
 
-export type RestCall = (path: string, init?: { body?: unknown; prefer?: string }) => Promise<Response>;
+export type RestCall = (path: string, init?: { body?: unknown; prefer?: string; method?: 'GET' | 'POST' | 'PATCH' | 'DELETE' }) => Promise<Response>;
 
 export const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
@@ -17,7 +17,7 @@ export function restClient(config: SupabaseConfig, fetcher: typeof fetch = defau
   const base = `${config.url.replace(/\/+$/, '')}/rest/v1`;
   return async (path, init = {}) => {
     const response = await fetcher(`${base}/${path}`, {
-      method: init.body === undefined ? 'GET' : 'POST',
+      method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
       headers: supabaseHeaders(config.key, init.prefer ? { prefer: init.prefer } : {}),
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
     });
