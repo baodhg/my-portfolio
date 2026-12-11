@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "baodhg-api",
+  "account_id": "ecdf4b2cea3c92b0bc8d8ff7dc8a0ae7",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-15",
   "routes": [{ "pattern": "api.baodhg.id.vn", "custom_domain": true }],

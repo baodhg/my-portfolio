@@ -203,6 +203,22 @@ async function main() {
     });
     check('public key cannot write visits', !insert.ok, `HTTP ${insert.status}`);
 
+    console.log('\n-- FLOW numbers');
+    const flow = await fetch(`${API}/v1/flow/summary`);
+    const flowBody = await flow.json().catch(() => null);
+    check('FLOW summary answers 200 with open CORS and a 10 minute cache', flow.status === 200 && flow.headers.get('access-control-allow-origin') === '*' && flow.headers.get('cache-control') === 'public, max-age=600', `HTTP ${flow.status}`);
+    check('FLOW summary has npm weeks and a sync time', Array.isArray(flowBody?.npm?.weeks) && flowBody.npm.weeks.length === 26 && typeof flowBody?.syncedAt === 'string');
+    check('FLOW summary has exactly the public fields', JSON.stringify(Object.keys(flowBody ?? {}).sort()) === JSON.stringify(['achievements', 'github', 'npm', 'sources', 'syncedAt', 'usage']));
+    check('achievements admin answers 401 without a token', (await fetch(`${API}/v1/flow/admin/achievements`)).status === 401);
+    check('achievements admin answers 403 to someone who is not the owner', (await fetch(`${API}/v1/flow/admin/achievements`, { headers: { authorization: `Bearer ${jwt}` } })).status === 403);
+    for (const table of ['npm_downloads', 'flow_snapshots', 'achievements']) {
+      const response = await fetch(`${supabase}/rest/v1/${table}?select=*&limit=1`, { headers: anonHeaders });
+      const body = await response.json().catch(() => null);
+      check(`public key cannot read ${table}`, !response.ok || (Array.isArray(body) && body.length === 0), `HTTP ${response.status}`);
+    }
+    const npmRpc = await fetch(`${supabase}/rest/v1/rpc/npm_summary`, { method: 'POST', headers: { ...anonHeaders, 'content-type': 'application/json' }, body: JSON.stringify({ pkg: 'flow-harness' }) });
+    check('public key cannot call npm_summary', !npmRpc.ok, `HTTP ${npmRpc.status}`);
+
     console.log('\n-- abuse');
     const longUrl = visitBody(site, { url: `${site}/?utm_source=${MARK}&click=${'x'.repeat(4000)}` });
     created.push(longUrl.visit.id);
