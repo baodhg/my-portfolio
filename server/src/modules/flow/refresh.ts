@@ -6,6 +6,10 @@ export const FLOW_STAT_URL = 'https://flow-stat.dhgb2k5.workers.dev';
 export const NPM_FIRST_DAYS = 545;
 const NPM_REFILL_DAYS = 7;
 const TOP_SKILLS = 17;
+const MAX_AGENTS = 12;
+const RELEASE_WINDOW_DAYS = 90;
+const VN_OFFSET_MS = 7 * 3_600_000;
+const AGENT = /^[a-z][a-z0-9-]{1,23}$/;
 const DAY_MS = 86_400_000;
 
 export interface FlowGithub {
@@ -17,13 +21,15 @@ export interface FlowGithub {
   releasedAt: string | null;
   merged: number;
   pushedAt: string | null;
+  releaseDays: string[];
 }
 
 export interface FlowStat {
   since: string;
   until: string;
   installs: number;
-  skills: { skill: string; sessions: number; claude: number; codex: number }[];
+  agents: Record<string, number>;
+  skills: { skill: string; sessions: number; agents: Record<string, number> }[];
 }
 
 type Freshness = 'live' | 'stale' | 'missing';
@@ -71,12 +77,20 @@ function lastPage(link: string | null): number | null {
   return match ? Number(match[1]) : null;
 }
 
-async function readGithub(fetcher: typeof fetch, token: string | undefined): Promise<FlowGithub> {
+async function readGithub(fetcher: typeof fetch, token: string | undefined, now: Date): Promise<FlowGithub> {
   const headers: Record<string, string> = { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) };
   const repo = (await getJson(fetcher, `https://api.github.com/repos/${FLOW_REPO}`, headers)).body as Record<string, unknown>;
   if (repo.private === true) throw new Error('repository is private');
   const releases = await getJson(fetcher, `https://api.github.com/repos/${FLOW_REPO}/releases?per_page=1`, headers);
   const list = Array.isArray(releases.body) ? (releases.body as Record<string, unknown>[]) : [];
+  const recent = await getJson(fetcher, `https://api.github.com/repos/${FLOW_REPO}/releases?per_page=100`, headers);
+  const oldest = isoDay(now.getTime() + VN_OFFSET_MS - RELEASE_WINDOW_DAYS * DAY_MS);
+  const releaseDays = [...new Set((Array.isArray(recent.body) ? (recent.body as Record<string, unknown>[]) : [])
+    .map((release) => (typeof release.published_at === 'string' ? Date.parse(release.published_at) : Number.NaN))
+    .filter((ms) => Number.isFinite(ms))
+    .map((ms) => isoDay(ms + VN_OFFSET_MS)))]
+    .filter((day) => day >= oldest)
+    .sort();
   const merged = (await getJson(fetcher, `https://api.github.com/search/issues?q=${encodeURIComponent(`repo:${FLOW_REPO} is:pr is:merged`)}&per_page=1`, headers)).body as Record<string, unknown>;
   return {
     stars: num(repo.stargazers_count),
@@ -87,6 +101,7 @@ async function readGithub(fetcher: typeof fetch, token: string | undefined): Pro
     releasedAt: strOrNull(list[0]?.published_at),
     merged: num(merged.total_count),
     pushedAt: strOrNull(repo.pushed_at),
+    releaseDays,
   };
 }
 
@@ -96,14 +111,25 @@ async function readFlowStat(fetcher: typeof fetch): Promise<FlowStat> {
   const skills = (body.skills as Record<string, unknown>[])
     .filter((row) => typeof row?.skill === 'string' && /^[a-z0-9-]{1,40}$/.test(row.skill as string))
     .slice(0, TOP_SKILLS)
-    .map((row) => ({ skill: row.skill as string, sessions: num(row.sessions), claude: num(row.claude), codex: num(row.codex) }));
-  return { since: body.since, until: body.until, installs: num(body.installs), skills };
+    .map((row) => ({ skill: row.skill as string, sessions: num(row.sessions), agents: agentCounts(row.agents ?? { claude: row.claude, codex: row.codex }) }));
+  return { since: body.since, until: body.until, installs: num(body.installs), agents: agentCounts(body.agents), skills };
+}
+
+function agentCounts(value: unknown): Record<string, number> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([name]) => AGENT.test(name))
+    .map(([name, count]) => [name, num(count)] as const)
+    .filter(([, count]) => count > 0)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .slice(0, MAX_AGENTS);
+  return Object.fromEntries(entries);
 }
 
 export async function refreshFlow(options: RefreshOptions): Promise<FlowRecord | null> {
   const { store, token, fetcher = fetch, now = new Date(), log = console.error } = options;
   const previous = (await store.latestSnapshot().catch(() => null)) as FlowRecord | null;
-  const settled = await Promise.allSettled([refreshNpm(store, fetcher, now), readGithub(fetcher, token), readFlowStat(fetcher)]);
+  const settled = await Promise.allSettled([refreshNpm(store, fetcher, now), readGithub(fetcher, token, now), readFlowStat(fetcher)]);
   const [npm, github, flowStat] = settled;
   for (const [name, result] of [['npm', npm], ['github', github], ['flow-stat', flowStat]] as const) {
     if (result.status === 'rejected') log(`refresh of FLOW numbers: ${name} failed: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`);
