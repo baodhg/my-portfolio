@@ -31,6 +31,8 @@ export interface FlowStore {
   saveDownloads(pkg: string, days: NpmDay[]): Promise<void>;
   latestDownloadDay(pkg: string): Promise<string | null>;
   npmSummary(pkg: string): Promise<NpmSummary>;
+  npmDays(pkg: string, limit: number): Promise<NpmDay[]>;
+  npmBest(pkg: string): Promise<NpmDay | null>;
   saveSnapshot(body: unknown): Promise<void>;
   latestSnapshot(): Promise<unknown | null>;
   listAchievements(limit: number): Promise<Achievement[]>;
@@ -59,6 +61,13 @@ export function flowMemoryStore(): FlowStore & { downloads: Map<string, number>;
       const days = [...downloads.entries()].sort(([a], [b]) => a.localeCompare(b));
       const total = days.reduce((sum, [, n]) => sum + n, 0);
       return { total, last30: days.slice(-30).reduce((sum, [, n]) => sum + n, 0), since: days.find(([, n]) => n > 0)?.[0] ?? null, weeks: [] };
+    },
+    async npmDays(_pkg, limit) {
+      return [...downloads.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-limit).map(([day, n]) => ({ day, downloads: n }));
+    },
+    async npmBest() {
+      const [best] = [...downloads.entries()].filter(([, n]) => n > 0).sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+      return best ? { day: best[0], downloads: best[1] } : null;
     },
     async saveSnapshot(body) {
       snapshots.unshift(structuredClone(body));
@@ -106,6 +115,14 @@ export function flowSupabaseStore(config: SupabaseConfig, fetcher: typeof fetch 
     },
     async npmSummary(pkg) {
       return (await (await call('rpc/npm_summary', { body: { pkg } })).json()) as NpmSummary;
+    },
+    async npmDays(pkg, limit) {
+      const found = await rows<NpmDay>(await call(`npm_downloads?select=day,downloads&package=eq.${encodeURIComponent(pkg)}&order=day.desc&limit=${Math.max(1, Math.floor(limit))}`));
+      return found.reverse();
+    },
+    async npmBest(pkg) {
+      const found = await rows<NpmDay>(await call(`npm_downloads?select=day,downloads&package=eq.${encodeURIComponent(pkg)}&downloads=gt.0&order=downloads.desc,day.asc&limit=1`));
+      return found[0] ?? null;
     },
     async saveSnapshot(body) {
       await (await call('rpc/flow_snapshot_save', { body: { snapshot: body } })).arrayBuffer();

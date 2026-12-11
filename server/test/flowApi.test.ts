@@ -14,8 +14,8 @@ const ENV: Env = { ALLOWED_ORIGINS: 'https://baodhg.id.vn', SUPABASE_URL, SUPABA
 
 const RECORD: FlowRecord & { secret: string } = {
   takenAt: '2026-12-11T05:00:00.000Z',
-  github: { stars: 2, forks: 1, openIssues: 3, releases: 25, latestRelease: 'v1.5.0', releasedAt: '2026-12-11T08:09:31Z', merged: 80, pushedAt: '2026-12-11T08:00:00Z' },
-  flowStat: { since: '2026-11-12', until: '2026-12-11', installs: 3, skills: [{ skill: 'flow', sessions: 40, claude: 10, codex: 30 }] },
+  github: { stars: 2, forks: 1, openIssues: 3, releases: 25, latestRelease: 'v1.5.0', releasedAt: '2026-12-11T08:09:31Z', merged: 80, pushedAt: '2026-12-11T08:00:00Z', releaseDays: ['2026-12-10'] },
+  flowStat: { since: '2026-11-12', until: '2026-12-11', installs: 3, agents: { codex: 30, claude: 10, grok: 2 }, skills: [{ skill: 'flow', sessions: 42, agents: { codex: 30, claude: 10, grok: 2 } }] },
   sources: { npm: 'live', github: 'live', flowStat: 'live' },
   secret: 'never shown',
 };
@@ -65,10 +65,27 @@ describe('GET /v1/flow/summary', () => {
     const body = await response.json<Record<string, any>>();
     expect(body.npm.total).toBe(10);
     expect(body.github.releases).toBe(25);
-    expect(body.usage.skills[0]).toEqual({ skill: 'flow', sessions: 40, claude: 10, codex: 30 });
+    expect(body.usage.skills[0]).toEqual({ skill: 'flow', sessions: 42, agents: { codex: 30, claude: 10, grok: 2 } });
+    expect(body.usage.agents).toEqual({ codex: 30, claude: 10, grok: 2 });
+    expect(body.github.releaseDays).toEqual(['2026-12-10']);
+    expect(body.npm.days).toEqual([{ day: '2026-12-09', downloads: 3 }, { day: '2026-12-10', downloads: 7 }]);
+    expect(body.npm.best).toEqual({ day: '2026-12-10', downloads: 7 });
     expect(body.achievements[0]).toMatchObject({ happenedOn: '2026-12-11', title: 'Released 1.5.0' });
     expect(keysDeep(body)).not.toContain('secret');
     expect(keysDeep(body)).not.toContain('id');
+  });
+});
+
+describe('older snapshots', () => {
+  it('still answer: agents come from the claude and codex fields, release days are empty', async () => {
+    const { app, store } = setup();
+    const old = { ...RECORD, github: { ...RECORD.github, releaseDays: undefined }, flowStat: { since: 'a', until: 'b', installs: 1, skills: [{ skill: 'flow', sessions: 5, claude: 2, codex: 3 }] } };
+    await store.saveSnapshot(old);
+    const body = await (await send(app, '/v1/flow/summary')).json<Record<string, any>>();
+    expect(body.usage.skills[0].agents).toEqual({ codex: 3, claude: 2 });
+    expect(body.usage.agents).toEqual({ codex: 3, claude: 2 });
+    expect(body.github.releaseDays).toEqual([]);
+    expect(body.npm.best).toBeNull();
   });
 });
 
