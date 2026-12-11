@@ -58,7 +58,7 @@ const COUNTRY_NAMES = typeof Intl.DisplayNames === 'function' ? new Intl.Display
 const countryName = (code: string | null) => (code ? (COUNTRY_NAMES?.of(code) ?? code) : 'somewhere');
 const WITH_ARTICLE = new Set(['US', 'GB', 'NL', 'PH', 'AE', 'CZ', 'DO', 'BS', 'GM', 'CF', 'MV', 'SB', 'KY', 'VG', 'VI', 'FO', 'MH']);
 export const inCountry = (code: string | null) => (code ? `${WITH_ARTICLE.has(code) ? 'the ' : ''}${countryName(code)}` : 'somewhere');
-const PROJECT_NAMES: Record<string, string> = { qizhub: 'QizHub', crm: 'the logistics CRM', netverse: 'Netverse' };
+const PROJECT_NAMES: Record<string, string> = { flow: 'FLOW', qizhub: 'QizHub', crm: 'the logistics CRM', netverse: 'Netverse' };
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const easeOut = (p: number) => 1 - (1 - p) ** 4;
 const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);

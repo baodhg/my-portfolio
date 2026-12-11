@@ -1,3 +1,5 @@
+import { currentFlow, flowView } from '../flow/summary.ts';
+
 export interface Project {
   id: string;
   title: string;
@@ -216,7 +218,54 @@ function drawNetverse(context: CanvasRenderingContext2D): void {
   });
 }
 
+function drawFlow(context: CanvasRenderingContext2D): void {
+  const accent = '#39d98a';
+  shell(context, 'FLOW', accent, ['Overview', 'Skills', 'Releases', 'Achievements', 'Settings']);
+  const summary = currentFlow();
+  if (!summary) {
+    write(context, 'Fetching live numbers…', 264, 120, MUTED, 22, '600');
+    [0, 1, 2, 3].forEach((index) => box(context, 264 + index * 248, 160, 232, 120, 16, PANEL, LINE));
+    return;
+  }
+  const view = flowView(summary);
+  view.tiles.forEach((tile, index) => stat(context, 264 + index * 248, tile.label, tile.value, tile.note, index === 0 ? accent : '#58a6ff'));
+  box(context, 264, 236, 480, 380, 16, PANEL, LINE);
+  write(context, 'Skill sessions', 288, 254, TEXT, 20, '700');
+  write(context, view.installs ? `${view.installs} shared installs · 30 days` : 'No shared installs yet', 288, 284, MUTED, 15);
+  view.skills.forEach((skill, index) => {
+    const y = 322 + index * 40;
+    write(context, skill.name, 288, y, TEXT, 16, '400', MONO);
+    box(context, 446, y + 2, 220, 16, 6, LINE);
+    box(context, 446, y + 2, Math.max(6, 220 * skill.share), 16, 6, accent);
+    context.textAlign = 'right';
+    write(context, skill.sessions, 722, y, MUTED, 16, '600', MONO);
+    context.textAlign = 'left';
+  });
+  box(context, 768, 236, 480, 380, 16, PANEL, LINE);
+  write(context, 'npm downloads per week', 792, 254, TEXT, 20, '700');
+  write(context, summary.npm.since ? `since ${summary.npm.since}` : 'no downloads yet', 792, 284, MUTED, 15);
+  const bars = view.weeks;
+  const room = 432;
+  const step = bars.length ? room / bars.length : room;
+  bars.forEach((count, index) => {
+    const height = view.weekPeak ? Math.max(count ? 3 : 0, (count / view.weekPeak) * 250) : 0;
+    box(context, 792 + index * step, 580 - height, Math.max(2, step - 4), height, 3, index === bars.length - 1 ? accent : '#2ea04366');
+  });
+  box(context, 264, 636, 984, 136, 16, PANEL, LINE);
+  write(context, 'Achievements', 288, 652, TEXT, 18, '700');
+  if (!view.achievements.length) write(context, 'None recorded yet', 288, 690, MUTED, 16);
+  view.achievements.forEach((achievement, index) => {
+    const y = 686 + index * 26;
+    write(context, achievement.date, 288, y, MUTED, 15, '400', MONO);
+    write(context, achievement.title, 420, y, TEXT, 16, '600');
+    context.textAlign = 'right';
+    write(context, achievement.figure, 1224, y, accent, 16, '600', MONO);
+    context.textAlign = 'left';
+  });
+}
+
 export const PROJECTS: Project[] = [
+  { id: 'flow', title: 'FLOW', accent: '#39d98a', draw: drawFlow },
   { id: 'qizhub', title: 'QizHub', accent: '#7c5cff', draw: drawQizhub },
   { id: 'crm', title: 'CRM', accent: '#2f81f7', draw: drawCrm },
   { id: 'netverse', title: 'Netverse', accent: '#39d0d8', draw: drawNetverse },

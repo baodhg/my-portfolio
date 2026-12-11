@@ -57,6 +57,7 @@ export interface Projectors {
   capture(renderer: WebGLRenderer): void;
   focus(): Vector3 | null;
   show(id: string | null): void;
+  repaint(id: string): void;
   onOpen(listener: (id: string) => void): void;
 }
 
@@ -86,6 +87,7 @@ interface Card {
   face: Mesh<ExtrudeGeometry, ShaderMaterial>;
   faceUniforms: CardUniforms;
   thumbnail: Plate;
+  redraw: () => void;
 }
 
 interface BeamUniforms {
@@ -425,11 +427,17 @@ function buildCard(deck: Group, shared: Shared, index: number): Card | null {
   const [face, faceUniforms] = glassOf(shared, content);
   const [thumbCanvas, thumbContext] = canvasOf(THUMB_WIDTH, THUMB_HEIGHT);
   if (thumbContext) drawThumbnail(thumbContext, project);
-  const thumbnail = plateOf(textureOf(thumbCanvas), THUMB_SPAN, (THUMB_SPAN * THUMB_HEIGHT) / THUMB_WIDTH, FrontSide);
+  const thumbTexture = textureOf(thumbCanvas);
+  const thumbnail = plateOf(thumbTexture, THUMB_SPAN, (THUMB_SPAN * THUMB_HEIGHT) / THUMB_WIDTH, FrontSide);
   thumbnail.position.set(SPAN / 2 - THUMB_SPAN / 2 - MARGIN * UNIT * 0.86, 0.03, THUMB_LIFT);
   pivot.add(face, thumbnail);
   deck.add(pivot);
-  return { pivot, face, faceUniforms, thumbnail };
+  const redraw = () => {
+    if (!thumbContext) return;
+    drawThumbnail(thumbContext, project);
+    thumbTexture.needsUpdate = true;
+  };
+  return { pivot, face, faceUniforms, thumbnail, redraw };
 }
 
 async function fontsReady(): Promise<void> {
@@ -601,6 +609,10 @@ export async function createProjectors(
       if (index >= 0) slide(index);
       on = index >= 0;
       reportOpen();
+    },
+    repaint(id) {
+      const index = STORIES.findIndex((story) => story.id === id);
+      cards[index]?.redraw();
     },
     onOpen(listener) {
       openListeners.push(listener);

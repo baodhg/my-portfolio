@@ -61,3 +61,17 @@ export function createRatioGovernor(start: number): RatioGovernor {
     },
   };
 }
+
+export interface SteadyWatch {
+  sample(frameMs: number, sinceStartMs: number): boolean;
+}
+
+export function createSteadyWatch(options: { frames: number; maxMs: number }): SteadyWatch {
+  let smooth = 0;
+  return {
+    sample(frameMs, sinceStartMs) {
+      smooth = frameMs <= SLOW_FRAME_MS ? smooth + 1 : 0;
+      return smooth >= options.frames || sinceStartMs >= options.maxMs;
+    },
+  };
+}

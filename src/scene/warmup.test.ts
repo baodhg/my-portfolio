@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { createRatioGovernor, firstPixelRatio, materialBatches, nextPixelRatio } from './warmup.ts';
+import { createRatioGovernor, createSteadyWatch, firstPixelRatio, materialBatches, nextPixelRatio } from './warmup.ts';
 
 test('every material is compiled once, by the first mesh that uses it', () => {
   const meshes = [
@@ -78,4 +78,19 @@ test('the running scene never goes below one', () => {
   const governor = createRatioGovernor(1);
   assert.equal(frames(governor, 40, 1000), null);
   assert.equal(governor.ratio, 1);
+});
+
+test('the room counts as steady after a run of smooth frames, and a hitch starts the count again', () => {
+  const watch = createSteadyWatch({ frames: 3, maxMs: 2000 });
+  assert.equal(watch.sample(16, 16), false);
+  assert.equal(watch.sample(40, 56), false);
+  assert.equal(watch.sample(16, 72), false);
+  assert.equal(watch.sample(16, 88), false);
+  assert.equal(watch.sample(16, 104), true);
+});
+
+test('a slow machine still gets the projector after the time limit', () => {
+  const watch = createSteadyWatch({ frames: 30, maxMs: 2000 });
+  assert.equal(watch.sample(40, 1000), false);
+  assert.equal(watch.sample(40, 2001), true);
 });

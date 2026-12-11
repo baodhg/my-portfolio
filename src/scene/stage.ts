@@ -48,12 +48,14 @@ import { HIDDEN_IN_SHOT, type Shot } from './shot.ts';
 import { SESSIONS, gitLogSession, responseSeconds } from './transcript.ts';
 import type { Mode, SceneManifest } from './manifest.ts';
 import { smoothstep, stepToward } from './transition.ts';
-import { createRatioGovernor, firstPixelRatio, materialBatches, nextPixelRatio, type RatioGovernor } from './warmup.ts';
+import { createRatioGovernor, createSteadyWatch, firstPixelRatio, materialBatches, nextPixelRatio, type RatioGovernor, type SteadyWatch } from './warmup.ts';
 import { createWeather } from './weather.ts';
 
 const DAY_BACKGROUND = new Color('#c9cacd');
 const NIGHT_BACKGROUND = new Color('#07080b');
 const TRANSITION_SECONDS = 1.4;
+const STEADY_FRAMES = 30;
+const STEADY_MAX_MS = 2000;
 const DAY_ENVIRONMENT = 0.55;
 const NIGHT_ENVIRONMENT = 0.08;
 const ORBIT_LEFT = 0.54;
@@ -111,6 +113,8 @@ export interface Stage {
   lightmaps: number;
   setMode(mode: Mode, instant?: boolean): void;
   showProject(id: string | null): void;
+  repaintProject(id: string): void;
+  whenSteady(): Promise<void>;
   showGithub(summary: GithubSummary): Promise<void>;
   advance(milliseconds: number, draw?: boolean): ShotState;
   setLiveSource(load: () => Promise<LiveFeed | null>): void;
@@ -529,6 +533,7 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
   let frameSeconds = 1 / 60;
   let frameSink: number[] | null = null;
   let governor: RatioGovernor | null = null;
+  let steady: { watch: SteadyWatch; since: number; done: () => void } | null = null;
   let opening: { elapsed: number; done: () => void } | null = null;
   const reading: StageReading = { framesPerSecond: 60, drawCalls: 0, triangles: 0, width: 0, height: 0 };
   function frame(now: number, draw = true): void {
@@ -536,6 +541,11 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     if (elapsed > 0 && elapsed < 1) frameSeconds += (elapsed - frameSeconds) * FRAME_SMOOTHING;
     frameSink?.push(elapsed * 1000);
     const lowered = governor?.sample(elapsed * 1000);
+    if (steady && !opening && steady.watch.sample(elapsed * 1000, now - steady.since)) {
+      const finished = steady.done;
+      steady = null;
+      finished();
+    }
     if (lowered) {
       pixelRatio = lowered;
       resize();
@@ -649,6 +659,11 @@ export async function createStage(canvas: HTMLCanvasElement, manifest: SceneMani
     objects: manifest.atlases.reduce((count, atlas) => count + atlas.objects.length, 0),
     lightmaps: manifest.atlases.length * manifest.modes.length,
     showProject: (id) => projectors?.show(id),
+    repaintProject: (id) => projectors?.repaint(id),
+    whenSteady: () =>
+      new Promise<void>((resolve) => {
+        steady = { watch: createSteadyWatch({ frames: STEADY_FRAMES, maxMs: STEADY_MAX_MS }), since: performance.now(), done: resolve };
+      }),
     setLiveSource(load) {
       liveSource = load;
     },

@@ -42,6 +42,13 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const DETAILS: Record<string, Omit<Story, 'id' | 'title' | 'accent'>> = {
+  flow: {
+    tagline: 'A workflow harness that makes coding agents cheaper and safer.',
+    role: 'Creator, maintainer',
+    timeline: '2026 to now',
+    place: 'Open source on npm',
+    stack: ['Node.js', 'Claude Code', 'Codex', 'Cloudflare Workers', 'D1'],
+  },
   qizhub: {
     tagline: 'Live quiz rooms for classes and teams.',
     role: 'Founder, full-stack',

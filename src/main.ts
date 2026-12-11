@@ -1,3 +1,4 @@
+import { loadFlowSummary, setCurrentFlow } from './flow/summary.ts';
 import { loadGithubSummary } from './github/summary.ts';
 import { liveUrl, loadLiveFeed, untilLoaded } from './scene/macbook/liveFeed.ts';
 import { DownloadError } from './loading/downloads.ts';
@@ -13,6 +14,7 @@ import { mountSoundToggle } from './ui/soundToggle.ts';
 import { mountReadout } from './ui/readout.ts';
 
 const SHOT_FEED_ATTEMPTS = 20;
+const DEFAULT_PROJECT = 'flow';
 const SHOT_FEED_PAUSE_MS = 1500;
 const PREVIEW_NOTICE = 'Preview-quality lighting. Run "npm run assets" for the full bake.';
 
@@ -78,6 +80,12 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
     await stage.showGithub(summary);
     marks.githubSyncedAt = summary.syncedAt;
   });
+  void loadFlowSummary({ endpoint }).then((summary) => {
+    if (!summary) return;
+    setCurrentFlow(summary);
+    stage.repaintProject('flow');
+    marks.flowSyncedAt = summary.syncedAt;
+  });
   const live = shot ? untilLoaded(() => loadLiveFeed(liveUrl(endpoint, null)), SHOT_FEED_ATTEMPTS, SHOT_FEED_PAUSE_MS) : () => loadLiveFeed(liveUrl(endpoint, storedVisitor()));
   stage.setLiveSource(async () => {
     const feed = await live();
@@ -87,7 +95,7 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   const hold = shot !== null || query.has('hold');
   const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   stage.setMode(loader.chosenMode(), true);
-  stage.showProject(query.get('show'));
+  if (shot) stage.showProject(query.get('show'));
   if (!shot && (animate || hold)) stage.prepareOpening();
   await loader.finished();
   const readyAt = performance.now();
@@ -102,6 +110,7 @@ async function start(stageCanvas: HTMLCanvasElement): Promise<void> {
   loader.leave();
   await stage.enter({ animate, hold });
   entered = true;
+  if (!shot) void stage.whenSteady().then(() => stage.showProject(query.get('show') ?? DEFAULT_PROJECT));
   if (shot) {
     window.roomShot = { advance: (milliseconds, draw) => stage.advance(milliseconds, draw) };
     marks.stage = 'entered';
