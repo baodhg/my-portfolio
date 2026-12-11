@@ -18,7 +18,7 @@ const CARD: FlowCard = {
   agents: [{ id: 'codex', share: 70 }, { id: 'claude', share: 30 }],
   skills: [
     { name: 'flow', total: 100, parts: [{ agent: 'codex', count: 80 }, { agent: 'claude', count: 20 }] },
-    { name: 'flow-plan', total: 40, parts: [{ agent: 'codex', count: 40 }] },
+    { name: 'review', total: 40, parts: [{ agent: 'codex', count: 40 }] },
   ],
   sessions: 140,
   skillCount: 2,
