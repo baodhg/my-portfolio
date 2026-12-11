@@ -1,3 +1,4 @@
+import type { AddressGate } from '../../env.ts';
 import { isAllowedOrigin } from '../../http/origin.ts';
 import type { Api } from '../registry.ts';
 import { MAX_BODY_BYTES, parseBatch } from './batch.ts';
@@ -28,6 +29,14 @@ export async function readLimitedText(request: Request, maxBytes: number): Promi
   return new TextDecoder().decode(bytes);
 }
 
+async function gateAllows(gate: AddressGate, address: string): Promise<boolean> {
+  try {
+    return await gate.getByName(address).take();
+  } catch {
+    return false;
+  }
+}
+
 export function mountCollect(routes: Api, storeFor: StoreFor): void {
   routes.options('/collect', (c) => {
     const origin = c.req.header('origin') ?? '';
@@ -48,6 +57,7 @@ export function mountCollect(routes: Api, storeFor: StoreFor): void {
     const address = c.req.header('cf-connecting-ip') ?? 'unknown';
     const sharedAllows = c.env.COLLECT_LIMIT ? (await c.env.COLLECT_LIMIT.limit({ key: address })).success : true;
     if (!sharedAllows) return c.json({ error: 'too_many_requests' }, 429);
+    if (c.env.COLLECT_GATE && !(await gateAllows(c.env.COLLECT_GATE, address))) return c.json({ error: 'too_many_requests' }, 429);
     const body = await readLimitedText(c.req.raw, MAX_BODY_BYTES);
     if (body === null) return c.json({ error: 'too_large' }, 413);
     const result = parseBatch(body, Date.now());
