@@ -1,3 +1,5 @@
+import { StatsError } from './errors.mjs';
+
 const API = 'https://api.github.com';
 const DAY = 864e5;
 export const SEARCH_LIMIT = 1000;
@@ -24,9 +26,8 @@ export function createClient({ token, fetcher = fetch, spacingMs = 3000, log = c
         await pause(retry * 1000);
         return request(path, { search, attempt: attempt + 1 });
       }
-      throw Object.assign(new Error(`GitHub ${path.split('?')[0]} answered ${response.status}`), { status: response.status });
     }
-    if (!response.ok) throw Object.assign(new Error(`GitHub ${path.split('?')[0]} answered ${response.status}`), { status: response.status });
+    if (!response.ok) throw Object.assign(new StatsError(`GitHub API answered ${response.status}`), { status: response.status });
     return response.json();
   }
   return { request };
@@ -36,7 +37,7 @@ export async function collectCommits(search, login, from, to, log = console.erro
   const query = `author:${login} committer-date:${isoDay(from)}..${isoDay(to)}`;
   const total = (await search(query, 1, 1)).total_count;
   if (total > SEARCH_LIMIT) {
-    if (to - from < DAY) throw new Error(`more than ${SEARCH_LIMIT} commits on ${isoDay(from)}`);
+    if (to - from < DAY) throw new StatsError(`more than ${SEARCH_LIMIT} commits on ${isoDay(from)}`);
     const middle = from + Math.floor((to - from) / DAY / 2) * DAY;
     return [...(await collectCommits(search, login, from, middle, log)), ...(await collectCommits(search, login, middle + DAY, to, log))];
   }
@@ -57,17 +58,17 @@ export function uniqueCommits(rows) {
 
 export async function checkOrganisations(client) {
   const memberships = await client.request('/user/memberships/orgs?state=active&per_page=100');
-  const blocked = [];
+  let blocked = 0;
   for (const membership of memberships) {
     const org = membership.organization.login;
     try {
       await client.request(`/orgs/${org}/repos?per_page=1&type=all`);
     } catch (error) {
-      if (error.status === 403 || error.status === 404) blocked.push(org);
+      if (error.status === 403 || error.status === 404) blocked++;
       else throw error;
     }
   }
-  if (blocked.length) throw new Error(`these organisations refuse the stats token (SSO or token policy): ${blocked.join(', ')}`);
+  if (blocked) throw new StatsError(`GitHub access denied for ${blocked} organisation(s) (SSO or token policy)`);
   return memberships.map((membership) => membership.organization.login);
 }
 

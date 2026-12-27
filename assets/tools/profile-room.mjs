@@ -194,7 +194,7 @@ export async function uploadPictures(endpoint, outDir, files, token, fetcher = f
       headers: { authorization: `Bearer ${token}`, 'content-type': 'image/webp' },
       body: readFileSync(join(outDir, file)),
     });
-    if (!response.ok) throw new Error(`Uploading ${file} failed: ${response.status} ${await response.text()}`);
+    if (!response.ok) throw new Error(`Uploading ${file} failed: ${response.status}`);
   }
 }
 
@@ -211,6 +211,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(2);
   }
   const started = Date.now();
+  const ingest = process.env.STATS_INGEST_TOKEN;
+  delete process.env.STATS_INGEST_TOKEN;
   makeProfileRoom({
     base,
     outDir: resolve(outDir),
@@ -223,8 +225,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       for (const entry of written) console.log(`${entry.mode}: ${entry.files.join(', ')} (numbers synced ${entry.syncedAt})`);
       const endpoint = flag(args, 'upload');
       if (endpoint) {
-        await uploadPictures(endpoint, resolve(outDir), written.flatMap((entry) => entry.files), process.env.STATS_INGEST_TOKEN);
-        console.log(`uploaded to ${endpoint}`);
+        await uploadPictures(endpoint, resolve(outDir), written.flatMap((entry) => entry.files), ingest);
+        console.log('uploaded');
       }
       console.log(`done in ${Math.round((Date.now() - started) / 1000)} s`);
       process.exit(0);

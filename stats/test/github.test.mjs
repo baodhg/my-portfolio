@@ -35,13 +35,18 @@ test('counts a commit seen in two repositories once', () => {
   assert.equal(uniqueCommits([{ sha: 'x', repo: 'a/b' }, { sha: 'x', repo: 'a/c' }, { sha: 'y', repo: 'a/b' }]).length, 2);
 });
 
-test('fails the job and names the organisation that refuses the token', async () => {
+test('báo số tổ chức từ chối token mà không ghi tên tổ chức', async () => {
   const fetcher = async (url) => {
     if (url.includes('/user/memberships/orgs')) return Response.json([{ organization: { login: 'open-org' } }, { organization: { login: 'sso-org' } }]);
     if (url.includes('/orgs/sso-org/')) return new Response('Resource protected by organization SAML enforcement', { status: 403 });
     return Response.json([]);
   };
-  await assert.rejects(checkOrganisations(createClient({ token: 't', fetcher, spacingMs: 0 })), /sso-org/);
+  await assert.rejects(checkOrganisations(createClient({ token: 't', fetcher, spacingMs: 0 })), { message: 'GitHub access denied for 1 organisation(s) (SSO or token policy)' });
+});
+
+test('lỗi API GitHub không chứa đường dẫn riêng hoặc body', async () => {
+  const client = createClient({ token: 't', fetcher: async () => new Response('private body', { status: 502 }) });
+  await assert.rejects(client.request('/orgs/internal/repos'), { message: 'GitHub API answered 502', status: 502 });
 });
 
 test('waits and retries when GitHub rate limits a search', async () => {

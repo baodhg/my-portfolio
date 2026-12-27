@@ -73,7 +73,7 @@ test('uploading stops at the first refused picture and never runs without the to
     return sent.length === 1 ? new Response(null, { status: 204 }) : new Response('nope', { status: 401 });
   };
   const folder = fileURLToPath(new URL('.', import.meta.url));
-  await assert.rejects(uploadPictures('https://api.example', folder, ['profile-room.mjs', 'poster.mjs', 'blender.mjs'], 'secret', fetcher), /poster.mjs failed: 401/);
+  await assert.rejects(uploadPictures('https://api.example', folder, ['profile-room.mjs', 'poster.mjs', 'blender.mjs'], 'secret', fetcher), { message: 'Uploading poster.mjs failed: 401' });
   assert.deepEqual(sent.map(([url]) => url), ['https://api.example/v1/analytics/room/profile-room.mjs', 'https://api.example/v1/analytics/room/poster.mjs']);
   assert.equal(sent[0][1], 'Bearer secret');
   await assert.rejects(uploadPictures('https://api.example', folder, ['poster.mjs'], undefined, fetcher), /STATS_INGEST_TOKEN/);
