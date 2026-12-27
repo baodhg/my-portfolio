@@ -24,11 +24,11 @@ const fixture = `
   await import('./src/run.mjs');
 `;
 
-function runStats(mode) {
+function runStats(mode, extra = {}) {
   const bin = mkdtempSync(join(tmpdir(), 'stats-test-'));
   try {
     const script = `#!/bin/sh
-if [ -n "$STATS_GITHUB_TOKEN$STATS_INGEST_TOKEN" ]; then exit 4; fi
+if [ -n "$STATS_GITHUB_TOKEN$STATS_INGEST_TOKEN$STATS_MIRRORS" ]; then exit 4; fi
 case "$*" in
   *clone*)
     case "$*" in *Basic*|*sample-git*) exit 5;; esac
@@ -53,8 +53,9 @@ esac
       cwd: new URL('../', import.meta.url),
       encoding: 'utf8',
       env: {
-        PATH: bin, MODE: mode, STATS_GITHUB_TOKEN: 'sample-git', STATS_INGEST_TOKEN: 'sample-ingest',
+        PATH: bin, MODE: mode, STATS_GITHUB_TOKEN: 'sample-git', STATS_INGEST_TOKEN: 'sample-ingest', STATS_MIRRORS: '[]',
         STATS_ENDPOINT: 'https://api.example', EXPECTED: 'Authorization: Basic ' + Buffer.from('x-access-token:sample-git').toString('base64'),
+        ...extra,
       },
     });
   } finally {
@@ -90,4 +91,11 @@ test('thống kê vẫn được gửi khi clone và xác thực thành công', 
   assert.equal(result.status, 0);
   assert.equal(result.stderr, '');
   assert.match(result.stdout, /sent\s*$/);
+});
+
+test('thiếu hoặc hỏng danh sách bản sao thì dừng mà không ghi nội dung', () => {
+  assert.equal(runStats('ok', { STATS_MIRRORS: '' }).stderr.trim(), 'STATS_MIRRORS is not set');
+  const broken = runStats('ok', { STATS_MIRRORS: '[private-repo' });
+  assert.equal(broken.status, 1);
+  assert.equal(broken.stderr.trim(), 'Stats processing failed');
 });

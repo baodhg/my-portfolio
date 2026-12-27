@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -49,7 +49,8 @@ async function main() {
   const ingest = required('STATS_INGEST_TOKEN');
   delete process.env.STATS_GITHUB_TOKEN;
   delete process.env.STATS_INGEST_TOKEN;
-  const config = JSON.parse(readFileSync(new URL('../config.json', import.meta.url), 'utf8'));
+  const mirrors = JSON.parse(required('STATS_MIRRORS'));
+  delete process.env.STATS_MIRRORS;
   const client = createClient({ token });
   const viewer = await client.request('/user');
   await checkOrganisations(client);
@@ -99,7 +100,7 @@ async function main() {
           const tree = join(trees, `repo-${index}`);
           mkdirSync(tree, { recursive: true });
           git(['-c', 'core.longpaths=true', '--git-dir', dir, '--work-tree', tree, 'checkout', '-f', 'HEAD', '--', '.']);
-          for (const folder of mirrorFolders(repo, config.mirrors ?? [])) rmSync(join(tree, folder), { recursive: true, force: true });
+          for (const folder of mirrorFolders(repo, mirrors)) rmSync(join(tree, folder), { recursive: true, force: true });
           codebaseRepos += 1;
         }
       }
@@ -108,7 +109,7 @@ async function main() {
     const missing = [...wanted].filter((sha) => !found.has(sha)).length;
     console.log(`commits ${commits.length} · without merges ${wanted.size} · not found in clones ${missing} · repositories ${repos.length}`);
     if (wanted.size && missing / wanted.size > MAX_MISSING_SHARE) throw new StatsError(`${missing} of ${wanted.size} searched commits are missing from the clones`);
-    const written = aggregateWritten(changes, { mirrors: config.mirrors ?? [], generated });
+    const written = aggregateWritten(changes, { mirrors, generated });
     const scc = await run(process.env.SCC_PATH ?? 'scc', ['--format', 'json', '--no-cocomo', '--no-duplicates', '--no-gen', '--no-min', '--exclude-dir', 'node_modules,dist,build,vendor,.next,obj,.git', trees], { maxBuffer: 256e6 });
     const codebase = { repositories: codebaseRepos, ...codebaseLanguages(JSON.parse(scc.stdout)) };
     const payload = buildPayload({ syncedAt: new Date().toISOString(), commits, counts, written, codebase });

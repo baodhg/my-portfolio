@@ -45,6 +45,7 @@ jobs:
         env:
           STATS_GITHUB_TOKEN: ${{ secrets.STATS_GITHUB_TOKEN }}
           STATS_INGEST_TOKEN: ${{ secrets.STATS_INGEST_TOKEN }}
+          STATS_MIRRORS: ${{ secrets.STATS_MIRRORS }}
           STATS_ENDPOINT: https://api.baodhg.id.vn
 
   room:

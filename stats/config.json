@@ -1,3 +1,0 @@
-{
-  "mirrors": [{ "repo": "example/mirror", "path": "code/" }]
-}
