@@ -189,11 +189,17 @@ export async function makeProfileRoom({ base, outDir, modes = ['night', 'day'], 
 export async function uploadPictures(endpoint, outDir, files, token, fetcher = fetch) {
   if (!token) throw new Error('STATS_INGEST_TOKEN is needed to upload the pictures');
   for (const file of files) {
-    const response = await fetcher(uploadUrl(endpoint, file), {
-      method: 'PUT',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'image/webp' },
-      body: readFileSync(join(outDir, file)),
-    });
+    const body = readFileSync(join(outDir, file));
+    let response;
+    try {
+      response = await fetcher(uploadUrl(endpoint, file), {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'image/webp' },
+        body,
+      });
+    } catch {
+      throw new Error(`Uploading ${file} failed before receiving a response`);
+    }
     if (!response.ok) throw new Error(`Uploading ${file} failed: ${response.status}`);
   }
 }

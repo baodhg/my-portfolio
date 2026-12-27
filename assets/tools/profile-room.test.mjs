@@ -78,3 +78,11 @@ test('uploading stops at the first refused picture and never runs without the to
   assert.equal(sent[0][1], 'Bearer secret');
   await assert.rejects(uploadPictures('https://api.example', folder, ['poster.mjs'], undefined, fetcher), /STATS_INGEST_TOKEN/);
 });
+
+test('lỗi trước khi nhận phản hồi không ghi header xác thực của ảnh', async () => {
+  const folder = fileURLToPath(new URL('.', import.meta.url));
+  const fail = (_url, init) => {
+    throw new TypeError(`Invalid header: ${init.headers.authorization}`);
+  };
+  await assert.rejects(uploadPictures('https://api.example', folder, ['poster.mjs'], 'sample-ingest', fail), { message: 'Uploading poster.mjs failed before receiving a response' });
+});
