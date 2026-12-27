@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     projects: [
       {
-        plugins: [cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' } })],
+        plugins: [cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' }, miniflare: { serviceBindings: { FLOW_STAT: () => new Response('no flow-stat in tests', { status: 503 }) } } })],
         test: { name: 'worker', include: ['test/*.test.ts'] },
       },
       {

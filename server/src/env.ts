@@ -6,6 +6,10 @@ export interface AddressGate {
   getByName(name: string): { take(): Promise<boolean> };
 }
 
+export interface BoundWorker {
+  fetch: typeof fetch;
+}
+
 export interface Env {
   ALLOWED_ORIGINS: string;
   SUPABASE_URL: string;
@@ -16,4 +20,5 @@ export interface Env {
   GITHUB_TOKEN?: string;
   GITHUB_LOGIN?: string;
   STATS_INGEST_TOKEN?: string;
+  FLOW_STAT?: BoundWorker;
 }

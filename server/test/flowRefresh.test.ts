@@ -28,7 +28,7 @@ const healthy: Record<string, Route> = {
     const [from] = url.pathname.split('/').at(-2)!.split(':');
     return json({ package: 'flow-harness', downloads: [{ day: from, downloads: 4 }, { day: '2026-12-10', downloads: 7 }] });
   },
-  'api.github.com/repos/baodhg/FLOW/releases': (url) =>
+  'api.github.com/repos/baodhg/FLOW-Harness/releases': (url) =>
     url.searchParams.get('per_page') === '100'
       ? json([
           { tag_name: 'v1.5.0', published_at: '2026-12-11T08:09:31Z' },
@@ -38,7 +38,7 @@ const healthy: Record<string, Route> = {
           { tag_name: 'draft', published_at: null },
         ])
       : json([{ tag_name: 'v1.5.0', published_at: '2026-12-11T08:09:31Z' }], { link: '<https://api.github.com/repositories/1/releases?per_page=1&page=2>; rel="next", <https://api.github.com/repositories/1/releases?per_page=1&page=25>; rel="last"' }),
-  'api.github.com/repos/baodhg/FLOW': () => json({ stargazers_count: 2, forks_count: 1, open_issues_count: 3, pushed_at: '2026-12-11T08:00:00Z', private: false }),
+  'api.github.com/repos/baodhg/FLOW-Harness': () => json({ stargazers_count: 2, forks_count: 1, open_issues_count: 3, pushed_at: '2026-12-11T08:00:00Z', private: false }),
   'api.github.com/search/issues': () => json({ total_count: 80 }),
   'flow-stat.dhgb2k5.workers.dev/v1/summary': () =>
     json({
@@ -70,9 +70,9 @@ describe('refreshFlow', () => {
   it('records the repository, release count and merged pull requests from GitHub with the token', async () => {
     const store = flowMemoryStore();
     const seen: (string | null)[] = [];
-    const routes = { ...healthy, 'api.github.com/repos/baodhg/FLOW': ((_url, init) => {
+    const routes = { ...healthy, 'api.github.com/repos/baodhg/FLOW-Harness': ((_url, init) => {
       seen.push(new Headers(init?.headers).get('authorization'));
-      return healthy['api.github.com/repos/baodhg/FLOW']!(_url, init);
+      return healthy['api.github.com/repos/baodhg/FLOW-Harness']!(_url, init);
     }) as Route };
     const record = (await refreshFlow({ store, token: 'github_pat_x', fetcher: fetcher(routes), now: NOW })) as FlowRecord;
     expect(record.github).toEqual({ stars: 2, forks: 1, openIssues: 3, releases: 25, latestRelease: 'v1.5.0', releasedAt: '2026-12-11T08:09:31Z', merged: 80, pushedAt: '2026-12-11T08:00:00Z', releaseDays: ['2026-12-10', '2026-12-11'] });
@@ -88,6 +88,26 @@ describe('refreshFlow', () => {
     });
     expect(record.sources).toEqual({ npm: 'live', github: 'live', flowStat: 'live' });
     expect(seen[0]).toBe('Bearer github_pat_x');
+  });
+
+  it('reads flow-stat through the service binding, because its public address answers 404 to another Worker', async () => {
+    const publicCalls: string[] = [];
+    const boundCalls: string[] = [];
+    const unreachable = { ...healthy, 'flow-stat.dhgb2k5.workers.dev/v1/summary': () => new Response('error code: 1042', { status: 404 }) };
+    const flowStat = { fetch: fetcher(healthy, boundCalls) };
+    const record = (await refreshFlow({ store: flowMemoryStore(), token: 'x', fetcher: fetcher(unreachable, publicCalls), flowStat, now: NOW })) as FlowRecord;
+    expect(record.sources).toEqual({ npm: 'live', github: 'live', flowStat: 'live' });
+    expect(record.flowStat?.installs).toBe(3);
+    expect(boundCalls).toEqual(['flow-stat.dhgb2k5.workers.dev/v1/summary?days=30']);
+    expect(publicCalls.some((call) => call.startsWith('flow-stat'))).toBe(false);
+  });
+
+  it('counts the merged pull requests of the harness repository, not of the project that took its old name', async () => {
+    const calls: string[] = [];
+    await refreshFlow({ store: flowMemoryStore(), token: 'x', fetcher: fetcher(healthy, calls), now: NOW });
+    const github = calls.filter((call) => call.startsWith('api.github.com')).map(decodeURIComponent);
+    expect(github).toHaveLength(4);
+    for (const call of github) expect(call).toMatch(/baodhg\/FLOW-Harness\b/);
   });
 
   it('keeps only sane agent names from flow-stat, at most twelve', async () => {

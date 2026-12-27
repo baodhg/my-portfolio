@@ -1,7 +1,8 @@
+import type { BoundWorker } from '../../env.ts';
 import type { FlowStore, NpmDay } from './store.ts';
 
 export const NPM_PACKAGE = 'flow-harness';
-export const FLOW_REPO = 'baodhg/FLOW';
+export const FLOW_REPO = 'baodhg/FLOW-Harness';
 export const FLOW_STAT_URL = 'https://flow-stat.dhgb2k5.workers.dev';
 export const NPM_FIRST_DAYS = 545;
 const NPM_REFILL_DAYS = 7;
@@ -45,6 +46,7 @@ export interface RefreshOptions {
   store: FlowStore;
   token?: string;
   fetcher?: typeof fetch;
+  flowStat?: BoundWorker;
   now?: Date;
   log?: (message: string) => void;
 }
@@ -127,9 +129,9 @@ function agentCounts(value: unknown): Record<string, number> {
 }
 
 export async function refreshFlow(options: RefreshOptions): Promise<FlowRecord | null> {
-  const { store, token, fetcher = fetch, now = new Date(), log = console.error } = options;
+  const { store, token, fetcher = fetch, now = new Date(), log = console.error, flowStat: boundStat } = options;
   const previous = (await store.latestSnapshot().catch(() => null)) as FlowRecord | null;
-  const settled = await Promise.allSettled([refreshNpm(store, fetcher, now), readGithub(fetcher, token, now), readFlowStat(fetcher)]);
+  const settled = await Promise.allSettled([refreshNpm(store, fetcher, now), readGithub(fetcher, token, now), readFlowStat(boundStat ? (input, init) => boundStat.fetch(input, init) : fetcher)]);
   const [npm, github, flowStat] = settled;
   for (const [name, result] of [['npm', npm], ['github', github], ['flow-stat', flowStat]] as const) {
     if (result.status === 'rejected') log(`refresh of FLOW numbers: ${name} failed: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`);

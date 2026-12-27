@@ -14,6 +14,6 @@ export default {
   scheduled: scheduledHandler({
     keepAlive: analyticsStore,
     github: (bindings) => refreshGithub({ token: bindings.GITHUB_TOKEN, login: bindings.GITHUB_LOGIN ?? 'baodhg', store: githubStore(bindings), aggregate: () => githubStore(bindings).latestAggregate() }),
-    flow: (bindings) => refreshFlow({ store: flowStore(bindings), token: bindings.GITHUB_TOKEN }),
+    flow: (bindings) => refreshFlow({ store: flowStore(bindings), token: bindings.GITHUB_TOKEN, flowStat: bindings.FLOW_STAT }),
   }),
 } satisfies ExportedHandler<Env>;

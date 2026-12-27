@@ -209,6 +209,7 @@ async function main() {
     check('FLOW summary answers 200 with open CORS and a 10 minute cache', flow.status === 200 && flow.headers.get('access-control-allow-origin') === '*' && flow.headers.get('cache-control') === 'public, max-age=600', `HTTP ${flow.status}`);
     check('FLOW summary has npm weeks and a sync time', Array.isArray(flowBody?.npm?.weeks) && flowBody.npm.weeks.length === 26 && typeof flowBody?.syncedAt === 'string');
     check('FLOW summary has exactly the public fields', JSON.stringify(Object.keys(flowBody ?? {}).sort()) === JSON.stringify(['achievements', 'github', 'npm', 'sources', 'syncedAt', 'usage']));
+    check('FLOW summary has every source live', ['npm', 'github', 'usage'].every((source) => flowBody?.sources?.[source] === 'live'), JSON.stringify(flowBody?.sources));
     check('achievements admin answers 401 without a token', (await fetch(`${API}/v1/flow/admin/achievements`)).status === 401);
     check('achievements admin answers 403 to someone who is not the owner', (await fetch(`${API}/v1/flow/admin/achievements`, { headers: { authorization: `Bearer ${jwt}` } })).status === 403);
     for (const table of ['npm_downloads', 'flow_snapshots', 'achievements']) {
